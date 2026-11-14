@@ -1,22 +1,27 @@
-import { MutableRefObject, useEffect, useRef } from 'react';
-import { Map as MapIcon } from 'lucide-react';
+import { MutableRefObject, useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, Map as MapIcon, Navigation, Users } from 'lucide-react';
 import * as THREE from 'three';
 import { LANDMARKS } from '../../data/campusData';
+import { FACULTIES } from '../../data/studentProfile';
+import { LandmarkData, RemotePlayerState } from '../../types/campus';
 
 interface CampusMinimapProps {
   playerPosRef: MutableRefObject<THREE.Vector3>;
   playerYawRef: MutableRefObject<number>;
   visitedIds: Set<string>;
   nearbyLandmarkId: string | null;
+  remotePlayers: RemotePlayerState[];
   onOpenReferenceMap: () => void;
+  onFastTravelLandmark: (landmark: LandmarkData) => void;
+  onTeleportToPlayer: (player: RemotePlayerState) => void;
 }
 
 // Map world coordinates [-80..80] x [-132..126] -> SVG [0..160] x [0..258]
 function toSvgX(wx: number): number {
-  return wx + 80;
+  return Math.max(4, Math.min(164, wx + 80));
 }
 function toSvgY(wz: number): number {
-  return wz + 132;
+  return Math.max(4, Math.min(254, wz + 132));
 }
 
 export function CampusMinimap({
@@ -24,9 +29,17 @@ export function CampusMinimap({
   playerYawRef,
   visitedIds,
   nearbyLandmarkId,
+  remotePlayers,
   onOpenReferenceMap,
+  onFastTravelLandmark,
+  onTeleportToPlayer,
 }: CampusMinimapProps) {
   const playerMarkerRef = useRef<SVGGElement>(null);
+  const [hoveredTarget, setHoveredTarget] = useState<{
+    label: string;
+    hint: string;
+  } | null>(null);
+  const [friendsExpanded, setFriendsExpanded] = useState(false);
 
   useEffect(() => {
     let rafId = 0;
@@ -50,11 +63,13 @@ export function CampusMinimap({
     return () => cancelAnimationFrame(rafId);
   }, [playerPosRef, playerYawRef]);
 
+  const byId = (id: string) => LANDMARKS.find((l) => l.id === id);
+
   return (
-    <div className="pointer-events-auto rounded-xl bg-slate-950/88 text-white border border-white/15 shadow-xl overflow-hidden w-[98px] sm:w-[132px] md:w-[188px]">
+    <div className="pointer-events-auto rounded-xl bg-slate-950/88 text-white border border-white/15 shadow-xl overflow-hidden w-[112px] sm:w-[144px] md:w-[206px]">
       <div className="flex items-center justify-between px-2 py-1 md:px-2.5 md:py-1.5 border-b border-white/10">
         <span className="text-[10px] md:text-[11px] font-semibold tracking-tight text-slate-100 truncate">
-          Bản đồ ĐHHP
+          Radar ĐHHP
         </span>
         <button
           onClick={onOpenReferenceMap}
@@ -66,39 +81,42 @@ export function CampusMinimap({
         </button>
       </div>
 
-      <div className="p-1 md:p-2 bg-[#162319]">
+      <div className="relative p-1 md:p-2 bg-[#162319]">
+        {hoveredTarget && (
+          <div className="hidden md:block absolute top-2 left-2 right-2 z-10 pointer-events-none rounded-md bg-slate-950/95 border border-amber-400/50 px-2 py-1 shadow-lg text-center">
+            <div className="text-[10px] font-bold text-amber-300 truncate">
+              {hoveredTarget.label}
+            </div>
+            <div className="text-[9px] text-slate-300 truncate">
+              {hoveredTarget.hint}
+            </div>
+          </div>
+        )}
+
         <svg
           viewBox="0 0 168 258"
           className="w-full h-auto block rounded-md bg-[#3c6333]"
-          aria-label="Minimap khuôn viên Đại học Hải Phòng"
+          aria-label="Radar bản đồ Đại học Hải Phòng — Bấm địa điểm để dịch chuyển nhanh"
         >
           {/* Perimeter Streets */}
-          {/* Đường Đại Hồng Môn (West) */}
           <rect x={1} y={0} width={6} height={252} fill="#334155" />
-          {/* Đường Khúc Trì (East at x=82 -> svg 162) */}
           <rect x={159} y={42} width={7} height={210} fill="#334155" />
-          {/* Đường Phan Đăng Lưu (South) */}
           <rect x={0} y={248} width={168} height={10} fill="#334155" />
 
           {/* Internal Roads */}
-          {/* Trục chính (x = -18 -> svg x = 62) */}
           <rect x={58.5} y={90} width={7} height={158} fill="#525a65" />
-          {/* Trục Đông (x = 30 -> svg x = 110) */}
           <rect x={107} y={46} width={6} height={202} fill="#525a65" />
-          {/* Trục Tây Khu C (x = -63.5 -> svg x = 16.5) nối thẳng ra Cổng C & Trạm lấy vé xe */}
           <rect x={14.5} y={106} width={4} height={142} fill="#525a65" />
           <rect x={7} y={217} width={9.5} height={20} fill="#64748b" />
           <rect x={13.5} y={237} width={6} height={3} fill="#2563eb" stroke="#facc15" strokeWidth={0.5} />
-          {/* E-W cross roads */}
           <rect x={7} y={202} width={152} height={4.2} fill="#525a65" />
-          {/* Lối đi rộng giữa B7 và B8–B9 (image_b736f7f0.png) */}
           <rect x={64} y={195} width={43} height={13} fill="#5a6370" />
           <rect x={16} y={172} width={46} height={4.2} fill="#525a65" />
           <rect x={63} y={153} width={68} height={4.2} fill="#525a65" />
           <rect x={8} y={95.5} width={151} height={5} fill="#525a65" />
           <rect x={8} y={42} width={120} height={4.5} fill="#525a65" />
 
-          {/* Khu C: Nửa Trái/Tây Bãi đất trống (x=-45.25..-34.5) + Nửa Phải/Đông Bãi đỗ xe có hàng rào đơn sơ (x=-34.5..-23.75) */}
+          {/* Khu C Parking & Sports */}
           <rect x={34.75} y={205} width={10.75} height={21.2} fill="#9c896a" />
           <rect x={45.5} y={205} width={10.75} height={21.2} fill="#64748b" stroke="#cbd5e1" strokeWidth={0.55} strokeDasharray="1.4 0.9" />
           <rect x={32} y={226.2} width={23.5} height={13.8} fill="#64748b" />
@@ -119,47 +137,80 @@ export function CampusMinimap({
             <circle key={`mp-pk-${i}`} cx={tx} cy={ty} r={1.6} fill="#3f7334" />
           ))}
 
-          {/* Sân thể thao Khu C (cỏ xanh) */}
+          {/* Green Zones */}
           <rect x={32} y={176} width={18} height={24} fill="#4d8a3f" />
-          {/* Vườn Sinh Nông & bồn tròn trung tâm */}
           <rect x={71} y={121} width={32} height={30} fill="#568743" />
           <circle cx={87} cy={138} r={5} fill="#d2cbc0" />
           <circle cx={87} cy={138} r={3.6} fill="#3f7334" />
-          {/* Bãi để xe Ô tô */}
           <rect x={71} y={103} width={32} height={16} fill="#64748b" />
-          {/* Vườn Cây Khu A */}
           <rect x={115.5} y={131} width={40} height={70} fill="#467c37" />
-          {/* Khu GDQP: hàng rào, vườn cỏ chữ nhật West, KTX A/B, Hội trường & sân điều lệnh G1-G2 */}
-          <rect x={113.5} y={48} width={44.5} height={80} fill="#cbb18c" stroke="#1e293b" strokeWidth={0.8} />
-          <rect x={115.5} y={66} width={4.2} height={28} fill="#437d32" />
-          <rect x={115.5} y={102} width={4.2} height={22} fill="#437d32" />
-          <rect x={110} y={95.5} width={6} height={5} fill="#525a65" />
-          <rect x={110} y={54.5} width={6} height={4.5} fill="#525a65" />
-          {/* Inner GDQP blocks: Nhà ăn, KTX B/A Bắc-Nam, Hội trường Đông-Tây, Sân điều lệnh vòng cung */}
-          <rect x={117.5} y={50.5} width={13} height={6.5} fill="#d97757" />
-          <rect x={126} y={58.5} width={7} height={19} fill="#eab308" />
-          <rect x={139} y={56} width={7} height={20} fill="#eab308" />
-          <rect x={130.5} y={79} width={15} height={9} fill="#dc2626" />
-          <rect x={125} y={96} width={19} height={22} fill="#a86250" />
 
-          {/* Stadium oval (centered x=-22 -> 58, z=-69 -> 63) - terracotta red running track */}
-          <ellipse
-            cx={58}
-            cy={63}
-            rx={21}
-            ry={13.5}
-            fill="#2d6a3e"
-            stroke="#c85d44"
-            strokeWidth={3.2}
-          />
-          {/* Bể bơi (Tây Quảng trường), TT.THKT chữ L, Nhà thi đấu, Sân Tennis xanh dương + nhà mái che xám */}
+          {/* GDQP Zone (Clickable Fast Travel) */}
+          <g
+            className="cursor-pointer"
+            onClick={() => {
+              const lm = byId('tt_gdqp');
+              if (lm) onFastTravelLandmark(lm);
+            }}
+            onMouseEnter={() => {
+              const lm = byId('tt_gdqp');
+              if (lm) {
+                setHoveredTarget({
+                  label: lm.code,
+                  hint: 'Click để dịch chuyển nhanh',
+                });
+              }
+            }}
+            onMouseLeave={() => setHoveredTarget(null)}
+          >
+            <rect x={113.5} y={48} width={44.5} height={80} fill="#cbb18c" stroke="#1e293b" strokeWidth={0.8} />
+            <rect x={115.5} y={66} width={4.2} height={28} fill="#437d32" />
+            <rect x={115.5} y={102} width={4.2} height={22} fill="#437d32" />
+            <rect x={110} y={95.5} width={6} height={5} fill="#525a65" />
+            <rect x={110} y={54.5} width={6} height={4.5} fill="#525a65" />
+            <rect x={117.5} y={50.5} width={13} height={6.5} fill="#d97757" />
+            <rect x={126} y={58.5} width={7} height={19} fill="#eab308" />
+            <rect x={139} y={56} width={7} height={20} fill="#eab308" />
+            <rect x={130.5} y={79} width={15} height={9} fill="#dc2626" />
+            <rect x={125} y={96} width={19} height={22} fill="#a86250" />
+          </g>
+
+          {/* Stadium oval (Clickable Fast Travel) */}
+          <g
+            className="cursor-pointer"
+            onClick={() => {
+              const lm = byId('san_van_dong');
+              if (lm) onFastTravelLandmark(lm);
+            }}
+            onMouseEnter={() => {
+              const lm = byId('san_van_dong');
+              if (lm) {
+                setHoveredTarget({
+                  label: lm.code,
+                  hint: 'Click để dịch chuyển nhanh',
+                });
+              }
+            }}
+            onMouseLeave={() => setHoveredTarget(null)}
+          >
+            <ellipse
+              cx={58}
+              cy={63}
+              rx={21}
+              ry={13.5}
+              fill="#2d6a3e"
+              stroke="#c85d44"
+              strokeWidth={3.2}
+            />
+          </g>
+
           <rect x={41} y={81} width={12} height={15} fill="#0ea5e9" />
           <path d="M 10 55 H 28 V 62 H 17 V 70 H 10 Z" fill="#c25943" />
           <rect x={85} y={81} width={13} height={14} fill="#1d63dc" />
           <rect x={86.5} y={52.5} width={6.8} height={12.6} fill="#3a5b88" stroke="#2f6a4f" strokeWidth={1.1} />
           <rect x={93.8} y={52.5} width={9.2} height={13} fill="#cbd5e1" stroke="#475569" strokeWidth={0.7} />
 
-          {/* Building Footprints */}
+          {/* Building Footprints (Clickable Fast Travel!) */}
           {LANDMARKS.map((lm) => {
             const isVisited = visitedIds.has(lm.id);
             const isNear = nearbyLandmarkId === lm.id;
@@ -172,7 +223,19 @@ export function CampusMinimap({
               : lm.footprint.color;
 
             return (
-              <g key={lm.id}>
+              <g
+                key={lm.id}
+                className="cursor-pointer hover:opacity-90"
+                onClick={() => onFastTravelLandmark(lm)}
+                onMouseEnter={() =>
+                  setHoveredTarget({
+                    label: lm.code,
+                    hint: `Dịch chuyển tới ${lm.name}`,
+                  })
+                }
+                onMouseLeave={() => setHoveredTarget(null)}
+              >
+                <title>{`Click để dịch chuyển nhanh tới ${lm.name}`}</title>
                 <rect
                   x={fx}
                   y={fy}
@@ -197,21 +260,107 @@ export function CampusMinimap({
             );
           })}
 
-          {/* Real-time Player Position & Direction */}
+          {/* Real-time Online Friends Dots */}
+          {remotePlayers.map((rp) => {
+            const rx = toSvgX(rp.x);
+            const ry = toSvgY(rp.z);
+            const fac = FACULTIES.find((f) => f.id === rp.facultyId);
+            const tag = rp.classGroup?.trim() || fac?.shortName || 'SV';
+            return (
+              <g
+                key={`rp-dot-${rp.id}`}
+                transform={`translate(${rx.toFixed(1)}, ${ry.toFixed(1)})`}
+                className="cursor-pointer"
+                onClick={() => onTeleportToPlayer(rp)}
+                onMouseEnter={() =>
+                  setHoveredTarget({
+                    label: `[${tag}] ${rp.name}`,
+                    hint: 'Click để dịch chuyển tới bạn bè',
+                  })
+                }
+                onMouseLeave={() => setHoveredTarget(null)}
+              >
+                <title>{`[${tag}] ${rp.name} — Click để tới gặp`}</title>
+                <circle r={4.8} fill="rgba(245, 158, 11, 0.32)" />
+                <circle
+                  r={2.9}
+                  fill="#fbbf24"
+                  stroke="#0f172a"
+                  strokeWidth={0.9}
+                />
+              </g>
+            );
+          })}
+
+          {/* Real-time Local Player Position & Direction */}
           <g ref={playerMarkerRef} transform="translate(62, 252)">
-            <circle r={4.5} fill="rgba(59, 130, 246, 0.35)" />
+            <circle r={5.4} fill="rgba(56, 189, 248, 0.4)" />
             <polygon
-              points="0,-5 3.6,3.6 0,1.6 -3.6,3.6"
-              fill="#60a5fa"
+              points="0,-5.4 3.8,3.8 0,1.7 -3.8,3.8"
+              fill="#38bdf8"
               stroke="#ffffff"
-              strokeWidth={0.9}
+              strokeWidth={1.0}
             />
           </g>
         </svg>
 
-        <div className="hidden md:flex items-center justify-between text-[10px] text-slate-300 mt-1.5 px-0.5">
-          <span>Bắc (KTX / SVĐ)</span>
-          <span>Nam (Phan Đăng Lưu)</span>
+        <div className="hidden md:flex items-center justify-between text-[9px] text-slate-300 mt-1 px-0.5">
+          <span>Click khu vực để dịch chuyển</span>
+          <span>Bắc ↑</span>
+        </div>
+
+        {/* Online Friends List & One-Click Teleport */}
+        <div className="mt-1.5 pt-1.5 border-t border-white/10">
+          <button
+            type="button"
+            onClick={() => setFriendsExpanded((v) => !v)}
+            className="w-full flex items-center justify-between gap-1 px-1.5 py-1 rounded-md bg-white/6 hover:bg-white/12 text-[10px] font-semibold text-slate-200 transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-1 truncate">
+              <Users className="w-3 h-3 text-amber-400 shrink-0" />
+              <span className="truncate">
+                Bạn online ({remotePlayers.length})
+              </span>
+            </span>
+            {friendsExpanded ? (
+              <ChevronUp className="w-3 h-3 text-slate-400 shrink-0" />
+            ) : (
+              <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
+            )}
+          </button>
+
+          {friendsExpanded && (
+            <div
+              data-allow-scroll="true"
+              className="mt-1 max-h-24 overflow-y-auto space-y-1 pr-0.5"
+            >
+              {remotePlayers.length === 0 ? (
+                <div className="text-[10px] text-slate-400 px-1.5 py-1">
+                  Chưa có bạn khác online.
+                </div>
+              ) : (
+                remotePlayers.map((rp) => {
+                  const fac = FACULTIES.find((f) => f.id === rp.facultyId);
+                  const tag = rp.classGroup?.trim() || fac?.shortName || 'SV';
+                  return (
+                    <button
+                      key={`rp-list-${rp.id}`}
+                      type="button"
+                      onClick={() => onTeleportToPlayer(rp)}
+                      title={`Dịch chuyển ngay tới cạnh ${rp.name}`}
+                      className="w-full flex items-center justify-between gap-1.5 px-1.5 py-1 rounded bg-slate-900/90 hover:bg-amber-400/20 border border-white/10 text-left text-[10px] transition-colors cursor-pointer"
+                    >
+                      <span className="truncate text-slate-100">
+                        <strong className="text-amber-300">[{tag}]</strong>{' '}
+                        {rp.name}
+                      </span>
+                      <Navigation className="w-2.5 h-2.5 text-sky-300 shrink-0" />
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

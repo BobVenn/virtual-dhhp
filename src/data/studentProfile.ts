@@ -129,6 +129,17 @@ export const UNIFORM_OUTFITS: UniformOutfitInfo[] = [
     pantsColor: '#1e293b',
     previewPhotoUrl: '/assets/aistudio/image_825dc1d2.png',
   },
+  {
+    id: 'military',
+    label: 'Áo quân sự GDQP',
+    shortLabel: 'Áo quân sự',
+    description: 'Quân phục xanh lá Trung tâm Giáo dục Quốc phòng – An ninh ĐHHP',
+    primaryColor: '#4d6b3c',
+    secondaryColor: '#364d29',
+    accentColor: '#dc2626',
+    pantsColor: '#3b522e',
+    previewPhotoUrl: '/assets/aistudio/image_4e6da639.png',
+  },
 ];
 
 export const ACHIEVEMENT_BADGES: AchievementBadgeDef[] = [
@@ -194,6 +205,7 @@ export function createDefaultProfile(
   return {
     studentId: overrides?.studentId ?? generateStudentId(),
     name: overrides?.name ?? '',
+    classGroup: overrides?.classGroup ?? '',
     facultyId: overrides?.facultyId ?? 'cntt',
     outfit: overrides?.outfit ?? 'windbreaker',
     createdAt: overrides?.createdAt ?? Date.now(),
@@ -276,6 +288,10 @@ export function loadSavedProgress(): SavedProgressData | null {
       profile: {
         studentId: parsed.profile.studentId || generateStudentId(),
         name: parsed.profile.name.trim(),
+        classGroup:
+          typeof parsed.profile.classGroup === 'string'
+            ? parsed.profile.classGroup.trim().slice(0, 24)
+            : '',
         facultyId: validFaculty,
         outfit: validOutfit,
         createdAt: parsed.profile.createdAt ?? Date.now(),

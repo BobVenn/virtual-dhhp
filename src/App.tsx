@@ -4,6 +4,7 @@ import { CampusScene } from './components/three/CampusScene';
 import { CanteenMenuModal } from './components/ui/CanteenMenuModal';
 import { CommunityChat } from './components/ui/CommunityChat';
 import { GameHUD } from './components/ui/GameHUD';
+import { GuestbookModal } from './components/ui/GuestbookModal';
 import { KnowledgeQuizModal } from './components/ui/KnowledgeQuizModal';
 import { LandmarkModal } from './components/ui/LandmarkModal';
 import { MobileTouchControls } from './components/ui/MobileTouchControls';
@@ -15,10 +16,12 @@ import { StartScreen } from './components/ui/StartScreen';
 import { StudentCardModal } from './components/ui/StudentCardModal';
 import { VolunteerChatModal } from './components/ui/VolunteerChatModal';
 import {
+  CAMPUS_BOUNDS,
   DEFAULT_SETTINGS,
   LANDMARKS,
   PLAYER_SPAWN,
 } from './data/campusData';
+import { GUESTBOOK_HOTSPOTS } from './data/guestbook';
 import {
   CanteenMenuItem,
   INTERACTABLE_BY_ID,
@@ -31,6 +34,7 @@ import {
   clearSavedProgress,
   createDefaultProfile,
   evaluateUnlockedBadges,
+  FACULTIES,
   loadSavedProgress,
   saveProgressData,
 } from './data/studentProfile';
@@ -38,6 +42,7 @@ import { multiplayerClient } from './services/multiplayerService';
 import {
   CampusMemory,
   ChatMessage,
+  EmoteType,
   FacultyId,
   GamePhase,
   GameSettings,
@@ -193,7 +198,12 @@ export default function App() {
   const [photoMode, setPhotoMode] = useState(false);
   const [photoFlash, setPhotoFlash] = useState(false);
 
-  // Real-time Multiplayer & Community Chat State
+  // Guestbook, Emotes & Real-time Multiplayer Chat State
+  const [nearbyGuestbookId, setNearbyGuestbookId] = useState<string | null>(null);
+  const [activeGuestbookId, setActiveGuestbookId] = useState<string | null>(null);
+  const [localEmote, setLocalEmote] = useState<EmoteType | null>(null);
+  const [chatFocusTrigger, setChatFocusTrigger] = useState(0);
+
   const [multiplayerStatus, setMultiplayerStatus] =
     useState<MultiplayerStatus>('offline');
   const [remotePlayers, setRemotePlayers] = useState<RemotePlayerState[]>([]);
@@ -219,18 +229,21 @@ export default function App() {
   );
   const latestSyncMetaRef = useRef({
     name: profile.name,
+    classGroup: profile.classGroup,
     facultyId: profile.facultyId,
     outfit: profile.outfit,
     isFlying,
   });
   latestSyncMetaRef.current = {
     name: profile.name,
+    classGroup: profile.classGroup,
     facultyId: profile.facultyId,
     outfit: profile.outfit,
     isFlying,
   };
   const lastChatSentAtRef = useRef<number>(0);
   const localBubbleTimerRef = useRef<number | null>(null);
+  const localEmoteTimerRef = useRef<number | null>(null);
   const captureScreenshotRef = useRef<(() => string | null) | null>(null);
   const touchInputRef = useRef<TouchInputState>({
     moveX: 0,
@@ -256,6 +269,9 @@ export default function App() {
       if (localBubbleTimerRef.current !== null) {
         window.clearTimeout(localBubbleTimerRef.current);
       }
+      if (localEmoteTimerRef.current !== null) {
+        window.clearTimeout(localEmoteTimerRef.current);
+      }
       multiplayerClient.disconnect();
     };
   }, []);
@@ -275,6 +291,7 @@ export default function App() {
       sessionIdRef.current,
       {
         name: meta.name,
+        classGroup: meta.classGroup,
         facultyId: meta.facultyId,
         outfit: meta.outfit,
         x: pos.x,
@@ -303,6 +320,7 @@ export default function App() {
       const m = latestSyncMetaRef.current;
       multiplayerClient.syncLocalPlayer({
         name: m.name,
+        classGroup: m.classGroup,
         facultyId: m.facultyId,
         outfit: m.outfit,
         x: p.x,
@@ -319,12 +337,13 @@ export default function App() {
     };
   }, [isInWorldSession]);
 
-  // Immediate sync when outfit, name, faculty, or flight state changes
+  // Immediate sync when outfit, name, classGroup, faculty, or flight state changes
   useEffect(() => {
     if (!isInWorldSession) return;
     const p = playerPosRef.current;
     multiplayerClient.syncLocalPlayer({
       name: profile.name,
+      classGroup: profile.classGroup,
       facultyId: profile.facultyId,
       outfit: profile.outfit,
       x: p.x,
@@ -333,7 +352,14 @@ export default function App() {
       yaw: playerYawRef.current,
       isFlying,
     });
-  }, [isFlying, isInWorldSession, profile.facultyId, profile.name, profile.outfit]);
+  }, [
+    isFlying,
+    isInWorldSession,
+    profile.classGroup,
+    profile.facultyId,
+    profile.name,
+    profile.outfit,
+  ]);
 
   const nearbyLandmark = useMemo(
     () => LANDMARKS.find((l) => l.id === nearbyLandmarkId) ?? null,
@@ -343,6 +369,16 @@ export default function App() {
   const nearbyNpc = useMemo(
     () => CAMPUS_NPCS.find((n) => n.id === nearbyNpcId) ?? null,
     [nearbyNpcId]
+  );
+
+  const nearbyGuestbook = useMemo(
+    () => GUESTBOOK_HOTSPOTS.find((g) => g.id === nearbyGuestbookId) ?? null,
+    [nearbyGuestbookId]
+  );
+
+  const activeGuestbook = useMemo(
+    () => GUESTBOOK_HOTSPOTS.find((g) => g.id === activeGuestbookId) ?? null,
+    [activeGuestbookId]
   );
 
   const nearbyInteractable = useMemo(
@@ -517,45 +553,57 @@ export default function App() {
     updateSettings({ ...settings, soundEnabled: nextSound });
   }, [settings, updateSettings]);
 
-  const handleTakePhoto = useCallback(() => {
-    if (photoMode || gamePhase !== 'playing') return;
+  const handleTogglePhotoMode = useCallback(() => {
+    if (gamePhase !== 'playing') return;
     playUiClick(settings.soundEnabled);
-    setPhotoMode(true);
-    setPhotoFlash(false);
+    setPhotoMode((prev) => {
+      const next = !prev;
+      if (!next) setPhotoFlash(false);
+      return next;
+    });
+  }, [gamePhase, settings.soundEnabled]);
 
-    if (photoCaptureTimerRef.current !== null) {
-      window.clearTimeout(photoCaptureTimerRef.current);
+  const handleCapturePhotoNow = useCallback(() => {
+    if (gamePhase !== 'playing') return;
+    playCameraShutter(settings.soundEnabled);
+    setPhotoFlash(true);
+
+    const dataUrl = captureScreenshotRef.current?.();
+    if (dataUrl) {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = `hpuni-checkin-${stamp}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
     }
+
     if (photoRestoreTimerRef.current !== null) {
       window.clearTimeout(photoRestoreTimerRef.current);
     }
-
-    // Hide all HUD buttons & minimap for 2 seconds, then capture & download crisp PNG
-    photoCaptureTimerRef.current = window.setTimeout(() => {
-      playCameraShutter(settings.soundEnabled);
-      setPhotoFlash(true);
-
-      const dataUrl = captureScreenshotRef.current?.();
-      if (dataUrl) {
-        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-        const link = document.createElement('a');
-        link.href = dataUrl;
-        link.download = `hpuni-checkin-${stamp}.png`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      }
-
-      photoCaptureTimerRef.current = null;
-    }, 1850);
-
     photoRestoreTimerRef.current = window.setTimeout(() => {
       setPhotoFlash(false);
-      setPhotoMode(false);
-      showNotice('Đã lưu ảnh Check-in Đại học Hải Phòng!', 'info');
       photoRestoreTimerRef.current = null;
-    }, 2050);
-  }, [gamePhase, photoMode, settings.soundEnabled, showNotice]);
+    }, 220);
+  }, [gamePhase, settings.soundEnabled]);
+
+  const handleTriggerEmote = useCallback(
+    (emote: EmoteType) => {
+      if (gamePhase !== 'playing') return;
+      playUiClick(settings.soundEnabled);
+      setLocalEmote(emote);
+      if (localEmoteTimerRef.current !== null) {
+        window.clearTimeout(localEmoteTimerRef.current);
+      }
+      localEmoteTimerRef.current = window.setTimeout(() => {
+        setLocalEmote(null);
+        localEmoteTimerRef.current = null;
+      }, 3500);
+      void multiplayerClient.triggerEmote(emote);
+    },
+    [gamePhase, settings.soundEnabled]
+  );
 
   const markVisited = useCallback((landmarkId: string) => {
     setVisitedIds((prev) => {
@@ -664,6 +712,13 @@ export default function App() {
 
   const handleInteract = useCallback(() => {
     if (settingsOpen || refMapOpen || profileOpen || photoMode) return;
+
+    if (gamePhase === 'guestbook') {
+      playUiClick(settings.soundEnabled);
+      setActiveGuestbookId(null);
+      setGamePhase('playing');
+      return;
+    }
 
     if (gamePhase === 'canteen_menu') {
       playUiClick(settings.soundEnabled);
@@ -785,6 +840,14 @@ export default function App() {
         setGamePhase('chatting');
         return;
       }
+
+      if (nearbyGuestbookId) {
+        playInspectChime(settings.soundEnabled, true);
+        setActiveGuestbookId(nearbyGuestbookId);
+        setGamePhase('guestbook');
+        return;
+      }
+
       if (nearbyLandmarkId) {
         const isNew = !visitedIds.has(nearbyLandmarkId);
         playInspectChime(settings.soundEnabled, isNew);
@@ -797,6 +860,7 @@ export default function App() {
     gamePhase,
     isFlying,
     markVisited,
+    nearbyGuestbookId,
     nearbyInteractable,
     nearbyLandmarkId,
     nearbyNpcId,
@@ -839,15 +903,22 @@ export default function App() {
   const handleCreateStudentCard = useCallback(
     ({
       name,
+      classGroup,
       facultyId,
       outfit,
     }: {
       name: string;
+      classGroup?: string;
       facultyId: FacultyId;
       outfit: OutfitType;
     }) => {
       playQuestCompleteDing(settings.soundEnabled);
-      const nextProfile = createDefaultProfile({ name, facultyId, outfit });
+      const nextProfile = createDefaultProfile({
+        name,
+        classGroup,
+        facultyId,
+        outfit,
+      });
       prevBadgesRef.current = new Set();
       hasActiveSaveRef.current = true;
 
@@ -967,9 +1038,14 @@ export default function App() {
   );
 
   const handleUpdateProfileInfo = useCallback(
-    (name: string, facultyId: FacultyId) => {
+    (name: string, classGroup: string, facultyId: FacultyId) => {
       playUiClick(settings.soundEnabled);
-      setProfile((prev) => ({ ...prev, name, facultyId }));
+      setProfile((prev) => ({
+        ...prev,
+        name,
+        classGroup: classGroup || undefined,
+        facultyId,
+      }));
       showNotice('Đã cập nhật thông tin Thẻ Sinh Viên!', 'info');
     },
     [settings.soundEnabled, showNotice]
@@ -990,7 +1066,7 @@ export default function App() {
       lastChatSentAtRef.current = now;
       playUiClick(settings.soundEnabled);
 
-      // Show 5-second speech bubble above local student's head
+      // Show 6-second speech bubble above local student's head
       setLocalChatBubble(text);
       if (localBubbleTimerRef.current !== null) {
         window.clearTimeout(localBubbleTimerRef.current);
@@ -998,12 +1074,13 @@ export default function App() {
       localBubbleTimerRef.current = window.setTimeout(() => {
         setLocalChatBubble(null);
         localBubbleTimerRef.current = null;
-      }, 5000);
+      }, 6000);
 
       if (multiplayerStatus === 'online') {
         void multiplayerClient.sendChatMessage({
           text,
           senderName: profile.name,
+          senderClass: profile.classGroup,
           facultyId: profile.facultyId,
         });
       } else {
@@ -1014,6 +1091,7 @@ export default function App() {
               id: `local-${now}`,
               senderId: sessionIdRef.current,
               senderName: profile.name,
+              senderClass: profile.classGroup,
               facultyId: profile.facultyId,
               text,
               createdAt: now,
@@ -1025,7 +1103,13 @@ export default function App() {
 
       return { ok: true };
     },
-    [multiplayerStatus, profile.facultyId, profile.name, settings.soundEnabled]
+    [
+      multiplayerStatus,
+      profile.classGroup,
+      profile.facultyId,
+      profile.name,
+      settings.soundEnabled,
+    ]
   );
 
   const handlePause = useCallback(() => {
@@ -1095,14 +1179,46 @@ export default function App() {
   const handleTeleportToLandmark = useCallback(
     (landmark: LandmarkData) => {
       playUiClick(settings.soundEnabled);
+      setIsFlying(false);
       setSeatedInteractable(null);
       teleportTargetRef.current = [...landmark.spawnFocusPosition];
+      setInspectingId(null);
       setChattingNpcId(null);
       setActiveCanteenInteractable(null);
       setActiveQuizInteractable(null);
+      setActiveGuestbookId(null);
       setGamePhase('playing');
+      showNotice(`Đã dịch chuyển nhanh tới ${landmark.name}`, 'info');
     },
-    [settings.soundEnabled]
+    [settings.soundEnabled, showNotice]
+  );
+
+  const handleTeleportToPlayer = useCallback(
+    (friend: RemotePlayerState) => {
+      playUiClick(settings.soundEnabled);
+      setSeatedInteractable(null);
+      setIsFlying(friend.y > 4.0);
+      const tx = THREE.MathUtils.clamp(
+        friend.x + 1.4,
+        CAMPUS_BOUNDS.minX + 1,
+        CAMPUS_BOUNDS.maxX - 1
+      );
+      const tz = THREE.MathUtils.clamp(
+        friend.z + 1.4,
+        CAMPUS_BOUNDS.minZ + 1,
+        CAMPUS_BOUNDS.maxZ - 1
+      );
+      const ty = Math.max(0, friend.y);
+      teleportTargetRef.current = [tx, ty, tz];
+      setInspectingId(null);
+      setChattingNpcId(null);
+      setActiveCanteenInteractable(null);
+      setActiveQuizInteractable(null);
+      setActiveGuestbookId(null);
+      setGamePhase('playing');
+      showNotice(`Đã dịch chuyển tới cạnh ${friend.name}!`, 'info');
+    },
+    [settings.soundEnabled, showNotice]
   );
 
   useEffect(() => {
@@ -1116,11 +1232,19 @@ export default function App() {
           setChattingNpcId(null);
           setJustReceivedCard(false);
           setGamePhase('playing');
+        } else if (e.code === 'Escape' && gamePhase === 'guestbook') {
+          setActiveGuestbookId(null);
+          setGamePhase('playing');
         }
         return;
       }
 
       if (e.code === 'Escape') {
+        if (photoMode) {
+          setPhotoFlash(false);
+          setPhotoMode(false);
+          return;
+        }
         if (profileOpen) {
           setProfileOpen(false);
           return;
@@ -1134,6 +1258,11 @@ export default function App() {
           return;
         }
         if (gamePhase === 'quest_complete') {
+          setGamePhase('playing');
+          return;
+        }
+        if (gamePhase === 'guestbook') {
+          setActiveGuestbookId(null);
           setGamePhase('playing');
           return;
         }
@@ -1166,15 +1295,41 @@ export default function App() {
           setGamePhase('playing');
         }
       } else if (e.code === 'KeyP' && !e.repeat) {
-        if (settingsOpen || refMapOpen || profileOpen) return;
+        if (settingsOpen || refMapOpen || profileOpen || photoMode) return;
         if (gamePhase === 'playing') setGamePhase('paused');
         else if (gamePhase === 'paused') setGamePhase('playing');
+      } else if (
+        gamePhase === 'playing' &&
+        !settingsOpen &&
+        !refMapOpen &&
+        !profileOpen
+      ) {
+        if (e.code === 'KeyH' && !e.repeat) {
+          handleTogglePhotoMode();
+        } else if (!photoMode && (e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) {
+          e.preventDefault();
+          setChatFocusTrigger((c) => c + 1);
+        } else if (!photoMode && e.code === 'Digit1' && !e.repeat) {
+          handleTriggerEmote('wave');
+        } else if (!photoMode && e.code === 'Digit2' && !e.repeat) {
+          handleTriggerEmote('celebrate');
+        } else if (!photoMode && e.code === 'Digit3' && !e.repeat) {
+          handleTriggerEmote('heart');
+        }
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gamePhase, profileOpen, refMapOpen, settingsOpen]);
+  }, [
+    gamePhase,
+    handleTogglePhotoMode,
+    handleTriggerEmote,
+    photoMode,
+    profileOpen,
+    refMapOpen,
+    settingsOpen,
+  ]);
 
   // Lock page scrolling & rubber-banding while actively playing on mobile touch browsers
   useEffect(() => {
@@ -1199,12 +1354,14 @@ export default function App() {
     !settingsOpen &&
     !refMapOpen;
   const hasInteractTarget = Boolean(
-    nearbyInteractable || nearbyNpcId || nearbyLandmarkId
+    nearbyInteractable || nearbyNpcId || nearbyGuestbookId || nearbyLandmarkId
   );
   const interactHintLabel = nearbyInteractable
     ? nearbyInteractable.promptLabel
     : nearbyNpc
     ? 'Nói chuyện'
+    : nearbyGuestbook
+    ? 'Lưu bút'
     : nearbyLandmark
     ? 'Thông tin'
     : null;
@@ -1220,11 +1377,14 @@ export default function App() {
         settings={settings}
         outfit={activeOutfit}
         localChatBubble={localChatBubble}
+        localEmote={localEmote}
+        photoMode={photoMode}
         remotePlayers={remotePlayers}
         startPreviewFocus={startPreviewFocus}
         isFlying={isFlying}
         nearbyLandmarkId={nearbyLandmarkId}
         nearbyNpcId={nearbyNpcId}
+        nearbyGuestbookId={nearbyGuestbookId}
         seatedInteractable={seatedInteractable}
         heldItem={heldItem}
         energyFlashAt={energyFlashAt}
@@ -1240,6 +1400,7 @@ export default function App() {
         onNearbyLandmarkChange={setNearbyLandmarkId}
         onNearbyNpcChange={setNearbyNpcId}
         onNearbyInteractableChange={setNearbyInteractableId}
+        onNearbyGuestbookChange={setNearbyGuestbookId}
         onInteriorLocationChange={setInteriorLocation}
         onStandUp={handleStandUp}
         onInteract={handleInteract}
@@ -1274,6 +1435,7 @@ export default function App() {
           unlockedBadgesCount={unlockedBadges.length}
           multiplayerStatus={multiplayerStatus}
           onlineCount={1 + remotePlayers.length}
+          remotePlayers={remotePlayers}
           showTouchControls={showTouchControls}
           isFlying={isFlying}
           energy={energy}
@@ -1285,6 +1447,7 @@ export default function App() {
           hudNotice={hudNotice}
           nearbyLandmark={nearbyLandmark}
           nearbyNpc={nearbyNpc}
+          nearbyGuestbook={nearbyGuestbook}
           nearbyInteractable={nearbyInteractable}
           seatedInteractable={seatedInteractable}
           interiorLocation={interiorLocation}
@@ -1313,7 +1476,16 @@ export default function App() {
             updateSettings({ ...settings, quality });
           }}
           onToggleSound={handleToggleSound}
-          onTakePhoto={handleTakePhoto}
+          onTakePhoto={handleTogglePhotoMode}
+          onCapturePhotoNow={handleCapturePhotoNow}
+          onExitPhotoMode={() => {
+            playUiClick(settings.soundEnabled);
+            setPhotoFlash(false);
+            setPhotoMode(false);
+          }}
+          onTriggerEmote={handleTriggerEmote}
+          onFastTravelLandmark={handleTeleportToLandmark}
+          onTeleportToPlayer={handleTeleportToPlayer}
         />
       )}
 
@@ -1324,6 +1496,7 @@ export default function App() {
           showTouchControls={showTouchControls}
           photoMode={photoMode}
           localSessionId={sessionIdRef.current}
+          focusTrigger={chatFocusTrigger}
           onSendMessage={handleSendCommunityChat}
         />
       )}
@@ -1417,6 +1590,27 @@ export default function App() {
           onClose={() => {
             playUiClick(settings.soundEnabled);
             setActiveQuizInteractable(null);
+            setGamePhase('playing');
+          }}
+        />
+      )}
+
+      {gamePhase === 'guestbook' && activeGuestbook && (
+        <GuestbookModal
+          hotspot={activeGuestbook}
+          defaultAuthor={profile.name}
+          defaultClass={
+            profile.classGroup ||
+            (FACULTIES.find((f) => f.id === profile.facultyId)?.shortName ?? 'ĐHHP')
+          }
+          multiplayerStatus={multiplayerStatus}
+          onSubmitted={() => {
+            playInspectChime(settings.soundEnabled, true);
+            showNotice(`Đã ghi lưu bút tại ${activeGuestbook.title}!`, 'info');
+          }}
+          onClose={() => {
+            playUiClick(settings.soundEnabled);
+            setActiveGuestbookId(null);
             setGamePhase('playing');
           }}
         />

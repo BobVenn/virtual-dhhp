@@ -9,6 +9,7 @@ interface ThirdPersonCameraProps {
   settings: GameSettings;
   startPreviewFocus: boolean;
   isFlying: boolean;
+  photoMode: boolean;
   cameraInteriorHintRef: MutableRefObject<CameraInteriorHint>;
   playerPosRef: MutableRefObject<THREE.Vector3>;
   cameraYawRef: MutableRefObject<number>;
@@ -24,6 +25,7 @@ export function ThirdPersonCamera({
   settings,
   startPreviewFocus,
   isFlying,
+  photoMode,
   cameraInteriorHintRef,
   playerPosRef,
   cameraYawRef,
@@ -45,7 +47,7 @@ export function ThirdPersonCamera({
 
     const handleMouseDown = (e: MouseEvent) => {
       if (gamePhase !== 'playing') return;
-      if (settings.cameraMode === 'pointerlock') {
+      if (settings.cameraMode === 'pointerlock' && !photoMode) {
         if (document.pointerLockElement !== dom) {
           try {
             const promise = dom.requestPointerLock?.() as unknown as Promise<void> | undefined;
@@ -74,10 +76,10 @@ export function ThirdPersonCamera({
       if (gamePhase !== 'playing') return;
       const sens = 0.0052 * settings.sensitivity;
       const ySign = settings.invertY ? -1 : 1;
-      const minPitch = isFlying ? -0.22 : 0.08;
-      const maxPitch = isFlying ? 1.24 : 1.12;
+      const minPitch = photoMode ? -0.25 : isFlying ? -0.22 : 0.08;
+      const maxPitch = photoMode ? 1.35 : isFlying ? 1.24 : 1.12;
 
-      if (document.pointerLockElement === dom) {
+      if (document.pointerLockElement === dom && !photoMode) {
         cameraYawRef.current -= e.movementX * sens;
         pitchRef.current = THREE.MathUtils.clamp(
           pitchRef.current + e.movementY * sens * ySign,
@@ -101,9 +103,9 @@ export function ThirdPersonCamera({
     const handleWheel = (e: WheelEvent) => {
       if (gamePhase !== 'playing') return;
       distanceRef.current = THREE.MathUtils.clamp(
-        distanceRef.current + e.deltaY * 0.006,
-        2.8,
-        22.0
+        distanceRef.current + e.deltaY * (photoMode ? 0.01 : 0.006),
+        photoMode ? 2.0 : 2.8,
+        photoMode ? 38.0 : 22.0
       );
     };
 
@@ -111,11 +113,52 @@ export function ThirdPersonCamera({
       if (gamePhase === 'playing') e.preventDefault();
     };
 
+    // Allow direct touch drag on canvas during Photo Mode (when MobileTouchControls are hidden)
+    let photoTouchId: number | null = null;
+    let photoLastTouch = { x: 0, y: 0 };
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (gamePhase !== 'playing' || !photoMode || photoTouchId !== null) return;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      photoTouchId = t.identifier;
+      photoLastTouch = { x: t.clientX, y: t.clientY };
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (gamePhase !== 'playing' || !photoMode || photoTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === photoTouchId) {
+          const dx = t.clientX - photoLastTouch.x;
+          const dy = t.clientY - photoLastTouch.y;
+          photoLastTouch = { x: t.clientX, y: t.clientY };
+          touchLookDeltaRef.current.dx += dx;
+          touchLookDeltaRef.current.dy += dy;
+          break;
+        }
+      }
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (photoTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === photoTouchId) {
+          photoTouchId = null;
+          break;
+        }
+      }
+    };
+
     dom.addEventListener('mousedown', handleMouseDown);
     window.addEventListener('mouseup', handleMouseUp);
     window.addEventListener('mousemove', handleMouseMove);
     dom.addEventListener('wheel', handleWheel, { passive: true });
     dom.addEventListener('contextmenu', handleContextMenu);
+    dom.addEventListener('touchstart', handleTouchStart, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
 
     return () => {
       dom.removeEventListener('mousedown', handleMouseDown);
@@ -123,14 +166,18 @@ export function ThirdPersonCamera({
       window.removeEventListener('mousemove', handleMouseMove);
       dom.removeEventListener('wheel', handleWheel);
       dom.removeEventListener('contextmenu', handleContextMenu);
+      dom.removeEventListener('touchstart', handleTouchStart);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('touchcancel', handleTouchEnd);
     };
-  }, [gamePhase, gl.domElement, isFlying, settings.cameraMode, settings.invertY, settings.sensitivity, cameraYawRef]);
+  }, [gamePhase, gl.domElement, isFlying, photoMode, settings.cameraMode, settings.invertY, settings.sensitivity, cameraYawRef, touchLookDeltaRef]);
 
   useEffect(() => {
-    if (gamePhase !== 'playing' && document.pointerLockElement) {
+    if ((gamePhase !== 'playing' || photoMode) && document.pointerLockElement) {
       document.exitPointerLock?.();
     }
-  }, [gamePhase]);
+  }, [gamePhase, photoMode]);
 
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -170,8 +217,8 @@ export function ThirdPersonCamera({
       if (td.dx !== 0 || td.dy !== 0) {
         const sens = 0.0062 * settings.sensitivity;
         const ySign = settings.invertY ? -1 : 1;
-        const minPitch = isFlying ? -0.22 : 0.08;
-        const maxPitch = isFlying ? 1.24 : 1.12;
+        const minPitch = photoMode ? -0.25 : isFlying ? -0.22 : 0.08;
+        const maxPitch = photoMode ? 1.35 : isFlying ? 1.24 : 1.12;
         cameraYawRef.current -= td.dx * sens;
         pitchRef.current = THREE.MathUtils.clamp(
           pitchRef.current + td.dy * sens * ySign,
@@ -193,16 +240,18 @@ export function ThirdPersonCamera({
     currentTargetRef.current.lerp(_lookTarget, 1 - Math.exp(-16 * dt));
 
     const dist =
-      !isFlying && hint.inClosedRoom
+      !isFlying && !photoMode && hint.inClosedRoom
         ? THREE.MathUtils.clamp(distanceRef.current, 2.3, 4.2)
-        : !isFlying && hint.insideBuilding
+        : !isFlying && !photoMode && hint.insideBuilding
         ? THREE.MathUtils.clamp(distanceRef.current, 3.0, 6.8)
         : distanceRef.current;
     const pitch =
-      !isFlying && hint.inClosedRoom
+      !isFlying && !photoMode && hint.inClosedRoom
         ? THREE.MathUtils.clamp(pitchRef.current, 0.08, 0.34)
-        : !isFlying && hint.insideBuilding
+        : !isFlying && !photoMode && hint.insideBuilding
         ? THREE.MathUtils.clamp(pitchRef.current, 0.08, 0.45)
+        : photoMode
+        ? THREE.MathUtils.clamp(pitchRef.current, -0.25, 1.35)
         : isFlying
         ? pitchRef.current
         : THREE.MathUtils.clamp(pitchRef.current, 0.08, 1.12);
@@ -211,8 +260,8 @@ export function ThirdPersonCamera({
     const horizDist = dist * Math.cos(pitch);
     const vertOffset = dist * Math.sin(pitch);
 
-    const minFloorCamY = isFlying
-      ? 0.9
+    const minFloorCamY = isFlying || photoMode
+      ? 0.75
       : Math.max(1.0, playerPosRef.current.y + 0.55);
 
     _desiredPos.set(
@@ -221,7 +270,7 @@ export function ThirdPersonCamera({
       currentTargetRef.current.z + Math.cos(yaw) * horizDist
     );
 
-    if (!isFlying && hint.insideBuilding && hint.ceilingY !== null) {
+    if (!isFlying && !photoMode && hint.insideBuilding && hint.ceilingY !== null) {
       _desiredPos.y = Math.min(_desiredPos.y, hint.ceilingY);
       _desiredPos.y = Math.max(_desiredPos.y, playerPosRef.current.y + 0.5);
     }
@@ -233,6 +282,8 @@ export function ThirdPersonCamera({
       ? 58
       : isSprintingRef.current
       ? 55
+      : photoMode
+      ? 46
       : 50;
     if (Math.abs(perspCam.fov - targetFov) > 0.05) {
       perspCam.fov = THREE.MathUtils.damp(perspCam.fov, targetFov, 8, dt);

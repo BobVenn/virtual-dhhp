@@ -39,7 +39,7 @@ interface StudentCardModalProps {
   workoutsCompleted: number;
   unlockedBadges: string[];
   onChangeOutfit: (outfit: OutfitType) => void;
-  onUpdateProfileInfo: (name: string, facultyId: FacultyId) => void;
+  onUpdateProfileInfo: (name: string, classGroup: string, facultyId: FacultyId) => void;
   onResetAll: () => void;
   onClose: () => void;
 }
@@ -68,6 +68,7 @@ export function StudentCardModal({
 }: StudentCardModalProps) {
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.name);
+  const [draftClassGroup, setDraftClassGroup] = useState(profile.classGroup ?? '');
   const [draftFaculty, setDraftFaculty] = useState<FacultyId>(profile.facultyId);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -84,7 +85,7 @@ export function StudentCardModal({
   const handleSaveEdit = () => {
     const clean = draftName.trim();
     if (!clean) return;
-    onUpdateProfileInfo(clean, draftFaculty);
+    onUpdateProfileInfo(clean, draftClassGroup.trim(), draftFaculty);
     setEditing(false);
   };
 
@@ -184,6 +185,13 @@ export function StudentCardModal({
                     {profile.outfit === 'volunteer' && (
                       <div className="absolute top-2 right-2 w-2.5 h-2.5 rounded-sm bg-red-600 border border-yellow-300" />
                     )}
+                    {profile.outfit === 'military' && (
+                      <>
+                        <div className="absolute top-1 left-2 w-2 h-1.5 bg-red-600" />
+                        <div className="absolute top-1 right-2 w-2 h-1.5 bg-red-600" />
+                        <div className="absolute bottom-2 inset-x-0 h-2 bg-[#3f2e21]" />
+                      </>
+                    )}
                   </div>
                 </div>
                 <span className="mt-1.5 text-[10px] font-semibold text-slate-700 text-center leading-tight">
@@ -195,17 +203,32 @@ export function StudentCardModal({
               <div className="flex-1 w-full space-y-2.5">
                 {editing ? (
                   <div className="space-y-2.5 bg-stone-50 p-3 rounded-xl border border-stone-200">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        Họ và tên sinh viên
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={28}
-                        value={draftName}
-                        onChange={(e) => setDraftName(e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg border border-stone-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          Họ và tên sinh viên
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={28}
+                          value={draftName}
+                          onChange={(e) => setDraftName(e.target.value)}
+                          className="w-full px-3 py-1.5 rounded-lg border border-stone-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          Khóa / Lớp
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={18}
+                          value={draftClassGroup}
+                          onChange={(e) => setDraftClassGroup(e.target.value)}
+                          placeholder="Ví dụ: K24 CNTT"
+                          className="w-full px-3 py-1.5 rounded-lg border border-stone-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">
@@ -228,6 +251,7 @@ export function StudentCardModal({
                         type="button"
                         onClick={() => {
                           setDraftName(profile.name);
+                          setDraftClassGroup(profile.classGroup ?? '');
                           setDraftFaculty(profile.facultyId);
                           setEditing(false);
                         }}
@@ -259,6 +283,7 @@ export function StudentCardModal({
                         type="button"
                         onClick={() => {
                           setDraftName(profile.name);
+                          setDraftClassGroup(profile.classGroup ?? '');
                           setDraftFaculty(profile.facultyId);
                           setEditing(true);
                         }}
@@ -270,6 +295,11 @@ export function StudentCardModal({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      {profile.classGroup && (
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-300">
+                          {profile.classGroup}
+                        </span>
+                      )}
                       <span
                         className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold text-white"
                         style={{ backgroundColor: faculty.accentColor }}
@@ -314,7 +344,7 @@ export function StudentCardModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
               {UNIFORM_OUTFITS.map((item) => {
                 const selected = profile.outfit === item.id;
                 return (

@@ -6,6 +6,7 @@ export type GamePhase =
   | 'chatting'
   | 'canteen_menu'
   | 'quiz'
+  | 'guestbook'
   | 'quest_complete';
 
 export type QuestStep = 1 | 2 | 3 | 4 | 5;
@@ -27,7 +28,14 @@ export type ExerciseEquipmentType =
 
 export type HeldItemType = 'banh_mi' | 'tra_cuc' | 'com_suat' | 'nuoc_mia';
 
-export type OutfitType = 'white_shirt' | 'volunteer' | 'pe' | 'windbreaker';
+export type OutfitType =
+  | 'white_shirt'
+  | 'volunteer'
+  | 'pe'
+  | 'windbreaker'
+  | 'military';
+
+export type EmoteType = 'wave' | 'celebrate' | 'heart';
 
 export type FacultyId =
   | 'cntt'
@@ -42,6 +50,7 @@ export type FacultyId =
 export interface StudentProfile {
   studentId: string;
   name: string;
+  classGroup?: string;
   facultyId: FacultyId;
   outfit: OutfitType;
   createdAt: number;
@@ -250,6 +259,7 @@ export type MultiplayerStatus = 'offline' | 'connecting' | 'online';
 export interface RemotePlayerState {
   id: string;
   name: string;
+  classGroup?: string;
   facultyId: FacultyId;
   outfit: OutfitType;
   x: number;
@@ -260,15 +270,37 @@ export interface RemotePlayerState {
   updatedAt: number;
   chatMessage?: string;
   chatAt?: number;
+  emote?: EmoteType;
+  emoteAt?: number;
 }
 
 export interface ChatMessage {
   id: string;
   senderId: string;
   senderName: string;
+  senderClass?: string;
   facultyId: FacultyId;
   text: string;
   createdAt: number;
   isLocalOnly?: boolean;
+}
+
+export interface GuestbookHotspot {
+  id: string;
+  landmarkId: string;
+  title: string;
+  subtitle: string;
+  position: [number, number, number];
+  radius: number;
+  accentColor: string;
+}
+
+export interface GuestbookEntry {
+  id: string;
+  hotspotId: string;
+  authorName: string;
+  authorClass: string;
+  message: string;
+  createdAt: number;
 }
 

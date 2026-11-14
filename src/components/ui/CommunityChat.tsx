@@ -16,6 +16,7 @@ interface CommunityChatProps {
   showTouchControls: boolean;
   photoMode: boolean;
   localSessionId: string;
+  focusTrigger: number;
   onSendMessage: (text: string) => { ok: boolean; reason?: string };
 }
 
@@ -25,6 +26,7 @@ export function CommunityChat({
   showTouchControls,
   photoMode,
   localSessionId,
+  focusTrigger,
   onSendMessage,
 }: CommunityChatProps) {
   const [expanded, setExpanded] = useState<boolean>(() => !showTouchControls);
@@ -33,8 +35,18 @@ export function CommunityChat({
   const [unreadCount, setUnreadCount] = useState(0);
 
   const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const prevMsgLenRef = useRef(messages.length);
   const hintTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (focusTrigger <= 0 || photoMode) return;
+    setExpanded(true);
+    const id = window.setTimeout(() => {
+      inputRef.current?.focus();
+    }, 40);
+    return () => window.clearTimeout(id);
+  }, [focusTrigger, photoMode]);
 
   useEffect(() => {
     if (messages.length > prevMsgLenRef.current) {
@@ -82,12 +94,16 @@ export function CommunityChat({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const clean = draft.trim().slice(0, 100);
-    if (!clean) return;
+    if (!clean) {
+      inputRef.current?.blur();
+      return;
+    }
 
     const res = onSendMessage(clean);
     if (res.ok) {
       setDraft('');
       setCooldownHint(null);
+      inputRef.current?.blur();
     } else if (res.reason) {
       showTempHint(res.reason);
     }
@@ -107,6 +123,9 @@ export function CommunityChat({
         >
           <MessageCircle className="w-4 h-4 text-sky-400 shrink-0" />
           <span>Chat</span>
+          <span className="hidden md:inline text-[10px] text-slate-400 font-normal">
+            (Enter)
+          </span>
           {unreadCount > 0 && (
             <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold tabular-nums">
               {unreadCount}
@@ -120,13 +139,13 @@ export function CommunityChat({
 
   return (
     <div
-      className={`fixed ${positionClass} z-20 pointer-events-auto w-[270px] sm:w-[310px] rounded-2xl bg-slate-950/88 backdrop-blur-md text-white border border-white/15 shadow-2xl overflow-hidden flex flex-col`}
+      className={`fixed ${positionClass} z-20 pointer-events-auto w-[270px] sm:w-[316px] rounded-2xl bg-slate-950/88 backdrop-blur-md text-white border border-white/15 shadow-2xl overflow-hidden flex flex-col`}
     >
       {/* Header */}
       <div className="px-3 py-2 bg-slate-900/90 border-b border-white/10 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <MessageCircle className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-          <span className="text-xs font-semibold truncate">Chat cộng đồng</span>
+          <span className="text-xs font-semibold truncate">Chat nhanh</span>
           <span
             className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium shrink-0 ${
               status === 'online'
@@ -171,13 +190,14 @@ export function CommunityChat({
         {messages.length === 0 ? (
           <div className="text-[11px] text-slate-400 py-2 text-center">
             {status === 'online'
-              ? 'Chưa có tin nhắn nào. Hãy gửi lời chào bạn bè ĐHHP!'
-              : 'Đang ở chế độ Offline — tin nhắn hiển thị trên đầu nhân vật.'}
+              ? 'Nhấn Enter để chat — bong bóng thoại hiện trên đầu 6 giây!'
+              : 'Chế độ Offline — bong bóng thoại hiện trên đầu nhân vật 6 giây.'}
           </div>
         ) : (
           messages.map((msg) => {
             const fac =
               FACULTIES.find((f) => f.id === msg.facultyId) ?? FACULTIES[0];
+            const tag = msg.senderClass?.trim() || fac.shortName;
             const isMine = msg.senderId === localSessionId;
             return (
               <div key={msg.id} className="leading-snug break-words">
@@ -185,7 +205,7 @@ export function CommunityChat({
                   className="font-bold mr-1"
                   style={{ color: isMine ? '#fbbf24' : '#38bdf8' }}
                 >
-                  [{fac.shortName}] {msg.senderName}:
+                  [{tag}] {msg.senderName}:
                 </span>
                 <span className="text-slate-100">{msg.text}</span>
               </div>
@@ -207,6 +227,7 @@ export function CommunityChat({
         className="p-2 bg-slate-900/75 border-t border-white/10 flex items-center gap-1.5"
       >
         <input
+          ref={inputRef}
           type="text"
           maxLength={100}
           value={draft}
@@ -216,7 +237,7 @@ export function CommunityChat({
               (e.target as HTMLInputElement).blur();
             }
           }}
-          placeholder="Nhắn tin (tối đa 100 ký tự)..."
+          placeholder="Nhấn Enter để chat nhanh..."
           className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-white/15 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
         />
         {draft.length >= 75 && (

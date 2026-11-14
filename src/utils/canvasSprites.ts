@@ -183,3 +183,59 @@ export function createChatBubbleTexture(text: string): THREE.CanvasTexture {
   texture.needsUpdate = true;
   return texture;
 }
+
+export function createEmoteBubbleTexture(
+  emote: 'wave' | 'celebrate' | 'heart'
+): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, size, size);
+
+    const cx = size / 2;
+    const cy = size / 2;
+    const r = 82;
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 14, 0, Math.PI * 2);
+    ctx.fillStyle =
+      emote === 'heart'
+        ? 'rgba(244, 63, 94, 0.25)'
+        : emote === 'celebrate'
+        ? 'rgba(245, 158, 11, 0.25)'
+        : 'rgba(14, 165, 233, 0.25)';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#fffdf9';
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle =
+      emote === 'heart'
+        ? '#e11d48'
+        : emote === 'celebrate'
+        ? '#d97706'
+        : '#0284c7';
+    ctx.stroke();
+
+    const glyph =
+      emote === 'wave' ? '👋' : emote === 'celebrate' ? '🎉' : '❤️';
+    ctx.font = '96px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(glyph, cx, cy + 4);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+

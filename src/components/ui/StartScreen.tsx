@@ -28,6 +28,7 @@ interface StartScreenProps {
   onSetCreatingCard: (creating: boolean) => void;
   onCreateStudentCard: (params: {
     name: string;
+    classGroup?: string;
     facultyId: FacultyId;
     outfit: OutfitType;
   }) => void;
@@ -52,6 +53,9 @@ export function StartScreen({
   const [nameInput, setNameInput] = useState(
     savedProgress?.profile.name ?? ''
   );
+  const [classInput, setClassInput] = useState(
+    savedProgress?.profile.classGroup ?? ''
+  );
   const [facultyId, setFacultyId] = useState<FacultyId>(
     savedProgress?.profile.facultyId ?? 'cntt'
   );
@@ -69,6 +73,7 @@ export function StartScreen({
     setNameError(false);
     onCreateStudentCard({
       name: trimmed,
+      classGroup: classInput.trim() || undefined,
       facultyId,
       outfit: previewOutfit,
     });
@@ -131,6 +136,11 @@ export function StartScreen({
                   {savedProgress.profile.name}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {savedProgress.profile.classGroup && (
+                    <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold border border-amber-300">
+                      {savedProgress.profile.classGroup}
+                    </span>
+                  )}
                   <span
                     className="px-2 py-0.5 rounded font-semibold text-white"
                     style={{ backgroundColor: savedFaculty.accentColor }}
@@ -185,6 +195,7 @@ export function StartScreen({
               onClick={() => {
                 onResetSavedProgress();
                 setNameInput('');
+                setClassInput('');
                 setFacultyId('cntt');
                 onSetCreatingCard(true);
               }}
@@ -246,33 +257,53 @@ export function StartScreen({
         </div>
 
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
-          {/* Student Name Input */}
-          <div>
-            <label
-              htmlFor="student-name-input"
-              className="block text-xs font-semibold text-slate-800 mb-1.5"
-            >
-              1. Họ và tên nhân vật <span className="text-rose-600">*</span>
-            </label>
-            <input
-              id="student-name-input"
-              type="text"
-              maxLength={28}
-              value={nameInput}
-              onChange={(e) => {
-                setNameInput(e.target.value);
-                if (nameError && e.target.value.trim()) setNameError(false);
-              }}
-              placeholder="Ví dụ: Nguyễn Minh Anh"
-              className={`w-full px-3.5 py-2.5 rounded-xl bg-white border text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-600 ${
-                nameError ? 'border-rose-500 ring-2 ring-rose-200' : 'border-stone-300'
-              }`}
-            />
-            {nameError && (
-              <p className="text-xs text-rose-600 mt-1 font-medium">
-                Vui lòng nhập tên sinh viên trước khi vào trường nhé!
-              </p>
-            )}
+          {/* Student Name & Class Input */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="student-name-input"
+                className="block text-xs font-semibold text-slate-800 mb-1.5"
+              >
+                1. Tên hiển thị <span className="text-rose-600">*</span>
+              </label>
+              <input
+                id="student-name-input"
+                type="text"
+                maxLength={28}
+                value={nameInput}
+                onChange={(e) => {
+                  setNameInput(e.target.value);
+                  if (nameError && e.target.value.trim()) setNameError(false);
+                }}
+                placeholder="Ví dụ: Nam / Minh Anh"
+                className={`w-full px-3.5 py-2.5 rounded-xl bg-white border text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-600 ${
+                  nameError ? 'border-rose-500 ring-2 ring-rose-200' : 'border-stone-300'
+                }`}
+              />
+              {nameError && (
+                <p className="text-xs text-rose-600 mt-1 font-medium">
+                  Vui lòng nhập tên sinh viên trước khi vào trường nhé!
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="student-class-input"
+                className="block text-xs font-semibold text-slate-800 mb-1.5"
+              >
+                Khóa / Lớp (hiện trên bảng tên)
+              </label>
+              <input
+                id="student-class-input"
+                type="text"
+                maxLength={18}
+                value={classInput}
+                onChange={(e) => setClassInput(e.target.value)}
+                placeholder="Ví dụ: K24 CNTT"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-600"
+              />
+            </div>
           </div>
 
           {/* Faculty Selector */}
@@ -320,7 +351,7 @@ export function StartScreen({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {UNIFORM_OUTFITS.map((outfit) => {
                 const active = previewOutfit === outfit.id;
                 return (

@@ -3,12 +3,14 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { FACULTIES } from '../../data/studentProfile';
 import {
+  EmoteType,
   OutfitType,
   QualityPreset,
   RemotePlayerState,
 } from '../../types/campus';
 import {
   createChatBubbleTexture,
+  createEmoteBubbleTexture,
   createNameplateTexture,
 } from '../../utils/canvasSprites';
 import { isMobileGpuDevice } from '../../utils/mobile';
@@ -56,6 +58,8 @@ function createRemoteSharedResources(): RemoteSharedResources {
   const redMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.72 });
   const royalBlueMat = new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.68 });
   const volunteerBlueMat = new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.74 });
+  const oliveJacketMat = new THREE.MeshStandardMaterial({ color: '#4d6b3c', roughness: 0.8 });
+  const olivePantsMat = new THREE.MeshStandardMaterial({ color: '#3b522e', roughness: 0.85 });
   const navyPantsMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.85 });
   const sportPantsMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.84 });
 
@@ -115,6 +119,13 @@ function createRemoteSharedResources(): RemoteSharedResources {
         collar: royalBlueMat,
         accent: whiteMat,
       },
+      military: {
+        torso: oliveJacketMat,
+        sleeve: oliveJacketMat,
+        pants: olivePantsMat,
+        collar: olivePantsMat,
+        accent: redMat,
+      },
     },
   };
 }
@@ -123,15 +134,22 @@ interface RemotePlayerActorProps {
   player: RemotePlayerState;
   shared: RemoteSharedResources;
   castShad: boolean;
+  maxCullDist: number;
 }
+
+const _camPos = new THREE.Vector3();
 
 function RemotePlayerActor({
   player,
   shared,
   castShad,
+  maxCullDist,
 }: RemotePlayerActorProps) {
   const rootRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
+  const detailGroupRef = useRef<THREE.Group>(null);
+  const nameplateSpriteRef = useRef<THREE.Sprite>(null);
+  const nameplateMatRef = useRef<THREE.SpriteMaterial>(null);
   const shadowRef = useRef<THREE.Mesh>(null);
   const leftLegRef = useRef<THREE.Group>(null);
   const rightLegRef = useRef<THREE.Group>(null);
@@ -173,14 +191,16 @@ function RemotePlayerActor({
     [player.facultyId]
   );
 
+  const nameplateTag = player.classGroup?.trim() || faculty.shortName;
+
   const nameplateTexture = useMemo(
     () =>
       createNameplateTexture({
-        facultyShort: faculty.shortName,
+        facultyShort: nameplateTag,
         playerName: player.name,
         accentColor: faculty.accentColor,
       }),
-    [faculty.accentColor, faculty.shortName, player.name]
+    [faculty.accentColor, nameplateTag, player.name]
   );
 
   useEffect(() => {
@@ -190,6 +210,7 @@ function RemotePlayerActor({
   }, [nameplateTexture]);
 
   const [visibleChatText, setVisibleChatText] = useState<string | null>(null);
+  const [visibleEmote, setVisibleEmote] = useState<EmoteType | null>(null);
 
   useEffect(() => {
     if (!player.chatMessage || !player.chatAt) {
@@ -197,7 +218,7 @@ function RemotePlayerActor({
       return;
     }
     const elapsed = Date.now() - player.chatAt;
-    const remaining = 5000 - elapsed;
+    const remaining = 6000 - elapsed;
     if (remaining <= 0) {
       setVisibleChatText(null);
       return;
@@ -208,6 +229,24 @@ function RemotePlayerActor({
     }, remaining);
     return () => window.clearTimeout(timer);
   }, [player.chatAt, player.chatMessage]);
+
+  useEffect(() => {
+    if (!player.emote || !player.emoteAt) {
+      setVisibleEmote(null);
+      return;
+    }
+    const elapsed = Date.now() - player.emoteAt;
+    const remaining = 3500 - elapsed;
+    if (remaining <= 0) {
+      setVisibleEmote(null);
+      return;
+    }
+    setVisibleEmote(player.emote);
+    const timer = window.setTimeout(() => {
+      setVisibleEmote(null);
+    }, remaining);
+    return () => window.clearTimeout(timer);
+  }, [player.emote, player.emoteAt]);
 
   const chatTexture = useMemo(() => {
     if (!visibleChatText) return null;
@@ -220,9 +259,20 @@ function RemotePlayerActor({
     };
   }, [chatTexture]);
 
+  const emoteTexture = useMemo(() => {
+    if (!visibleEmote) return null;
+    return createEmoteBubbleTexture(visibleEmote);
+  }, [visibleEmote]);
+
+  useEffect(() => {
+    return () => {
+      emoteTexture?.dispose();
+    };
+  }, [emoteTexture]);
+
   const outfitMats = shared.outfits[player.outfit] ?? shared.outfits.windbreaker;
 
-  useFrame((_, rawDelta) => {
+  useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const st = interpRef.current;
 
@@ -246,16 +296,41 @@ function RemotePlayerActor({
       rootRef.current.position.set(st.x, st.y, st.z);
     }
 
+    // Distance LOD & Nameplate Fade
+    _camPos.copy(state.camera.position);
+    const camDist = Math.hypot(_camPos.x - st.x, _camPos.y - st.y, _camPos.z - st.z);
+    if (rootRef.current) {
+      rootRef.current.visible = camDist <= maxCullDist;
+    }
+    if (detailGroupRef.current) {
+      detailGroupRef.current.visible = camDist <= 48;
+    }
+    if (nameplateSpriteRef.current && nameplateMatRef.current) {
+      if (camDist > 52) {
+        nameplateSpriteRef.current.visible = false;
+      } else {
+        nameplateSpriteRef.current.visible = true;
+        const opacity =
+          camDist <= 30 ? 1 : Math.max(0, 1 - (camDist - 30) / (52 - 30));
+        nameplateMatRef.current.opacity = opacity;
+      }
+    }
+
     if (shadowRef.current) {
       shadowRef.current.position.set(0, Math.max(0.03 - st.y, -st.y + 0.03), 0);
-      shadowRef.current.visible = st.y < 14;
+      shadowRef.current.visible = st.y < 14 && camDist < 55;
     }
+
+    const emoteT = performance.now() * 0.008;
 
     if (bodyRef.current) {
       bodyRef.current.rotation.y = st.yaw;
       if (st.isFlying) {
         bodyRef.current.rotation.x = 0.22;
         bodyRef.current.position.y = Math.sin(performance.now() * 0.004) * 0.06;
+      } else if (visibleEmote === 'celebrate' && !isMoving) {
+        bodyRef.current.rotation.x = -0.05;
+        bodyRef.current.position.y = Math.abs(Math.sin(emoteT * 1.15)) * 0.24;
       } else {
         bodyRef.current.rotation.x = 0;
         if (isMoving) {
@@ -278,6 +353,26 @@ function RemotePlayerActor({
       ? Math.sin(st.walkPhase) * 0.52
       : 0;
 
+    let targetLeftArmX = -armSwing;
+    let targetRightArmX = armSwing;
+    let targetLeftArmZ = 0;
+    let targetRightArmZ = 0;
+
+    if (visibleEmote === 'wave') {
+      targetRightArmX = -2.45 + Math.sin(emoteT * 1.45) * 0.42;
+      targetRightArmZ = 0.42 + Math.sin(emoteT * 1.45) * 0.22;
+    } else if (visibleEmote === 'celebrate') {
+      targetLeftArmX = -2.55 + Math.sin(emoteT * 1.35) * 0.25;
+      targetRightArmX = -2.55 - Math.sin(emoteT * 1.35) * 0.25;
+      targetLeftArmZ = -0.25;
+      targetRightArmZ = 0.25;
+    } else if (visibleEmote === 'heart') {
+      targetLeftArmX = -1.95 + Math.sin(emoteT * 0.9) * 0.12;
+      targetRightArmX = -1.95 + Math.sin(emoteT * 0.9) * 0.12;
+      targetLeftArmZ = 0.35;
+      targetRightArmZ = -0.35;
+    }
+
     if (leftLegRef.current) {
       leftLegRef.current.rotation.x += (legSwing - leftLegRef.current.rotation.x) * 0.35;
     }
@@ -285,10 +380,12 @@ function RemotePlayerActor({
       rightLegRef.current.rotation.x += (-legSwing - rightLegRef.current.rotation.x) * 0.35;
     }
     if (leftArmRef.current) {
-      leftArmRef.current.rotation.x += (-armSwing - leftArmRef.current.rotation.x) * 0.35;
+      leftArmRef.current.rotation.x += (targetLeftArmX - leftArmRef.current.rotation.x) * 0.35;
+      leftArmRef.current.rotation.z += (targetLeftArmZ - leftArmRef.current.rotation.z) * 0.3;
     }
     if (rightArmRef.current) {
-      rightArmRef.current.rotation.x += (armSwing - rightArmRef.current.rotation.x) * 0.35;
+      rightArmRef.current.rotation.x += (targetRightArmX - rightArmRef.current.rotation.x) * 0.35;
+      rightArmRef.current.rotation.z += (targetRightArmZ - rightArmRef.current.rotation.z) * 0.3;
     }
   });
 
@@ -302,9 +399,10 @@ function RemotePlayerActor({
         position={[0, 0.03, 0]}
       />
 
-      {/* Sharp [Faculty] Name Sprite */}
-      <sprite position={[0, 2.26, 0]} scale={[2.2, 0.42, 1]}>
+      {/* Sharp [Class/Faculty] Name Sprite (fades with distance) */}
+      <sprite ref={nameplateSpriteRef} position={[0, 2.26, 0]} scale={[2.35, 0.44, 1]}>
         <spriteMaterial
+          ref={nameplateMatRef}
           map={nameplateTexture}
           transparent
           depthWrite={false}
@@ -312,9 +410,21 @@ function RemotePlayerActor({
         />
       </sprite>
 
-      {/* 5-second Floating Chat Speech Bubble */}
+      {/* 3.5-second Remote Emote Bubble */}
+      {emoteTexture && (
+        <sprite position={[0, 2.68, 0]} scale={[0.72, 0.72, 1]}>
+          <spriteMaterial
+            map={emoteTexture}
+            transparent
+            depthWrite={false}
+            sizeAttenuation
+          />
+        </sprite>
+      )}
+
+      {/* 6-second Floating Chat Speech Bubble */}
       {chatTexture && (
-        <sprite position={[0, 2.9, 0]} scale={[2.7, 0.96, 1]}>
+        <sprite position={[0, emoteTexture ? 3.22 : 2.9, 0]} scale={[2.7, 0.96, 1]}>
           <spriteMaterial
             map={chatTexture}
             transparent
@@ -371,36 +481,53 @@ function RemotePlayerActor({
           position={[0, 1.36, 0]}
         />
 
-        {/* Windbreaker center white panel / PE side accent */}
-        {player.outfit === 'windbreaker' && (
-          <mesh
-            geometry={shared.chestPanelGeo}
-            material={outfitMats.accent}
-            position={[0, 1.08, 0.165]}
-          />
-        )}
-        {player.outfit === 'white_shirt' && (
-          <mesh
-            geometry={shared.pocketGeo}
-            material={outfitMats.accent}
-            position={[0.09, 1.15, 0.18]}
-          />
-        )}
-        {player.outfit === 'volunteer' && (
-          <mesh
-            geometry={shared.pocketGeo}
-            material={outfitMats.accent}
-            position={[0.1, 1.16, 0.18]}
-          />
-        )}
+        {/* Far-culled small details (>48m hidden) */}
+        <group ref={detailGroupRef}>
+          {/* Windbreaker center white panel / pocket & collar badges */}
+          {player.outfit === 'windbreaker' && (
+            <mesh
+              geometry={shared.chestPanelGeo}
+              material={outfitMats.accent}
+              position={[0, 1.08, 0.165]}
+            />
+          )}
+          {player.outfit === 'white_shirt' && (
+            <mesh
+              geometry={shared.pocketGeo}
+              material={outfitMats.accent}
+              position={[0.09, 1.15, 0.18]}
+            />
+          )}
+          {player.outfit === 'volunteer' && (
+            <mesh
+              geometry={shared.pocketGeo}
+              material={outfitMats.accent}
+              position={[0.1, 1.16, 0.18]}
+            />
+          )}
+          {player.outfit === 'military' && (
+            <>
+              <mesh
+                geometry={shared.pocketGeo}
+                material={outfitMats.collar}
+                position={[-0.09, 1.13, 0.18]}
+              />
+              <mesh
+                geometry={shared.pocketGeo}
+                material={outfitMats.collar}
+                position={[0.09, 1.13, 0.18]}
+              />
+            </>
+          )}
 
-        {/* Backpack */}
-        <mesh
-          geometry={shared.backpackGeo}
-          material={shared.backpackMat}
-          position={[0, 1.08, -0.19]}
-          castShadow={castShad}
-        />
+          {/* Backpack */}
+          <mesh
+            geometry={shared.backpackGeo}
+            material={shared.backpackMat}
+            position={[0, 1.08, -0.19]}
+            castShadow={castShad}
+          />
+        </group>
 
         {/* Arms */}
         <group ref={leftArmRef} position={[-0.27, 1.27, 0]}>
@@ -470,7 +597,9 @@ function RemotePlayerActor({
 
 export function RemotePlayers({ players, quality }: RemotePlayersProps) {
   const shared = useMemo(() => createRemoteSharedResources(), []);
-  const castShad = quality !== 'low' && !isMobileGpuDevice();
+  const isMobile = useMemo(() => isMobileGpuDevice(), []);
+  const castShad = quality !== 'low' && !isMobile;
+  const maxCullDist = isMobile ? 115 : 150;
 
   useEffect(() => {
     return () => {
@@ -517,6 +646,7 @@ export function RemotePlayers({ players, quality }: RemotePlayersProps) {
           player={player}
           shared={shared}
           castShad={castShad}
+          maxCullDist={maxCullDist}
         />
       ))}
     </group>

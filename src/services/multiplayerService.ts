@@ -27,14 +27,19 @@ export const firebaseConfig = {
   measurementId: 'G-358TSD2L9E',
 };
 
+import { STARTER_GUESTBOOK_ENTRIES } from '../data/guestbook';
 import { FACULTIES, UNIFORM_OUTFITS } from '../data/studentProfile';
 import {
   ChatMessage,
+  EmoteType,
   FacultyId,
+  GuestbookEntry,
   MultiplayerStatus,
   OutfitType,
   RemotePlayerState,
 } from '../types/campus';
+
+const LOCAL_GUESTBOOK_STORAGE_KEY = 'dhhp-guestbook-local-v1';
 
 const FIREBASE_CDN_VERSION = '11.4.0';
 const FIREBASE_APP_CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_CDN_VERSION}/firebase-app.js`;
@@ -93,6 +98,7 @@ interface FirebaseDatabaseModule {
 
 export interface LocalSyncPayload {
   name: string;
+  classGroup?: string;
   facultyId: FacultyId;
   outfit: OutfitType;
   x: number;
@@ -143,7 +149,9 @@ export class CampusMultiplayerClient {
   private lastSyncedSignature = '';
   private lastSyncAt = 0;
   private activeChatRef: { text: string; at: number } | null = null;
+  private activeEmoteRef: { emote: EmoteType; at: number } | null = null;
   private seenChatAtByPlayer = new Map<string, { remoteAt: number; localSeenAt: number }>();
+  private seenEmoteAtByPlayer = new Map<string, { remoteAt: number; localSeenAt: number }>();
   private disposed = false;
 
   private setStatus(status: MultiplayerStatus) {
@@ -278,9 +286,38 @@ export class CampusMultiplayerClient {
                 }
               }
               const tracked = this.seenChatAtByPlayer.get(id);
-              if (tracked && tracked.localSeenAt > 0 && now - tracked.localSeenAt <= 5_200) {
+              if (tracked && tracked.localSeenAt > 0 && now - tracked.localSeenAt <= 6_200) {
                 activeBubbleText = rawChatText.slice(0, 100);
                 activeBubbleAt = tracked.localSeenAt;
+              }
+            }
+
+            const rawEmote = raw.emote;
+            const validEmote: EmoteType | undefined =
+              rawEmote === 'wave' || rawEmote === 'celebrate' || rawEmote === 'heart'
+                ? rawEmote
+                : undefined;
+            const rawEmoteAt = Number(raw.emoteAt ?? 0);
+            let activeEmote: EmoteType | undefined;
+            let activeEmoteAt: number | undefined;
+            if (validEmote && rawEmoteAt > 0) {
+              const prevEmote = this.seenEmoteAtByPlayer.get(id);
+              if (!prevEmote || prevEmote.remoteAt !== rawEmoteAt) {
+                const isFreshEmote =
+                  prevEmote !== undefined || Math.abs(now - rawEmoteAt) < 6_000;
+                this.seenEmoteAtByPlayer.set(id, {
+                  remoteAt: rawEmoteAt,
+                  localSeenAt: isFreshEmote ? now : 0,
+                });
+              }
+              const trackedEmote = this.seenEmoteAtByPlayer.get(id);
+              if (
+                trackedEmote &&
+                trackedEmote.localSeenAt > 0 &&
+                now - trackedEmote.localSeenAt <= 3_800
+              ) {
+                activeEmote = validEmote;
+                activeEmoteAt = trackedEmote.localSeenAt;
               }
             }
 
@@ -290,6 +327,10 @@ export class CampusMultiplayerClient {
                 typeof raw.name === 'string' && raw.name.trim()
                   ? raw.name.trim().slice(0, 28)
                   : 'Sinh viên ĐHHP',
+              classGroup:
+                typeof raw.classGroup === 'string' && raw.classGroup.trim()
+                  ? raw.classGroup.trim().slice(0, 24)
+                  : undefined,
               facultyId: normalizeFaculty(raw.facultyId),
               outfit: normalizeOutfit(raw.outfit),
               x: Number.isFinite(Number(raw.x)) ? Number(raw.x) : 0,
@@ -300,6 +341,8 @@ export class CampusMultiplayerClient {
               updatedAt: updatedAt || now,
               chatMessage: activeBubbleText,
               chatAt: activeBubbleAt,
+              emote: activeEmote,
+              emoteAt: activeEmoteAt,
             });
           }
 
@@ -337,6 +380,10 @@ export class CampusMultiplayerClient {
                 typeof raw.senderName === 'string' && raw.senderName.trim()
                   ? raw.senderName.trim().slice(0, 28)
                   : 'Sinh viên',
+              senderClass:
+                typeof raw.senderClass === 'string' && raw.senderClass.trim()
+                  ? raw.senderClass.trim().slice(0, 24)
+                  : undefined,
               facultyId: normalizeFaculty(raw.facultyId),
               text: text.slice(0, 100),
               createdAt: Number(raw.createdAt ?? Date.now()) || Date.now(),
@@ -374,7 +421,8 @@ export class CampusMultiplayerClient {
     const ry = Number(payload.y.toFixed(2));
     const rz = Number(payload.z.toFixed(2));
     const ryaw = Number(payload.yaw.toFixed(3));
-    const sig = `${rx}|${ry}|${rz}|${ryaw}|${payload.isFlying ? 1 : 0}|${payload.outfit}|${payload.facultyId}|${payload.name}`;
+    const classStr = (payload.classGroup ?? '').trim().slice(0, 24);
+    const sig = `${rx}|${ry}|${rz}|${ryaw}|${payload.isFlying ? 1 : 0}|${payload.outfit}|${payload.facultyId}|${payload.name}|${classStr}`;
 
     const now = Date.now();
     if (!force && sig === this.lastSyncedSignature && now - this.lastSyncAt < 15_000) {
@@ -385,6 +433,7 @@ export class CampusMultiplayerClient {
 
     const record: Record<string, unknown> = {
       name: payload.name.slice(0, 28),
+      classGroup: classStr,
       facultyId: payload.facultyId,
       outfit: payload.outfit,
       x: rx,
@@ -395,13 +444,17 @@ export class CampusMultiplayerClient {
       updatedAt: now,
     };
 
-    if (this.activeChatRef && now - this.activeChatRef.at <= 5_200) {
+    if (this.activeChatRef && now - this.activeChatRef.at <= 6_200) {
       record.chatMessage = this.activeChatRef.text;
       record.chatAt = this.activeChatRef.at;
     }
 
+    if (this.activeEmoteRef && now - this.activeEmoteRef.at <= 3_800) {
+      record.emote = this.activeEmoteRef.emote;
+      record.emoteAt = this.activeEmoteRef.at;
+    }
+
     this.dbMod.set(this.playerRef, record).catch(() => {
-      // If write fails (e.g. RTDB rules locked), quietly degrade to offline
       this.fallbackOffline();
     });
   }
@@ -411,9 +464,27 @@ export class CampusMultiplayerClient {
     this.pushPlayerState(payload, false);
   }
 
+  public async triggerEmote(emote: EmoteType): Promise<void> {
+    const now = Date.now();
+    this.activeEmoteRef = { emote, at: now };
+    if (this.currentStatus !== 'online' || !this.dbMod || !this.playerRef) {
+      return;
+    }
+    try {
+      await this.dbMod.update(this.playerRef, {
+        emote,
+        emoteAt: now,
+        updatedAt: now,
+      });
+    } catch {
+      // Safe ignore
+    }
+  }
+
   public async sendChatMessage(params: {
     text: string;
     senderName: string;
+    senderClass?: string;
     facultyId: FacultyId;
   }): Promise<boolean> {
     const cleanText = params.text.trim().slice(0, 100);
@@ -431,6 +502,7 @@ export class CampusMultiplayerClient {
       await this.dbMod.push(chatListRef, {
         senderId: this.sessionId,
         senderName: params.senderName.slice(0, 28),
+        senderClass: (params.senderClass ?? '').trim().slice(0, 24),
         facultyId: params.facultyId,
         text: cleanText,
         createdAt: now,
@@ -447,6 +519,117 @@ export class CampusMultiplayerClient {
     } catch {
       return false;
     }
+  }
+
+  public subscribeGuestbook(
+    hotspotId: string,
+    onEntries: (entries: GuestbookEntry[]) => void
+  ): () => void {
+    const starters = STARTER_GUESTBOOK_ENTRIES[hotspotId] ?? [];
+    const loadLocal = (): GuestbookEntry[] => {
+      try {
+        const raw = localStorage.getItem(LOCAL_GUESTBOOK_STORAGE_KEY);
+        const parsed = raw ? (JSON.parse(raw) as Record<string, GuestbookEntry[]>) : {};
+        const userList = Array.isArray(parsed?.[hotspotId]) ? parsed[hotspotId] : [];
+        return [...userList, ...starters].sort((a, b) => b.createdAt - a.createdAt);
+      } catch {
+        return [...starters];
+      }
+    };
+
+    if (this.currentStatus !== 'online' || !this.dbMod || !this.db) {
+      onEntries(loadLocal());
+      return () => {};
+    }
+
+    const gbQuery = this.dbMod.query(
+      this.dbMod.ref(this.db, `guestbook/${hotspotId}`),
+      this.dbMod.limitToLast(40)
+    );
+    return this.dbMod.onValue(
+      gbQuery,
+      (snap) => {
+        const val = snap.val() as Record<string, Record<string, unknown>> | null;
+        const remoteList: GuestbookEntry[] = [];
+        if (val && typeof val === 'object') {
+          for (const [id, raw] of Object.entries(val)) {
+            if (!raw || typeof raw !== 'object') continue;
+            const msg = typeof raw.message === 'string' ? raw.message.trim() : '';
+            if (!msg) continue;
+            remoteList.push({
+              id,
+              hotspotId,
+              authorName:
+                typeof raw.authorName === 'string' && raw.authorName.trim()
+                  ? raw.authorName.trim().slice(0, 28)
+                  : 'Sinh viên ĐHHP',
+              authorClass:
+                typeof raw.authorClass === 'string'
+                  ? raw.authorClass.trim().slice(0, 24)
+                  : 'Sinh viên',
+              message: msg.slice(0, 180),
+              createdAt: Number(raw.createdAt ?? Date.now()) || Date.now(),
+            });
+          }
+        }
+        const merged = [...remoteList, ...starters].sort(
+          (a, b) => b.createdAt - a.createdAt
+        );
+        onEntries(merged);
+      },
+      () => {
+        onEntries(loadLocal());
+      }
+    );
+  }
+
+  public async addGuestbookEntry(
+    hotspotId: string,
+    params: { authorName: string; authorClass: string; message: string }
+  ): Promise<GuestbookEntry | null> {
+    const cleanMsg = params.message.trim().slice(0, 180);
+    const cleanAuthor = params.authorName.trim().slice(0, 28) || 'Sinh viên ĐHHP';
+    const cleanClass = params.authorClass.trim().slice(0, 24) || 'ĐH Hải Phòng';
+    if (!cleanMsg) return null;
+
+    const now = Date.now();
+    const localEntry: GuestbookEntry = {
+      id: `gb-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      hotspotId,
+      authorName: cleanAuthor,
+      authorClass: cleanClass,
+      message: cleanMsg,
+      createdAt: now,
+    };
+
+    if (this.currentStatus === 'online' && this.dbMod && this.db) {
+      try {
+        const gbRef = this.dbMod.ref(this.db, `guestbook/${hotspotId}`);
+        await this.dbMod.push(gbRef, {
+          authorName: cleanAuthor,
+          authorClass: cleanClass,
+          message: cleanMsg,
+          createdAt: now,
+        });
+        return localEntry;
+      } catch {
+        // Fall through to localStorage
+      }
+    }
+
+    try {
+      const raw = localStorage.getItem(LOCAL_GUESTBOOK_STORAGE_KEY);
+      const parsed = raw ? (JSON.parse(raw) as Record<string, GuestbookEntry[]>) : {};
+      const prev = Array.isArray(parsed?.[hotspotId]) ? parsed[hotspotId] : [];
+      const next = {
+        ...parsed,
+        [hotspotId]: [localEntry, ...prev].slice(0, 40),
+      };
+      localStorage.setItem(LOCAL_GUESTBOOK_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+    return localEntry;
   }
 
   private cleanupListenersOnly() {
@@ -477,6 +660,7 @@ export class CampusMultiplayerClient {
     this.dbMod = null;
     this.lastSyncedSignature = '';
     this.seenChatAtByPlayer.clear();
+    this.seenEmoteAtByPlayer.clear();
     this.currentStatus = 'offline';
   }
 }

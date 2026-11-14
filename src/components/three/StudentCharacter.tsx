@@ -11,9 +11,11 @@ import {
 import { CAMPUS_INTERACTABLES } from '../../data/interactables';
 import { WORKOUT_RUNTIME } from '../../data/fitnessEquipment';
 import { resolveWorldBuildingMovement } from '../../data/inWorldBuildings';
+import { GUESTBOOK_HOTSPOTS } from '../../data/guestbook';
 import { NPC_RUNTIME_POSITIONS } from '../../data/npcs';
 import {
   CameraInteriorHint,
+  EmoteType,
   GamePhase,
   GameSettings,
   HeldItemType,
@@ -23,7 +25,10 @@ import {
   WorldInteractable,
 } from '../../types/campus';
 import { playFootstep } from '../../utils/audio';
-import { createChatBubbleTexture } from '../../utils/canvasSprites';
+import {
+  createChatBubbleTexture,
+  createEmoteBubbleTexture,
+} from '../../utils/canvasSprites';
 import { isMobileGpuDevice } from '../../utils/mobile';
 import { getContactShadowTexture } from '../../utils/textures';
 
@@ -32,6 +37,7 @@ interface StudentCharacterProps {
   settings: GameSettings;
   outfit: OutfitType;
   localChatBubble?: string | null;
+  localEmote?: EmoteType | null;
   startPreviewFocus: boolean;
   isFlying: boolean;
   seatedInteractable: WorldInteractable | null;
@@ -47,6 +53,7 @@ interface StudentCharacterProps {
   onNearbyLandmarkChange: (landmarkId: string | null) => void;
   onNearbyNpcChange: (npcId: string | null) => void;
   onNearbyInteractableChange: (interactableId: string | null) => void;
+  onNearbyGuestbookChange?: (hotspotId: string | null) => void;
   onInteriorLocationChange: (loc: InteriorLocationState) => void;
   onStandUp: () => void;
   onInteract: () => void;
@@ -77,6 +84,7 @@ export function StudentCharacter({
   settings,
   outfit,
   localChatBubble,
+  localEmote,
   startPreviewFocus,
   isFlying,
   seatedInteractable,
@@ -92,6 +100,7 @@ export function StudentCharacter({
   onNearbyLandmarkChange,
   onNearbyNpcChange,
   onNearbyInteractableChange,
+  onNearbyGuestbookChange,
   onInteriorLocationChange,
   onStandUp,
   onInteract,
@@ -126,6 +135,7 @@ export function StudentCharacter({
   const lastNearbyIdRef = useRef<string | null>(null);
   const lastNearbyNpcIdRef = useRef<string | null>(null);
   const lastNearbyInteractableIdRef = useRef<string | null>(null);
+  const lastNearbyGuestbookIdRef = useRef<string | null>(null);
   const preSeatPosRef = useRef<THREE.Vector3 | null>(null);
   const wasSeatedRef = useRef(false);
   const wasFlyingRef = useRef(false);
@@ -150,6 +160,17 @@ export function StudentCharacter({
       localChatTexture?.dispose();
     };
   }, [localChatTexture]);
+
+  const localEmoteTexture = useMemo(() => {
+    if (!localEmote) return null;
+    return createEmoteBubbleTexture(localEmote);
+  }, [localEmote]);
+
+  useEffect(() => {
+    return () => {
+      localEmoteTexture?.dispose();
+    };
+  }, [localEmoteTexture]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -186,7 +207,8 @@ export function StudentCharacter({
           gamePhase === 'inspecting' ||
           gamePhase === 'chatting' ||
           gamePhase === 'canteen_menu' ||
-          gamePhase === 'quiz'
+          gamePhase === 'quiz' ||
+          gamePhase === 'guestbook'
         ) {
           interactCooldownRef.current = 0.2;
           onInteract();
@@ -594,6 +616,8 @@ export function StudentCharacter({
         ? Math.sin(walkCycleRef.current) * (sprinting ? 0.78 : 0.52)
         : 0;
 
+    const emoteT = performance.now() * 0.008;
+
     let targetBodyY = 0;
     let targetBodyRotX = 0;
     if (exType === 'air_walker') {
@@ -617,6 +641,9 @@ export function StudentCharacter({
     } else if (airborne) {
       targetBodyY = 0.04;
       targetBodyRotX = -0.06;
+    } else if (localEmote === 'celebrate' && !moving) {
+      targetBodyY = Math.abs(Math.sin(emoteT * 1.15)) * 0.24;
+      targetBodyRotX = -0.05;
     } else if (moving) {
       targetBodyY = Math.abs(Math.cos(walkCycleRef.current)) * (sprinting ? 0.08 : 0.045);
       targetBodyRotX = sprinting ? 0.12 : 0.05;
@@ -735,7 +762,34 @@ export function StudentCharacter({
       const push = (Math.sin(wPhase) + 1) * 0.5;
       targetLeftArmX = -0.92 - push * 0.58;
       targetRightArmX = -0.92 - push * 0.58;
+    } else if (localEmote === 'wave' && !heldItem) {
+      targetRightArmX = -2.45 + Math.sin(emoteT * 1.45) * 0.42;
+    } else if (localEmote === 'celebrate') {
+      targetLeftArmX = -2.55 + Math.sin(emoteT * 1.35) * 0.25;
+      if (!heldItem) {
+        targetRightArmX = -2.55 - Math.sin(emoteT * 1.35) * 0.25;
+      }
+    } else if (localEmote === 'heart') {
+      targetLeftArmX = -1.95 + Math.sin(emoteT * 0.9) * 0.12;
+      if (!heldItem) {
+        targetRightArmX = -1.95 + Math.sin(emoteT * 0.9) * 0.12;
+      }
     }
+
+    const targetRightArmZ =
+      localEmote === 'wave'
+        ? 0.42 + Math.sin(emoteT * 1.45) * 0.22
+        : localEmote === 'celebrate'
+        ? 0.25
+        : localEmote === 'heart'
+        ? -0.35
+        : 0;
+    const targetLeftArmZ =
+      localEmote === 'celebrate'
+        ? -0.25
+        : localEmote === 'heart'
+        ? 0.35
+        : 0;
 
     if (leftArmRef.current && rightArmRef.current) {
       leftArmRef.current.rotation.x = THREE.MathUtils.damp(
@@ -748,6 +802,18 @@ export function StudentCharacter({
         rightArmRef.current.rotation.x,
         targetRightArmX,
         18,
+        dt
+      );
+      leftArmRef.current.rotation.z = THREE.MathUtils.damp(
+        leftArmRef.current.rotation.z,
+        targetLeftArmZ,
+        14,
+        dt
+      );
+      rightArmRef.current.rotation.z = THREE.MathUtils.damp(
+        rightArmRef.current.rotation.z,
+        targetRightArmZ,
+        14,
         dt
       );
     }
@@ -771,6 +837,7 @@ export function StudentCharacter({
     let closestId: string | null = null;
     let closestNpcId: string | null = null;
     let closestInteractableId: string | null = null;
+    let closestGuestbookId: string | null = null;
     const px = playerPosRef.current.x;
     const py = playerPosRef.current.y;
     const pz = playerPosRef.current.z;
@@ -799,6 +866,18 @@ export function StudentCharacter({
         if (dSq <= npcInteractRadiusSq && dSq < closestNpcDistSq) {
           closestNpcDistSq = dSq;
           closestNpcId = npcPos.id;
+        }
+      }
+
+      let closestGbDistSq = Infinity;
+      for (let i = 0; i < GUESTBOOK_HOTSPOTS.length; i++) {
+        const spot = GUESTBOOK_HOTSPOTS[i];
+        const dx = px - spot.position[0];
+        const dz = pz - spot.position[2];
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= spot.radius * spot.radius && dSq < closestGbDistSq) {
+          closestGbDistSq = dSq;
+          closestGuestbookId = spot.id;
         }
       }
     }
@@ -843,6 +922,10 @@ export function StudentCharacter({
       lastNearbyInteractableIdRef.current = closestInteractableId;
       onNearbyInteractableChange(closestInteractableId);
     }
+    if (closestGuestbookId !== lastNearbyGuestbookIdRef.current) {
+      lastNearbyGuestbookIdRef.current = closestGuestbookId;
+      onNearbyGuestbookChange?.(closestGuestbookId);
+    }
   });
 
   return (
@@ -864,9 +947,21 @@ export function StudentCharacter({
         <meshBasicMaterial color="#10b981" transparent opacity={0.8} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
 
-      {/* Local Player 5-second Speech Bubble */}
+      {/* Local Player Floating Emote */}
+      {localEmoteTexture && (
+        <sprite position={[0, 2.25, 0]} scale={[0.76, 0.76, 1]}>
+          <spriteMaterial
+            map={localEmoteTexture}
+            transparent
+            depthWrite={false}
+            sizeAttenuation
+          />
+        </sprite>
+      )}
+
+      {/* Local Player 6-second Speech Bubble */}
       {localChatTexture && (
-        <sprite position={[0, 2.55, 0]} scale={[2.7, 0.96, 1]}>
+        <sprite position={[0, localEmoteTexture ? 2.85 : 2.55, 0]} scale={[2.7, 0.96, 1]}>
           <spriteMaterial
             map={localChatTexture}
             transparent
@@ -883,7 +978,13 @@ export function StudentCharacter({
             <mesh position={[0, -0.32, 0]} castShadow={castShad}>
               <capsuleGeometry args={[0.09, 0.44, 6, 12]} />
               <meshStandardMaterial
-                color={outfit === 'pe' ? '#0f172a' : '#1e293b'}
+                color={
+                  outfit === 'pe'
+                    ? '#0f172a'
+                    : outfit === 'military'
+                    ? '#3b522e'
+                    : '#1e293b'
+                }
                 roughness={0.84}
               />
             </mesh>
@@ -895,7 +996,10 @@ export function StudentCharacter({
             )}
             <mesh position={[0, -0.65, 0.04]} castShadow={castShad}>
               <capsuleGeometry args={[0.075, 0.12, 4, 10]} />
-              <meshStandardMaterial color="#f1f5f9" roughness={0.55} />
+              <meshStandardMaterial
+                color={outfit === 'military' ? '#1e293b' : '#f1f5f9'}
+                roughness={0.55}
+              />
             </mesh>
           </group>
 
@@ -904,7 +1008,13 @@ export function StudentCharacter({
             <mesh position={[0, -0.32, 0]} castShadow={castShad}>
               <capsuleGeometry args={[0.09, 0.44, 6, 12]} />
               <meshStandardMaterial
-                color={outfit === 'pe' ? '#0f172a' : '#1e293b'}
+                color={
+                  outfit === 'pe'
+                    ? '#0f172a'
+                    : outfit === 'military'
+                    ? '#3b522e'
+                    : '#1e293b'
+                }
                 roughness={0.84}
               />
             </mesh>
@@ -916,7 +1026,10 @@ export function StudentCharacter({
             )}
             <mesh position={[0, -0.65, 0.04]} castShadow={castShad}>
               <capsuleGeometry args={[0.075, 0.12, 4, 10]} />
-              <meshStandardMaterial color="#f1f5f9" roughness={0.55} />
+              <meshStandardMaterial
+                color={outfit === 'military' ? '#1e293b' : '#f1f5f9'}
+                roughness={0.55}
+              />
             </mesh>
           </group>
         </group>
@@ -931,6 +1044,8 @@ export function StudentCharacter({
                   ? '#f8fafc'
                   : outfit === 'volunteer'
                   ? '#0284c7'
+                  : outfit === 'military'
+                  ? '#4d6b3c'
                   : '#1d4ed8'
               }
               roughness={0.74}
@@ -1017,8 +1132,38 @@ export function StudentCharacter({
             </>
           )}
 
+          {outfit === 'military' && (
+            <>
+              {/* Military GDQP chest pockets, belt & red collar tabs */}
+              <mesh position={[-0.1, 1.11, 0.152]}>
+                <boxGeometry args={[0.088, 0.095, 0.015]} />
+                <meshStandardMaterial color="#3b522e" roughness={0.82} />
+              </mesh>
+              <mesh position={[0.1, 1.11, 0.152]}>
+                <boxGeometry args={[0.088, 0.095, 0.015]} />
+                <meshStandardMaterial color="#3b522e" roughness={0.82} />
+              </mesh>
+              <mesh position={[-0.08, 1.32, 0.125]}>
+                <boxGeometry args={[0.044, 0.03, 0.012]} />
+                <meshStandardMaterial color="#dc2626" roughness={0.55} />
+              </mesh>
+              <mesh position={[0.08, 1.32, 0.125]}>
+                <boxGeometry args={[0.044, 0.03, 0.012]} />
+                <meshStandardMaterial color="#dc2626" roughness={0.55} />
+              </mesh>
+              <mesh position={[0, 0.85, 0]}>
+                <boxGeometry args={[0.45, 0.055, 0.29]} />
+                <meshStandardMaterial color="#3f2e21" roughness={0.7} />
+              </mesh>
+              <mesh position={[0, 0.85, 0.15]}>
+                <boxGeometry args={[0.06, 0.048, 0.014]} />
+                <meshStandardMaterial color="#facc15" roughness={0.45} metalness={0.4} />
+              </mesh>
+            </>
+          )}
+
           {/* Left-Chest HPUni Crest (for Windbreaker, PE, White Polo) */}
-          {outfit !== 'volunteer' && (
+          {outfit !== 'volunteer' && outfit !== 'military' && (
             <group position={[0.1, 1.16, 0.158]}>
               <mesh rotation={[Math.PI / 2, 0, 0]}>
                 <cylinderGeometry args={[0.036, 0.036, 0.01, 12]} />
@@ -1040,6 +1185,8 @@ export function StudentCharacter({
                   ? '#dc2626'
                   : outfit === 'windbreaker'
                   ? '#1d4ed8'
+                  : outfit === 'military'
+                  ? '#3b522e'
                   : '#f8fafc'
               }
               roughness={0.7}
@@ -1049,11 +1196,11 @@ export function StudentCharacter({
           {/* Student Backpack */}
           <mesh position={[0, 1.07, -0.2]} scale={[1.05, 1.0, 0.56]} castShadow={castShad}>
             <capsuleGeometry args={[0.19, 0.24, 6, 12]} />
-            <meshStandardMaterial color="#334155" roughness={0.82} />
+            <meshStandardMaterial color={outfit === 'military' ? '#3b522e' : '#334155'} roughness={0.82} />
           </mesh>
           <mesh position={[0, 0.96, -0.28]} castShadow={castShad}>
             <boxGeometry args={[0.28, 0.18, 0.07]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.85} />
+            <meshStandardMaterial color={outfit === 'military' ? '#2c3d22' : '#1e293b'} roughness={0.85} />
           </mesh>
 
           {/* Sculpted Left Arm */}
@@ -1068,6 +1215,8 @@ export function StudentCharacter({
                     ? '#dc2626'
                     : outfit === 'volunteer'
                     ? '#0284c7'
+                    : outfit === 'military'
+                    ? '#4d6b3c'
                     : '#1d4ed8'
                 }
                 roughness={0.76}
@@ -1097,6 +1246,8 @@ export function StudentCharacter({
                     ? '#dc2626'
                     : outfit === 'volunteer'
                     ? '#0284c7'
+                    : outfit === 'military'
+                    ? '#4d6b3c'
                     : '#1d4ed8'
                 }
                 roughness={0.76}

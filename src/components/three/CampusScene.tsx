@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   CameraInteriorHint,
+  EmoteType,
   GamePhase,
   GameSettings,
   HeldItemType,
@@ -21,6 +22,7 @@ import { CampusBuildings } from './CampusBuildings';
 import { CampusFoliage } from './CampusFoliage';
 import { CampusNpcs } from './CampusNpcs';
 import { CampusTerrain } from './CampusTerrain';
+import { GuestbookHotspots } from './GuestbookHotspots';
 import { RemotePlayers } from './RemotePlayers';
 import { StudentCharacter } from './StudentCharacter';
 import { ThirdPersonCamera } from './ThirdPersonCamera';
@@ -31,11 +33,14 @@ interface CampusSceneProps {
   settings: GameSettings;
   outfit: OutfitType;
   localChatBubble: string | null;
+  localEmote?: EmoteType | null;
+  photoMode: boolean;
   remotePlayers: RemotePlayerState[];
   startPreviewFocus: boolean;
   isFlying: boolean;
   nearbyLandmarkId: string | null;
   nearbyNpcId: string | null;
+  nearbyGuestbookId: string | null;
   seatedInteractable: WorldInteractable | null;
   heldItem: HeldItemType | null;
   energyFlashAt: number;
@@ -51,6 +56,7 @@ interface CampusSceneProps {
   onNearbyLandmarkChange: (id: string | null) => void;
   onNearbyNpcChange: (id: string | null) => void;
   onNearbyInteractableChange: (id: string | null) => void;
+  onNearbyGuestbookChange?: (id: string | null) => void;
   onInteriorLocationChange: (loc: InteriorLocationState) => void;
   onStandUp: () => void;
   onInteract: () => void;
@@ -376,11 +382,14 @@ export function CampusScene({
   settings,
   outfit,
   localChatBubble,
+  localEmote,
+  photoMode,
   remotePlayers,
   startPreviewFocus,
   isFlying,
   nearbyLandmarkId,
   nearbyNpcId,
+  nearbyGuestbookId,
   seatedInteractable,
   heldItem,
   energyFlashAt,
@@ -396,6 +405,7 @@ export function CampusScene({
   onNearbyLandmarkChange,
   onNearbyNpcChange,
   onNearbyInteractableChange,
+  onNearbyGuestbookChange,
   onInteriorLocationChange,
   onStandUp,
   onInteract,
@@ -565,12 +575,14 @@ export function CampusScene({
             playerPosRef={playerPosRef}
             nearbyNpcId={nearbyNpcId}
           />
+          <GuestbookHotspots nearbyHotspotId={nearbyGuestbookId} />
           <RemotePlayers players={remotePlayers} quality={effectiveQuality} />
           <StudentCharacter
             gamePhase={gamePhase}
             settings={settings}
             outfit={outfit}
             localChatBubble={localChatBubble}
+            localEmote={localEmote}
             startPreviewFocus={startPreviewFocus}
             isFlying={isFlying}
             seatedInteractable={seatedInteractable}
@@ -586,6 +598,7 @@ export function CampusScene({
             onNearbyLandmarkChange={onNearbyLandmarkChange}
             onNearbyNpcChange={onNearbyNpcChange}
             onNearbyInteractableChange={onNearbyInteractableChange}
+            onNearbyGuestbookChange={onNearbyGuestbookChange}
             onInteriorLocationChange={onInteriorLocationChange}
             onStandUp={onStandUp}
             onInteract={onInteract}
@@ -596,6 +609,7 @@ export function CampusScene({
             settings={settings}
             startPreviewFocus={startPreviewFocus}
             isFlying={isFlying}
+            photoMode={photoMode}
             cameraInteriorHintRef={cameraInteriorHintRef}
             playerPosRef={playerPosRef}
             cameraYawRef={cameraYawRef}

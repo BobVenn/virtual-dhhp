@@ -3,6 +3,7 @@ import {
   Armchair,
   Award,
   BatteryCharging,
+  BookMarked,
   BookOpen,
   Camera,
   Compass,
@@ -21,6 +22,7 @@ import {
   Volume2,
   VolumeX,
   Wind,
+  X,
 } from 'lucide-react';
 import * as THREE from 'three';
 import { LANDMARKS } from '../../data/campusData';
@@ -28,13 +30,16 @@ import { CANTEEN_MENU_ITEMS } from '../../data/interactables';
 import { CampusNpcDef } from '../../data/npcs';
 import { ACHIEVEMENT_BADGES, UNIFORM_OUTFITS } from '../../data/studentProfile';
 import {
+  EmoteType,
   GameSettings,
+  GuestbookHotspot,
   HeldItemType,
   InteriorLocationState,
   LandmarkData,
   MultiplayerStatus,
   QualityPreset,
   QuestStep,
+  RemotePlayerState,
   StudentProfile,
   WorldInteractable,
 } from '../../types/campus';
@@ -47,6 +52,7 @@ interface GameHUDProps {
   unlockedBadgesCount: number;
   multiplayerStatus: MultiplayerStatus;
   onlineCount: number;
+  remotePlayers: RemotePlayerState[];
   showTouchControls: boolean;
   isFlying: boolean;
   energy: number;
@@ -58,6 +64,7 @@ interface GameHUDProps {
   hudNotice: { id: number; text: string; tone: 'tv' | 'energy' | 'info' } | null;
   nearbyLandmark: LandmarkData | null;
   nearbyNpc: CampusNpcDef | null;
+  nearbyGuestbook: GuestbookHotspot | null;
   nearbyInteractable: WorldInteractable | null;
   seatedInteractable: WorldInteractable | null;
   interiorLocation: InteriorLocationState;
@@ -75,6 +82,11 @@ interface GameHUDProps {
   onSetQuality: (quality: QualityPreset) => void;
   onToggleSound: () => void;
   onTakePhoto: () => void;
+  onCapturePhotoNow: () => void;
+  onExitPhotoMode: () => void;
+  onTriggerEmote: (emote: EmoteType) => void;
+  onFastTravelLandmark: (landmark: LandmarkData) => void;
+  onTeleportToPlayer: (player: RemotePlayerState) => void;
 }
 
 export function GameHUD({
@@ -83,6 +95,7 @@ export function GameHUD({
   unlockedBadgesCount,
   multiplayerStatus,
   onlineCount,
+  remotePlayers,
   showTouchControls,
   isFlying,
   energy,
@@ -94,6 +107,7 @@ export function GameHUD({
   hudNotice,
   nearbyLandmark,
   nearbyNpc,
+  nearbyGuestbook,
   nearbyInteractable,
   seatedInteractable,
   interiorLocation,
@@ -111,22 +125,58 @@ export function GameHUD({
   onSetQuality,
   onToggleSound,
   onTakePhoto,
+  onCapturePhotoNow,
+  onExitPhotoMode,
+  onTriggerEmote,
+  onFastTravelLandmark,
+  onTeleportToPlayer,
 }: GameHUDProps) {
   if (photoMode) {
     return (
-      <div
-        className={`fixed inset-0 z-20 pointer-events-none transition-opacity duration-200 ${
-          photoFlash ? 'bg-white/85 opacity-100' : 'bg-transparent opacity-0'
-        }`}
-      />
+      <>
+        <div
+          className={`fixed inset-0 z-20 pointer-events-none transition-opacity duration-200 ${
+            photoFlash ? 'bg-white/85 opacity-100' : 'bg-transparent opacity-0'
+          }`}
+        />
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-auto flex flex-wrap items-center justify-center gap-2 px-3 py-2 rounded-2xl bg-slate-950/72 backdrop-blur-md text-white border border-white/15 shadow-2xl">
+          <span className="hidden sm:inline text-[11px] text-slate-300 px-1.5">
+            Kéo xoay góc tự do · Cuộn để Zoom · <strong className="text-white">H / Esc</strong> thoát
+          </span>
+          <button
+            type="button"
+            onClick={onCapturePhotoNow}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300 active:scale-[0.98] transition-all cursor-pointer shadow"
+          >
+            <Camera className="w-4 h-4" />
+            <span>Chụp & Lưu PNG</span>
+          </button>
+          <button
+            type="button"
+            onClick={onExitPhotoMode}
+            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white/15 text-white text-xs font-semibold hover:bg-white/25 transition-colors cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Thoát</span>
+          </button>
+        </div>
+      </>
     );
   }
 
   const insideBuilding = interiorLocation.buildingId !== null;
   const activeInteractablePrompt = !isFlying && !seatedInteractable ? nearbyInteractable : null;
   const activeNpcPrompt = !isFlying && !seatedInteractable && !activeInteractablePrompt ? nearbyNpc : null;
-  const activeLandmarkPrompt =
+  const activeGuestbookPrompt =
     !isFlying && !seatedInteractable && !activeInteractablePrompt && !activeNpcPrompt
+      ? nearbyGuestbook
+      : null;
+  const activeLandmarkPrompt =
+    !isFlying &&
+    !seatedInteractable &&
+    !activeInteractablePrompt &&
+    !activeNpcPrompt &&
+    !activeGuestbookPrompt
       ? nearbyLandmark
       : null;
 
@@ -391,11 +441,11 @@ export function GameHUD({
 
           <button
             onClick={onTakePhoto}
-            title="Chụp ảnh Check-in 3D (ẩn giao diện 2 giây rồi lưu ảnh PNG)"
+            title="Mở Chế độ Chụp ảnh Tập thể 3D (Phím H)"
             className="inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3.5 md:py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-semibold border border-amber-300 hover:bg-amber-300 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
           >
             <Camera className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Chụp ảnh</span>
+            <span className="hidden sm:inline">Chụp ảnh (H)</span>
           </button>
 
           <button
@@ -506,14 +556,17 @@ export function GameHUD({
           </button>
           </div>
 
-          {/* Mobile Minimap sits cleanly under top-right toolbar so bottom-right stays free for Touch Controls */}
+          {/* Mobile Minimap Radar */}
           <div className="md:hidden">
             <CampusMinimap
               playerPosRef={playerPosRef}
               playerYawRef={playerYawRef}
               visitedIds={visitedIds}
               nearbyLandmarkId={nearbyLandmark?.id ?? null}
+              remotePlayers={remotePlayers}
               onOpenReferenceMap={onOpenReferenceMap}
+              onFastTravelLandmark={onFastTravelLandmark}
+              onTeleportToPlayer={onTeleportToPlayer}
             />
           </div>
         </div>
@@ -573,6 +626,26 @@ export function GameHUD({
             </button>
           )}
 
+          {activeGuestbookPrompt && (
+            <button
+              onClick={onInspect}
+              className="pointer-events-auto flex items-center gap-2.5 md:gap-3 px-3.5 py-2.5 md:px-5 md:py-3 rounded-xl bg-[#0c3570] text-white border-2 border-amber-400/80 shadow-2xl hover:bg-[#124a98] active:scale-[0.99] transition-all cursor-pointer"
+            >
+              <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 md:w-7 md:h-7 rounded-md bg-amber-400 text-slate-950 text-xs font-bold shrink-0">
+                E
+              </span>
+              <BookMarked className="w-4 h-4 text-amber-300 shrink-0" />
+              <div className="text-left min-w-0">
+                <div className="text-xs md:text-sm font-semibold leading-tight truncate">
+                  Mở {activeGuestbookPrompt.title}
+                </div>
+                <div className="text-[10px] md:text-xs text-sky-200 truncate">
+                  {activeGuestbookPrompt.subtitle}
+                </div>
+              </div>
+            </button>
+          )}
+
           {activeLandmarkPrompt && (
             <button
               onClick={onInspect}
@@ -591,6 +664,30 @@ export function GameHUD({
               </div>
             </button>
           )}
+
+          {/* Quick Emotes Bar (1, 2, 3) */}
+          <div className="pointer-events-auto flex items-center gap-1.5 px-2 py-1 rounded-xl bg-slate-950/82 border border-white/12 shadow-lg">
+            {(
+              [
+                { id: 'wave' as const, keyNum: '1', emoji: '👋', label: 'Vẫy tay' },
+                { id: 'celebrate' as const, keyNum: '2', emoji: '🎉', label: 'Ăn mừng' },
+                { id: 'heart' as const, keyNum: '3', emoji: '❤️', label: 'Thả tim' },
+              ]
+            ).map((em) => (
+              <button
+                key={em.id}
+                type="button"
+                onClick={() => onTriggerEmote(em.id)}
+                title={`${em.label} (Phím ${em.keyNum})`}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/8 hover:bg-white/20 text-xs text-white transition-colors cursor-pointer"
+              >
+                <span className="font-mono-key text-[10px] text-amber-300 font-bold">
+                  {em.keyNum}
+                </span>
+                <span>{em.emoji}</span>
+              </button>
+            ))}
+          </div>
 
           {settings.showControls && !showTouchControls && (
             <div className="hidden md:flex rounded-xl bg-slate-950/82 text-slate-200 px-3.5 py-2 border border-white/10 text-[11px] flex-wrap items-center justify-center gap-x-3 gap-y-1 shadow-md">
@@ -629,23 +726,20 @@ export function GameHUD({
                   <span>
                     <strong className="font-mono-key text-white">Space</strong>{' '}
                     {insideBuilding && interiorLocation.floor > 1
-                      ? 'Nhảy / Qua lan can xuống sân'
+                      ? 'Nhảy / Qua lan can'
                       : 'Nhảy'}
                   </span>
                   <span className="text-slate-500" aria-hidden="true">·</span>
                   <span>
-                    <strong className="font-mono-key text-white">V</strong> Bay tự do
-                  </span>
-                  <span className="text-slate-500" aria-hidden="true">·</span>
-                  <span>
-                    <strong className="font-mono-key text-white">
-                      {settings.cameraMode === 'pointerlock' ? 'Chuột' : 'Kéo chuột'}
-                    </strong>{' '}
-                    Xoay góc nhìn
-                  </span>
-                  <span className="text-slate-500" aria-hidden="true">·</span>
-                  <span>
                     <strong className="font-mono-key text-white">E</strong> Tương tác
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span>
+                    <strong className="font-mono-key text-white">Enter</strong> Chat
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span>
+                    <strong className="font-mono-key text-white">H</strong> Chụp ảnh
                   </span>
                 </>
               )}
@@ -659,7 +753,10 @@ export function GameHUD({
             playerYawRef={playerYawRef}
             visitedIds={visitedIds}
             nearbyLandmarkId={nearbyLandmark?.id ?? null}
+            remotePlayers={remotePlayers}
             onOpenReferenceMap={onOpenReferenceMap}
+            onFastTravelLandmark={onFastTravelLandmark}
+            onTeleportToPlayer={onTeleportToPlayer}
           />
         </div>
       </div>
