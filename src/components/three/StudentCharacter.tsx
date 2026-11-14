@@ -18,6 +18,7 @@ import {
   GameSettings,
   HeldItemType,
   InteriorLocationState,
+  OutfitType,
   TouchInputState,
   WorldInteractable,
 } from '../../types/campus';
@@ -28,6 +29,8 @@ import { getContactShadowTexture } from '../../utils/textures';
 interface StudentCharacterProps {
   gamePhase: GamePhase;
   settings: GameSettings;
+  outfit: OutfitType;
+  startPreviewFocus: boolean;
   isFlying: boolean;
   seatedInteractable: WorldInteractable | null;
   heldItem: HeldItemType | null;
@@ -70,6 +73,8 @@ const EMPTY_LOCATION: InteriorLocationState = {
 export function StudentCharacter({
   gamePhase,
   settings,
+  outfit,
+  startPreviewFocus,
   isFlying,
   seatedInteractable,
   heldItem,
@@ -328,6 +333,11 @@ export function StudentCharacter({
     let moveZ = 0;
     let moving = false;
     let sprinting = false;
+
+    if (gamePhase === 'start' && startPreviewFocus) {
+      playerPosRef.current.set(PLAYER_SPAWN[0], PLAYER_SPAWN[1], PLAYER_SPAWN[2]);
+      facingYawRef.current = Math.PI + Math.sin(performance.now() * 0.0014) * 0.18;
+    }
 
     if (gamePhase === 'playing') {
       const k = keysRef.current;
@@ -846,8 +856,17 @@ export function StudentCharacter({
           <group ref={leftLegRef} position={[-0.13, 0.72, 0]}>
             <mesh position={[0, -0.32, 0]} castShadow={castShad}>
               <capsuleGeometry args={[0.09, 0.44, 6, 12]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.84} />
+              <meshStandardMaterial
+                color={outfit === 'pe' ? '#0f172a' : '#1e293b'}
+                roughness={0.84}
+              />
             </mesh>
+            {outfit === 'pe' && (
+              <mesh position={[-0.088, -0.3, 0]}>
+                <boxGeometry args={[0.015, 0.42, 0.03]} />
+                <meshStandardMaterial color="#f8fafc" roughness={0.6} />
+              </mesh>
+            )}
             <mesh position={[0, -0.65, 0.04]} castShadow={castShad}>
               <capsuleGeometry args={[0.075, 0.12, 4, 10]} />
               <meshStandardMaterial color="#f1f5f9" roughness={0.55} />
@@ -858,8 +877,17 @@ export function StudentCharacter({
           <group ref={rightLegRef} position={[0.13, 0.72, 0]}>
             <mesh position={[0, -0.32, 0]} castShadow={castShad}>
               <capsuleGeometry args={[0.09, 0.44, 6, 12]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.84} />
+              <meshStandardMaterial
+                color={outfit === 'pe' ? '#0f172a' : '#1e293b'}
+                roughness={0.84}
+              />
             </mesh>
+            {outfit === 'pe' && (
+              <mesh position={[0.088, -0.3, 0]}>
+                <boxGeometry args={[0.015, 0.42, 0.03]} />
+                <meshStandardMaterial color="#f8fafc" roughness={0.6} />
+              </mesh>
+            )}
             <mesh position={[0, -0.65, 0.04]} castShadow={castShad}>
               <capsuleGeometry args={[0.075, 0.12, 4, 10]} />
               <meshStandardMaterial color="#f1f5f9" roughness={0.55} />
@@ -868,49 +896,196 @@ export function StudentCharacter({
         </group>
 
         <group ref={upperBodyRef}>
-          {/* Student Jacket / Polo Torso (rounded capsule) */}
+          {/* Main Shirt / Jacket Torso */}
           <mesh position={[0, 1.06, 0]} scale={[1.18, 1.0, 0.72]} castShadow={castShad}>
             <capsuleGeometry args={[0.21, 0.34, 8, 14]} />
-            <meshStandardMaterial color="#1849a9" roughness={0.76} />
+            <meshStandardMaterial
+              color={
+                outfit === 'white_shirt' || outfit === 'pe'
+                  ? '#f8fafc'
+                  : outfit === 'volunteer'
+                  ? '#0284c7'
+                  : '#1d4ed8'
+              }
+              roughness={0.74}
+            />
           </mesh>
-        {/* Crisp White Shirt Collar */}
-        <mesh position={[0, 1.38, 0.02]} castShadow={castShad}>
-          <cylinderGeometry args={[0.12, 0.14, 0.09, 14]} />
-          <meshStandardMaterial color="#f8fafc" roughness={0.7} />
-        </mesh>
 
-        {/* Student Backpack */}
-        <mesh position={[0, 1.07, -0.2]} scale={[1.05, 1.0, 0.56]} castShadow={castShad}>
-          <capsuleGeometry args={[0.19, 0.24, 6, 12]} />
-          <meshStandardMaterial color="#334155" roughness={0.82} />
-        </mesh>
-        <mesh position={[0, 0.96, -0.28]} castShadow={castShad}>
-          <boxGeometry args={[0.28, 0.18, 0.07]} />
-          <meshStandardMaterial color="#1e293b" roughness={0.85} />
-        </mesh>
+          {/* Outfit-Specific ĐHHP Panels & Badges */}
+          {outfit === 'windbreaker' && (
+            <>
+              {/* White center chest panel (real ĐHHP windbreaker) */}
+              <mesh position={[0, 1.02, 0.04]}>
+                <boxGeometry args={[0.26, 0.42, 0.24]} />
+                <meshStandardMaterial color="#f8fafc" roughness={0.72} />
+              </mesh>
+              {/* Red lower side accent panels */}
+              <mesh position={[-0.19, 0.94, 0]}>
+                <boxGeometry args={[0.12, 0.3, 0.23]} />
+                <meshStandardMaterial color="#dc2626" roughness={0.75} />
+              </mesh>
+              <mesh position={[0.19, 0.94, 0]}>
+                <boxGeometry args={[0.12, 0.3, 0.23]} />
+                <meshStandardMaterial color="#dc2626" roughness={0.75} />
+              </mesh>
+              {/* Center front zipper line */}
+              <mesh position={[0, 1.04, 0.162]}>
+                <boxGeometry args={[0.016, 0.44, 0.012]} />
+                <meshStandardMaterial color="#1e293b" roughness={0.5} />
+              </mesh>
+            </>
+          )}
 
-        {/* Sculpted Left Arm */}
-        <group ref={leftArmRef} position={[-0.3, 1.3, 0]}>
-          <mesh position={[0, -0.22, 0]} castShadow={castShad}>
-            <capsuleGeometry args={[0.068, 0.32, 6, 10]} />
-            <meshStandardMaterial color="#1849a9" roughness={0.76} />
-          </mesh>
-          <mesh position={[0, -0.45, 0]} castShadow={castShad}>
-            <sphereGeometry args={[0.068, 10, 10]} />
-            <meshStandardMaterial color="#ecc09e" roughness={0.62} />
-          </mesh>
-        </group>
+          {outfit === 'pe' && (
+            <>
+              {/* Red upper shoulder yoke */}
+              <mesh position={[0, 1.24, 0]}>
+                <boxGeometry args={[0.46, 0.14, 0.27]} />
+                <meshStandardMaterial color="#dc2626" roughness={0.74} />
+              </mesh>
+              {/* Cobalt blue vertical side panels */}
+              <mesh position={[-0.205, 0.98, 0]}>
+                <boxGeometry args={[0.085, 0.38, 0.22]} />
+                <meshStandardMaterial color="#1d4ed8" roughness={0.74} />
+              </mesh>
+              <mesh position={[0.205, 0.98, 0]}>
+                <boxGeometry args={[0.085, 0.38, 0.22]} />
+                <meshStandardMaterial color="#1d4ed8" roughness={0.74} />
+              </mesh>
+            </>
+          )}
 
-        {/* Sculpted Right Arm (+ Held Canteen Food/Drink Item) */}
-        <group ref={rightArmRef} position={[0.3, 1.3, 0]}>
-          <mesh position={[0, -0.22, 0]} castShadow={castShad}>
-            <capsuleGeometry args={[0.068, 0.32, 6, 10]} />
-            <meshStandardMaterial color="#1849a9" roughness={0.76} />
+          {outfit === 'white_shirt' && (
+            <>
+              {/* Red polo placket stripe */}
+              <mesh position={[0.06, 1.05, 0.155]}>
+                <boxGeometry args={[0.032, 0.44, 0.014]} />
+                <meshStandardMaterial color="#dc2626" roughness={0.72} />
+              </mesh>
+              <mesh position={[0, 1.22, 0.156]}>
+                <boxGeometry args={[0.036, 0.18, 0.014]} />
+                <meshStandardMaterial color="#dc2626" roughness={0.72} />
+              </mesh>
+            </>
+          )}
+
+          {outfit === 'volunteer' && (
+            <>
+              {/* Volunteer chest pocket flaps + Đoàn Youth crest */}
+              <mesh position={[-0.1, 1.11, 0.152]}>
+                <boxGeometry args={[0.085, 0.09, 0.014]} />
+                <meshStandardMaterial color="#0369a1" roughness={0.76} />
+              </mesh>
+              <mesh position={[0.1, 1.11, 0.152]}>
+                <boxGeometry args={[0.085, 0.09, 0.014]} />
+                <meshStandardMaterial color="#0369a1" roughness={0.76} />
+              </mesh>
+              <mesh position={[0.1, 1.19, 0.156]}>
+                <boxGeometry args={[0.052, 0.052, 0.014]} />
+                <meshStandardMaterial color="#dc2626" roughness={0.6} />
+              </mesh>
+              <mesh position={[0.1, 1.19, 0.164]}>
+                <boxGeometry args={[0.024, 0.024, 0.008]} />
+                <meshStandardMaterial color="#facc15" roughness={0.5} />
+              </mesh>
+            </>
+          )}
+
+          {/* Left-Chest HPUni Crest (for Windbreaker, PE, White Polo) */}
+          {outfit !== 'volunteer' && (
+            <group position={[0.1, 1.16, 0.158]}>
+              <mesh rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.036, 0.036, 0.01, 12]} />
+                <meshStandardMaterial color="#0284c7" roughness={0.5} />
+              </mesh>
+              <mesh position={[0, 0, 0.005]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.02, 0.02, 0.006, 10]} />
+                <meshStandardMaterial color="#f59e0b" roughness={0.45} />
+              </mesh>
+            </group>
+          )}
+
+          {/* Collar */}
+          <mesh position={[0, 1.38, 0.02]} castShadow={castShad}>
+            <cylinderGeometry args={[0.12, 0.14, 0.09, 14]} />
+            <meshStandardMaterial
+              color={
+                outfit === 'pe' || outfit === 'white_shirt'
+                  ? '#dc2626'
+                  : outfit === 'windbreaker'
+                  ? '#1d4ed8'
+                  : '#f8fafc'
+              }
+              roughness={0.7}
+            />
           </mesh>
-          <mesh position={[0, -0.45, 0]} castShadow={castShad}>
-            <sphereGeometry args={[0.068, 10, 10]} />
-            <meshStandardMaterial color="#ecc09e" roughness={0.62} />
+
+          {/* Student Backpack */}
+          <mesh position={[0, 1.07, -0.2]} scale={[1.05, 1.0, 0.56]} castShadow={castShad}>
+            <capsuleGeometry args={[0.19, 0.24, 6, 12]} />
+            <meshStandardMaterial color="#334155" roughness={0.82} />
           </mesh>
+          <mesh position={[0, 0.96, -0.28]} castShadow={castShad}>
+            <boxGeometry args={[0.28, 0.18, 0.07]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.85} />
+          </mesh>
+
+          {/* Sculpted Left Arm */}
+          <group ref={leftArmRef} position={[-0.3, 1.3, 0]}>
+            <mesh position={[0, -0.22, 0]} castShadow={castShad}>
+              <capsuleGeometry args={[0.068, 0.32, 6, 10]} />
+              <meshStandardMaterial
+                color={
+                  outfit === 'white_shirt'
+                    ? '#f8fafc'
+                    : outfit === 'pe'
+                    ? '#dc2626'
+                    : outfit === 'volunteer'
+                    ? '#0284c7'
+                    : '#1d4ed8'
+                }
+                roughness={0.76}
+              />
+            </mesh>
+            {(outfit === 'white_shirt' || outfit === 'windbreaker') && (
+              <mesh position={[0, -0.36, 0]}>
+                <cylinderGeometry args={[0.07, 0.07, 0.04, 10]} />
+                <meshStandardMaterial color="#dc2626" roughness={0.72} />
+              </mesh>
+            )}
+            <mesh position={[0, -0.45, 0]} castShadow={castShad}>
+              <sphereGeometry args={[0.068, 10, 10]} />
+              <meshStandardMaterial color="#ecc09e" roughness={0.62} />
+            </mesh>
+          </group>
+
+          {/* Sculpted Right Arm (+ Held Canteen Food/Drink Item) */}
+          <group ref={rightArmRef} position={[0.3, 1.3, 0]}>
+            <mesh position={[0, -0.22, 0]} castShadow={castShad}>
+              <capsuleGeometry args={[0.068, 0.32, 6, 10]} />
+              <meshStandardMaterial
+                color={
+                  outfit === 'white_shirt'
+                    ? '#f8fafc'
+                    : outfit === 'pe'
+                    ? '#dc2626'
+                    : outfit === 'volunteer'
+                    ? '#0284c7'
+                    : '#1d4ed8'
+                }
+                roughness={0.76}
+              />
+            </mesh>
+            {(outfit === 'white_shirt' || outfit === 'windbreaker') && (
+              <mesh position={[0, -0.36, 0]}>
+                <cylinderGeometry args={[0.07, 0.07, 0.04, 10]} />
+                <meshStandardMaterial color="#dc2626" roughness={0.72} />
+              </mesh>
+            )}
+            <mesh position={[0, -0.45, 0]} castShadow={castShad}>
+              <sphereGeometry args={[0.068, 10, 10]} />
+              <meshStandardMaterial color="#ecc09e" roughness={0.62} />
+            </mesh>
 
           {heldItem === 'banh_mi' && (
             <group position={[0, -0.47, 0.14]} rotation={[Math.PI / 2, 0.25, 0]}>

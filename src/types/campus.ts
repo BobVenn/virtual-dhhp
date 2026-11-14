@@ -27,6 +27,49 @@ export type ExerciseEquipmentType =
 
 export type HeldItemType = 'banh_mi' | 'tra_cuc' | 'com_suat' | 'nuoc_mia';
 
+export type OutfitType = 'white_shirt' | 'volunteer' | 'pe' | 'windbreaker';
+
+export type FacultyId =
+  | 'cntt'
+  | 'kinh_te'
+  | 'ngoai_ngu'
+  | 'giao_duc'
+  | 'ky_thuat'
+  | 'ke_toan'
+  | 'luat_xh'
+  | 'the_chat';
+
+export interface StudentProfile {
+  studentId: string;
+  name: string;
+  facultyId: FacultyId;
+  outfit: OutfitType;
+  createdAt: number;
+}
+
+export interface AchievementBadgeDef {
+  id: string;
+  title: string;
+  description: string;
+  hint: string;
+  tone: 'amber' | 'emerald' | 'sky' | 'rose' | 'indigo';
+}
+
+export interface SavedProgressData {
+  profile: StudentProfile;
+  questStep: QuestStep;
+  hasStudentCard: boolean;
+  visitedIds: string[];
+  purchasedItems: HeldItemType[];
+  totalPurchases: number;
+  workoutsCompleted: number;
+  quizSolved: boolean;
+  unlockedBadges: string[];
+  energy: number;
+  playerPos?: [number, number, number];
+  updatedAt: number;
+}
+
 export interface WorldInteractable {
   id: string;
   kind: InteractableKind;

@@ -1,6 +1,7 @@
 import { MutableRefObject } from 'react';
 import {
   Armchair,
+  Award,
   BatteryCharging,
   BookOpen,
   Camera,
@@ -13,6 +14,7 @@ import {
   List,
   Pause,
   Settings,
+  Shirt,
   Sparkles,
   Tv,
   UtensilsCrossed,
@@ -24,6 +26,7 @@ import * as THREE from 'three';
 import { LANDMARKS } from '../../data/campusData';
 import { CANTEEN_MENU_ITEMS } from '../../data/interactables';
 import { CampusNpcDef } from '../../data/npcs';
+import { ACHIEVEMENT_BADGES, UNIFORM_OUTFITS } from '../../data/studentProfile';
 import {
   GameSettings,
   HeldItemType,
@@ -31,6 +34,7 @@ import {
   LandmarkData,
   QualityPreset,
   QuestStep,
+  StudentProfile,
   WorldInteractable,
 } from '../../types/campus';
 import { CampusMinimap } from './CampusMinimap';
@@ -38,6 +42,8 @@ import { QuestTracker } from './QuestTracker';
 
 interface GameHUDProps {
   settings: GameSettings;
+  studentProfile: StudentProfile;
+  unlockedBadgesCount: number;
   showTouchControls: boolean;
   isFlying: boolean;
   energy: number;
@@ -62,6 +68,7 @@ interface GameHUDProps {
   onPause: () => void;
   onOpenSettings: () => void;
   onOpenReferenceMap: () => void;
+  onOpenProfile: () => void;
   onSetQuality: (quality: QualityPreset) => void;
   onToggleSound: () => void;
   onTakePhoto: () => void;
@@ -69,6 +76,8 @@ interface GameHUDProps {
 
 export function GameHUD({
   settings,
+  studentProfile,
+  unlockedBadgesCount,
   showTouchControls,
   isFlying,
   energy,
@@ -93,6 +102,7 @@ export function GameHUD({
   onPause,
   onOpenSettings,
   onOpenReferenceMap,
+  onOpenProfile,
   onSetQuality,
   onToggleSound,
   onTakePhoto,
@@ -116,6 +126,8 @@ export function GameHUD({
       : null;
 
   const heldItemInfo = heldItem ? CANTEEN_MENU_ITEMS.find((i) => i.id === heldItem) : null;
+  const currentOutfitInfo =
+    UNIFORM_OUTFITS.find((o) => o.id === studentProfile.outfit) ?? UNIFORM_OUTFITS[0];
 
   return (
     <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2.5 sm:p-4 md:p-5">
@@ -245,6 +257,27 @@ export function GameHUD({
               </div>
             )}
 
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              title="Mở Thẻ Sinh Viên, Đổi đồng phục & Huy hiệu"
+              className="mt-1.5 w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-[10px] md:text-[11px] text-slate-200 transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-1.5 min-w-0 truncate">
+                <Shirt className="w-3 h-3 text-sky-300 shrink-0" />
+                <span className="font-semibold text-white truncate">
+                  {studentProfile.name}
+                </span>
+                <span className="hidden sm:inline text-slate-400 truncate">
+                  · {currentOutfitInfo.shortLabel}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-amber-300 font-semibold shrink-0 tabular-nums">
+                <Award className="w-3 h-3" />
+                {unlockedBadgesCount}/{ACHIEVEMENT_BADGES.length}
+              </span>
+            </button>
+
             {/* Student Energy Meter */}
             <div className="mt-1.5 md:mt-2 flex items-center gap-1.5 md:gap-2">
               <BatteryCharging className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -300,6 +333,19 @@ export function GameHUD({
 
         <div className="flex flex-col items-end gap-1.5">
           <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 md:gap-2">
+          <button
+            onClick={onOpenProfile}
+            title="Thẻ Sinh Viên, Đổi áo đồng phục & Huy hiệu"
+            aria-label="Hồ sơ & Thẻ Sinh Viên"
+            className="inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3.5 md:py-2.5 rounded-xl bg-[#0c3570] text-white text-xs font-semibold border border-sky-400/50 hover:bg-[#124a98] transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
+          >
+            <CreditCard className="w-3.5 h-3.5 text-amber-300" />
+            <span className="hidden sm:inline">Thẻ SV</span>
+            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-400/20 text-amber-300 text-[10px] font-bold tabular-nums">
+              {unlockedBadgesCount}/{ACHIEVEMENT_BADGES.length}
+            </span>
+          </button>
+
           <button
             onClick={onTakePhoto}
             title="Chụp ảnh Check-in 3D (ẩn giao diện 2 giây rồi lưu ảnh PNG)"

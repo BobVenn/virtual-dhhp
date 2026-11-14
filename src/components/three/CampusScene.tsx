@@ -9,6 +9,7 @@ import {
   GameSettings,
   HeldItemType,
   InteriorLocationState,
+  OutfitType,
   QualityPreset,
   TouchInputState,
   WorldInteractable,
@@ -26,6 +27,8 @@ import { TvChannelMap, TvStateContext } from './TvStateContext';
 interface CampusSceneProps {
   gamePhase: GamePhase;
   settings: GameSettings;
+  outfit: OutfitType;
+  startPreviewFocus: boolean;
   isFlying: boolean;
   nearbyLandmarkId: string | null;
   nearbyNpcId: string | null;
@@ -367,6 +370,8 @@ function ScreenshotHelper({
 export function CampusScene({
   gamePhase,
   settings,
+  outfit,
+  startPreviewFocus,
   isFlying,
   nearbyLandmarkId,
   nearbyNpcId,
@@ -557,6 +562,8 @@ export function CampusScene({
           <StudentCharacter
             gamePhase={gamePhase}
             settings={settings}
+            outfit={outfit}
+            startPreviewFocus={startPreviewFocus}
             isFlying={isFlying}
             seatedInteractable={seatedInteractable}
             heldItem={heldItem}
@@ -579,6 +586,7 @@ export function CampusScene({
           <ThirdPersonCamera
             gamePhase={gamePhase}
             settings={settings}
+            startPreviewFocus={startPreviewFocus}
             isFlying={isFlying}
             cameraInteriorHintRef={cameraInteriorHintRef}
             playerPosRef={playerPosRef}

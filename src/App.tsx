@@ -11,6 +11,7 @@ import { QuestCompletionModal } from './components/ui/QuestCompletionModal';
 import { ReferenceMapModal } from './components/ui/ReferenceMapModal';
 import { SettingsModal } from './components/ui/SettingsModal';
 import { StartScreen } from './components/ui/StartScreen';
+import { StudentCardModal } from './components/ui/StudentCardModal';
 import { VolunteerChatModal } from './components/ui/VolunteerChatModal';
 import {
   DEFAULT_SETTINGS,
@@ -25,13 +26,25 @@ import {
 import { FITNESS_STATION_BY_ID } from './data/fitnessEquipment';
 import { CAMPUS_NPCS, GATE_ONBOARDING_NPC_IDS } from './data/npcs';
 import {
+  ACHIEVEMENT_BADGES,
+  clearSavedProgress,
+  createDefaultProfile,
+  evaluateUnlockedBadges,
+  loadSavedProgress,
+  saveProgressData,
+} from './data/studentProfile';
+import {
   CampusMemory,
+  FacultyId,
   GamePhase,
   GameSettings,
   HeldItemType,
   InteriorLocationState,
   LandmarkData,
+  OutfitType,
   QuestStep,
+  SavedProgressData,
+  StudentProfile,
   TouchInputState,
   WorldInteractable,
 } from './types/campus';
@@ -89,6 +102,20 @@ function loadStoredVisited(): Set<string> {
 }
 
 export default function App() {
+  const [savedProgress, setSavedProgress] = useState<SavedProgressData | null>(
+    () => loadSavedProgress()
+  );
+  const [profile, setProfile] = useState<StudentProfile>(() =>
+    savedProgress?.profile ?? createDefaultProfile({ name: 'Tân sinh viên' })
+  );
+  const [isCreatingCard, setIsCreatingCard] = useState<boolean>(
+    () => !savedProgress
+  );
+  const [previewOutfit, setPreviewOutfit] = useState<OutfitType>(
+    () => savedProgress?.profile.outfit ?? 'windbreaker'
+  );
+  const [profileOpen, setProfileOpen] = useState(false);
+
   const [gamePhase, setGamePhase] = useState<GamePhase>('start');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [refMapOpen, setRefMapOpen] = useState(false);
@@ -116,7 +143,7 @@ export default function App() {
   const [activeQuizInteractable, setActiveQuizInteractable] =
     useState<WorldInteractable | null>(null);
   const [tvChannels, setTvChannels] = useState<Record<string, number>>({});
-  const [energy, setEnergy] = useState<number>(72);
+  const [energy, setEnergy] = useState<number>(() => savedProgress?.energy ?? 72);
   const [energyFlashAt, setEnergyFlashAt] = useState<number>(0);
   const [heldItem, setHeldItem] = useState<HeldItemType | null>(null);
   const [hudNotice, setHudNotice] = useState<{
@@ -124,26 +151,57 @@ export default function App() {
     text: string;
     tone: 'tv' | 'energy' | 'info';
   } | null>(null);
-  const [visitedIds, setVisitedIds] = useState<Set<string>>(loadStoredVisited);
+  const [visitedIds, setVisitedIds] = useState<Set<string>>(() =>
+    savedProgress ? new Set(savedProgress.visitedIds) : loadStoredVisited()
+  );
   const [userMemories, setUserMemories] =
     useState<Record<string, CampusMemory[]>>(loadStoredMemories);
 
   // Onboarding Quest Chain State (1..4 active, 5 completed)
-  const [questStep, setQuestStep] = useState<QuestStep>(1);
-  const [hasStudentCard, setHasStudentCard] = useState(false);
+  const [questStep, setQuestStep] = useState<QuestStep>(
+    () => savedProgress?.questStep ?? 1
+  );
+  const [hasStudentCard, setHasStudentCard] = useState<boolean>(
+    () => savedProgress?.hasStudentCard ?? false
+  );
   const [justReceivedCard, setJustReceivedCard] = useState(false);
   const [questElapsedSeconds, setQuestElapsedSeconds] = useState(0);
+
+  // Student activity & achievements
+  const [purchasedItems, setPurchasedItems] = useState<HeldItemType[]>(
+    () => savedProgress?.purchasedItems ?? []
+  );
+  const [totalPurchases, setTotalPurchases] = useState<number>(
+    () => savedProgress?.totalPurchases ?? 0
+  );
+  const [workoutsCompleted, setWorkoutsCompleted] = useState<number>(
+    () => savedProgress?.workoutsCompleted ?? 0
+  );
+  const [quizSolved, setQuizSolved] = useState<boolean>(
+    () => savedProgress?.quizSolved ?? false
+  );
+  const [unlockedBadges, setUnlockedBadges] = useState<string[]>(
+    () => savedProgress?.unlockedBadges ?? []
+  );
 
   // Photo Check-in Mode State
   const [photoMode, setPhotoMode] = useState(false);
   const [photoFlash, setPhotoFlash] = useState(false);
 
   const playerPosRef = useRef(
-    new THREE.Vector3(PLAYER_SPAWN[0], PLAYER_SPAWN[1], PLAYER_SPAWN[2])
+    new THREE.Vector3(
+      savedProgress?.playerPos?.[0] ?? PLAYER_SPAWN[0],
+      savedProgress?.playerPos?.[1] ?? PLAYER_SPAWN[1],
+      savedProgress?.playerPos?.[2] ?? PLAYER_SPAWN[2]
+    )
   );
   const playerYawRef = useRef(Math.PI);
   const cameraYawRef = useRef(0);
   const teleportTargetRef = useRef<[number, number, number] | null>(null);
+  const hasActiveSaveRef = useRef<boolean>(Boolean(savedProgress));
+  const prevBadgesRef = useRef<Set<string>>(
+    new Set(savedProgress?.unlockedBadges ?? [])
+  );
   const captureScreenshotRef = useRef<(() => string | null) | null>(null);
   const touchInputRef = useRef<TouchInputState>({
     moveX: 0,
@@ -229,6 +287,103 @@ export default function App() {
     }, 1000);
     return () => window.clearInterval(interval);
   }, [gamePhase, seatedInteractable]);
+
+  // Evaluate achievement badges automatically as student explores & plays
+  useEffect(() => {
+    const nextBadges = evaluateUnlockedBadges({
+      existing: unlockedBadges,
+      hasStudentCard,
+      questStep,
+      visitedCount: visitedIds.size,
+      purchasedCount: totalPurchases,
+      workoutsCompleted,
+      quizSolved,
+    });
+
+    const newlyUnlocked = nextBadges.filter(
+      (id) => !prevBadgesRef.current.has(id)
+    );
+    if (newlyUnlocked.length > 0 || nextBadges.length !== unlockedBadges.length) {
+      prevBadgesRef.current = new Set(nextBadges);
+      setUnlockedBadges(nextBadges);
+
+      if (newlyUnlocked.length > 0 && gamePhase !== 'start') {
+        const badgeInfo = ACHIEVEMENT_BADGES.find(
+          (b) => b.id === newlyUnlocked[0]
+        );
+        if (badgeInfo) {
+          playQuestCompleteDing(settings.soundEnabled);
+          showNotice(`Mở khóa huy hiệu: ${badgeInfo.title}!`, 'energy');
+        }
+      }
+    }
+  }, [
+    gamePhase,
+    hasStudentCard,
+    questStep,
+    quizSolved,
+    settings.soundEnabled,
+    showNotice,
+    totalPurchases,
+    unlockedBadges,
+    visitedIds.size,
+    workoutsCompleted,
+  ]);
+
+  // Auto-save profile, progress, inventory, and badges to localStorage
+  const buildSaveSnapshot = useCallback((): SavedProgressData => {
+    const p = playerPosRef.current;
+    return {
+      profile,
+      questStep,
+      hasStudentCard,
+      visitedIds: Array.from(visitedIds),
+      purchasedItems,
+      totalPurchases,
+      workoutsCompleted,
+      quizSolved,
+      unlockedBadges,
+      energy: Math.round(energy),
+      playerPos: [
+        Number(p.x.toFixed(2)),
+        Number(p.y.toFixed(2)),
+        Number(p.z.toFixed(2)),
+      ],
+      updatedAt: Date.now(),
+    };
+  }, [
+    energy,
+    hasStudentCard,
+    profile,
+    purchasedItems,
+    questStep,
+    quizSolved,
+    totalPurchases,
+    unlockedBadges,
+    visitedIds,
+    workoutsCompleted,
+  ]);
+
+  useEffect(() => {
+    if (!hasActiveSaveRef.current || isCreatingCard) return;
+    const snapshot = buildSaveSnapshot();
+    saveProgressData(snapshot);
+  }, [buildSaveSnapshot, isCreatingCard]);
+
+  // Periodic position auto-save while exploring campus + before page unload
+  useEffect(() => {
+    if (!hasActiveSaveRef.current || isCreatingCard) return;
+    const flushSave = () => {
+      if (!hasActiveSaveRef.current || isCreatingCard) return;
+      saveProgressData(buildSaveSnapshot());
+    };
+    const interval = window.setInterval(flushSave, 2000);
+    window.addEventListener('beforeunload', flushSave);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('beforeunload', flushSave);
+    };
+  }, [buildSaveSnapshot, isCreatingCard]);
 
   const updateSettings = useCallback((next: GameSettings) => {
     setSettings(next);
@@ -323,6 +478,10 @@ export default function App() {
       setEnergy((prev) => Math.min(100, prev + item.energyRestore));
       setEnergyFlashAt(Date.now());
       setHeldItem(item.id);
+      setPurchasedItems((prev) =>
+        prev.includes(item.id) ? prev : [...prev, item.id]
+      );
+      setTotalPurchases((prev) => prev + 1);
 
       if (heldItemTimerRef.current !== null) {
         window.clearTimeout(heldItemTimerRef.current);
@@ -357,6 +516,7 @@ export default function App() {
   );
 
   const handleLibraryChallengeComplete = useCallback(() => {
+    setQuizSolved(true);
     if (questStep === 3) {
       setQuestStep(4);
       playQuestCompleteDing(settings.soundEnabled);
@@ -388,7 +548,7 @@ export default function App() {
   }, [settings.soundEnabled, showNotice]);
 
   const handleInteract = useCallback(() => {
-    if (settingsOpen || refMapOpen || photoMode) return;
+    if (settingsOpen || refMapOpen || profileOpen || photoMode) return;
 
     if (gamePhase === 'canteen_menu') {
       playUiClick(settings.soundEnabled);
@@ -472,6 +632,7 @@ export default function App() {
           playInspectChime(settings.soundEnabled, true);
           setEnergyFlashAt(Date.now());
           setSeatedInteractable(nearbyInteractable);
+          setWorkoutsCompleted((prev) => prev + 1);
           showNotice(
             station?.benefitText ??
               `Đang tập ${nearbyInteractable.title} · Rèn luyện sức khỏe & hồi năng lượng`,
@@ -525,6 +686,7 @@ export default function App() {
     nearbyLandmarkId,
     nearbyNpcId,
     photoMode,
+    profileOpen,
     questStep,
     refMapOpen,
     seatedInteractable,
@@ -559,13 +721,144 @@ export default function App() {
     [settings.soundEnabled]
   );
 
-  const handleStart = useCallback(() => {
+  const handleCreateStudentCard = useCallback(
+    ({
+      name,
+      facultyId,
+      outfit,
+    }: {
+      name: string;
+      facultyId: FacultyId;
+      outfit: OutfitType;
+    }) => {
+      playQuestCompleteDing(settings.soundEnabled);
+      const nextProfile = createDefaultProfile({ name, facultyId, outfit });
+      prevBadgesRef.current = new Set();
+      hasActiveSaveRef.current = true;
+
+      setProfile(nextProfile);
+      setPreviewOutfit(outfit);
+      setQuestStep(1);
+      setHasStudentCard(false);
+      setJustReceivedCard(false);
+      setQuestElapsedSeconds(0);
+      setVisitedIds(new Set());
+      setPurchasedItems([]);
+      setTotalPurchases(0);
+      setWorkoutsCompleted(0);
+      setQuizSolved(false);
+      setUnlockedBadges([]);
+      setEnergy(72);
+      setHeldItem(null);
+      setSeatedInteractable(null);
+      setIsFlying(false);
+
+      const freshSave: SavedProgressData = {
+        profile: nextProfile,
+        questStep: 1,
+        hasStudentCard: false,
+        visitedIds: [],
+        purchasedItems: [],
+        totalPurchases: 0,
+        workoutsCompleted: 0,
+        quizSolved: false,
+        unlockedBadges: [],
+        energy: 72,
+        playerPos: [...PLAYER_SPAWN],
+        updatedAt: Date.now(),
+      };
+      saveProgressData(freshSave);
+      setSavedProgress(freshSave);
+      setIsCreatingCard(false);
+
+      teleportTargetRef.current = [...PLAYER_SPAWN];
+      cameraYawRef.current = 0;
+      questStartMsRef.current = Date.now();
+      setGamePhase('playing');
+      showNotice(
+        `Chào mừng tân sinh viên ${nextProfile.name} đến Đại học Hải Phòng!`,
+        'energy'
+      );
+    },
+    [settings.soundEnabled, showNotice]
+  );
+
+  const handleContinueSaved = useCallback(() => {
     playUiClick(settings.soundEnabled);
+    if (savedProgress) {
+      hasActiveSaveRef.current = true;
+      prevBadgesRef.current = new Set(savedProgress.unlockedBadges);
+      setProfile(savedProgress.profile);
+      setPreviewOutfit(savedProgress.profile.outfit);
+      setQuestStep(savedProgress.questStep);
+      setHasStudentCard(savedProgress.hasStudentCard);
+      setVisitedIds(new Set(savedProgress.visitedIds));
+      setPurchasedItems(savedProgress.purchasedItems);
+      setTotalPurchases(savedProgress.totalPurchases);
+      setWorkoutsCompleted(savedProgress.workoutsCompleted);
+      setQuizSolved(savedProgress.quizSolved);
+      setUnlockedBadges(savedProgress.unlockedBadges);
+      setEnergy(savedProgress.energy);
+      teleportTargetRef.current = savedProgress.playerPos
+        ? [...savedProgress.playerPos]
+        : [...PLAYER_SPAWN];
+    }
+    setIsCreatingCard(false);
     if (questStartMsRef.current === null) {
       questStartMsRef.current = Date.now();
     }
     setGamePhase('playing');
+  }, [savedProgress, settings.soundEnabled]);
+
+  const handleResetSavedProgress = useCallback(() => {
+    playUiClick(settings.soundEnabled);
+    clearSavedProgress();
+    hasActiveSaveRef.current = false;
+    prevBadgesRef.current = new Set();
+    setSavedProgress(null);
+    setProfile(createDefaultProfile({ name: 'Tân sinh viên' }));
+    setPreviewOutfit('windbreaker');
+    setQuestStep(1);
+    setHasStudentCard(false);
+    setJustReceivedCard(false);
+    setVisitedIds(new Set());
+    setPurchasedItems([]);
+    setTotalPurchases(0);
+    setWorkoutsCompleted(0);
+    setQuizSolved(false);
+    setUnlockedBadges([]);
+    setEnergy(72);
+    setHeldItem(null);
+    setSeatedInteractable(null);
+    setIsFlying(false);
+    setProfileOpen(false);
+    setInspectingId(null);
+    setChattingNpcId(null);
+    setActiveCanteenInteractable(null);
+    setActiveQuizInteractable(null);
+    teleportTargetRef.current = [...PLAYER_SPAWN];
+    cameraYawRef.current = 0;
+    setIsCreatingCard(true);
+    setGamePhase('start');
   }, [settings.soundEnabled]);
+
+  const handleChangeOutfit = useCallback(
+    (nextOutfit: OutfitType) => {
+      playUiClick(settings.soundEnabled);
+      setProfile((prev) => ({ ...prev, outfit: nextOutfit }));
+      setPreviewOutfit(nextOutfit);
+    },
+    [settings.soundEnabled]
+  );
+
+  const handleUpdateProfileInfo = useCallback(
+    (name: string, facultyId: FacultyId) => {
+      playUiClick(settings.soundEnabled);
+      setProfile((prev) => ({ ...prev, name, facultyId }));
+      showNotice('Đã cập nhật thông tin Thẻ Sinh Viên!', 'info');
+    },
+    [settings.soundEnabled, showNotice]
+  );
 
   const handlePause = useCallback(() => {
     playUiClick(settings.soundEnabled);
@@ -610,6 +903,11 @@ export default function App() {
 
   const handleReturnToTitle = useCallback(() => {
     playUiClick(settings.soundEnabled);
+    if (hasActiveSaveRef.current) {
+      const snap = buildSaveSnapshot();
+      saveProgressData(snap);
+      setSavedProgress(snap);
+    }
     setIsFlying(false);
     setSeatedInteractable(null);
     teleportTargetRef.current = [...PLAYER_SPAWN];
@@ -618,10 +916,13 @@ export default function App() {
     setChattingNpcId(null);
     setActiveCanteenInteractable(null);
     setActiveQuizInteractable(null);
+    setProfileOpen(false);
     setSettingsOpen(false);
     setRefMapOpen(false);
+    setIsCreatingCard(false);
+    setPreviewOutfit(profile.outfit);
     setGamePhase('start');
-  }, [settings.soundEnabled]);
+  }, [buildSaveSnapshot, profile.outfit, settings.soundEnabled]);
 
   const handleTeleportToLandmark = useCallback(
     (landmark: LandmarkData) => {
@@ -652,6 +953,10 @@ export default function App() {
       }
 
       if (e.code === 'Escape') {
+        if (profileOpen) {
+          setProfileOpen(false);
+          return;
+        }
         if (refMapOpen) {
           setRefMapOpen(false);
           return;
@@ -693,7 +998,7 @@ export default function App() {
           setGamePhase('playing');
         }
       } else if (e.code === 'KeyP' && !e.repeat) {
-        if (settingsOpen || refMapOpen) return;
+        if (settingsOpen || refMapOpen || profileOpen) return;
         if (gamePhase === 'playing') setGamePhase('paused');
         else if (gamePhase === 'paused') setGamePhase('playing');
       }
@@ -701,11 +1006,11 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gamePhase, refMapOpen, settingsOpen]);
+  }, [gamePhase, profileOpen, refMapOpen, settingsOpen]);
 
   // Lock page scrolling & rubber-banding while actively playing on mobile touch browsers
   useEffect(() => {
-    if (gamePhase !== 'playing' || settingsOpen || refMapOpen) return;
+    if (gamePhase !== 'playing' || settingsOpen || refMapOpen || profileOpen) return;
     const preventPageScroll = (e: TouchEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest('[data-allow-scroll="true"]')) return;
@@ -715,9 +1020,16 @@ export default function App() {
     return () => {
       document.removeEventListener('touchmove', preventPageScroll);
     };
-  }, [gamePhase, refMapOpen, settingsOpen]);
+  }, [gamePhase, profileOpen, refMapOpen, settingsOpen]);
 
-  const isActiveGameplay = gamePhase === 'playing' && !settingsOpen && !refMapOpen;
+  const isActiveGameplay =
+    gamePhase === 'playing' && !settingsOpen && !refMapOpen && !profileOpen;
+  const activeOutfit = gamePhase === 'start' ? previewOutfit : profile.outfit;
+  const startPreviewFocus =
+    gamePhase === 'start' &&
+    (isCreatingCard || !savedProgress) &&
+    !settingsOpen &&
+    !refMapOpen;
   const hasInteractTarget = Boolean(
     nearbyInteractable || nearbyNpcId || nearbyLandmarkId
   );
@@ -738,6 +1050,8 @@ export default function App() {
       <CampusScene
         gamePhase={gamePhase}
         settings={settings}
+        outfit={activeOutfit}
+        startPreviewFocus={startPreviewFocus}
         isFlying={isFlying}
         nearbyLandmarkId={nearbyLandmarkId}
         nearbyNpcId={nearbyNpcId}
@@ -764,7 +1078,14 @@ export default function App() {
 
       {gamePhase === 'start' && (
         <StartScreen
-          onStart={handleStart}
+          savedProgress={savedProgress}
+          previewOutfit={previewOutfit}
+          isCreatingCard={isCreatingCard}
+          onPreviewOutfitChange={setPreviewOutfit}
+          onSetCreatingCard={setIsCreatingCard}
+          onCreateStudentCard={handleCreateStudentCard}
+          onContinueSaved={handleContinueSaved}
+          onResetSavedProgress={handleResetSavedProgress}
           onOpenSettings={() => {
             playUiClick(settings.soundEnabled);
             setSettingsOpen(true);
@@ -779,6 +1100,8 @@ export default function App() {
       {gamePhase === 'playing' && (
         <GameHUD
           settings={settings}
+          studentProfile={profile}
+          unlockedBadgesCount={unlockedBadges.length}
           showTouchControls={showTouchControls}
           isFlying={isFlying}
           energy={energy}
@@ -808,6 +1131,10 @@ export default function App() {
           onOpenReferenceMap={() => {
             playUiClick(settings.soundEnabled);
             setRefMapOpen(true);
+          }}
+          onOpenProfile={() => {
+            playUiClick(settings.soundEnabled);
+            setProfileOpen(true);
           }}
           onSetQuality={(quality) => {
             playUiClick(settings.soundEnabled);
@@ -934,6 +1261,26 @@ export default function App() {
           onTeleportToLandmark={handleTeleportToLandmark}
           onReturnToGate={handleReturnToGate}
           onReturnToTitle={handleReturnToTitle}
+        />
+      )}
+
+      {profileOpen && gamePhase === 'playing' && (
+        <StudentCardModal
+          profile={profile}
+          questStep={questStep}
+          hasStudentCard={hasStudentCard}
+          visitedIds={visitedIds}
+          purchasedItems={purchasedItems}
+          totalPurchases={totalPurchases}
+          workoutsCompleted={workoutsCompleted}
+          unlockedBadges={unlockedBadges}
+          onChangeOutfit={handleChangeOutfit}
+          onUpdateProfileInfo={handleUpdateProfileInfo}
+          onResetAll={handleResetSavedProgress}
+          onClose={() => {
+            playUiClick(settings.soundEnabled);
+            setProfileOpen(false);
+          }}
         />
       )}
 

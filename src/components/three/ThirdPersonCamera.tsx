@@ -7,6 +7,7 @@ import { CameraInteriorHint, GamePhase, GameSettings } from '../../types/campus'
 interface ThirdPersonCameraProps {
   gamePhase: GamePhase;
   settings: GameSettings;
+  startPreviewFocus: boolean;
   isFlying: boolean;
   cameraInteriorHintRef: MutableRefObject<CameraInteriorHint>;
   playerPosRef: MutableRefObject<THREE.Vector3>;
@@ -21,6 +22,7 @@ const _lookTarget = new THREE.Vector3();
 export function ThirdPersonCamera({
   gamePhase,
   settings,
+  startPreviewFocus,
   isFlying,
   cameraInteriorHintRef,
   playerPosRef,
@@ -135,14 +137,31 @@ export function ThirdPersonCamera({
     const perspCam = camera as THREE.PerspectiveCamera;
 
     if (gamePhase === 'start') {
-      previewAngleRef.current += dt * 0.1;
-      const radius = 112;
-      camera.position.set(
-        Math.sin(previewAngleRef.current) * radius,
-        54,
-        10 + Math.cos(previewAngleRef.current) * radius
-      );
-      camera.lookAt(0, 3, 4);
+      if (startPreviewFocus) {
+        previewAngleRef.current += dt * 0.55;
+        const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
+        const swayX = Math.sin(previewAngleRef.current) * 0.55;
+        _desiredPos.set(
+          PLAYER_SPAWN[0] + (isDesktop ? -1.4 : 0.4) + swayX,
+          1.62,
+          PLAYER_SPAWN[2] - 3.6
+        );
+        camera.position.lerp(_desiredPos, 1 - Math.exp(-6 * dt));
+        camera.lookAt(
+          PLAYER_SPAWN[0] + (isDesktop ? -0.95 : 0),
+          1.12,
+          PLAYER_SPAWN[2]
+        );
+      } else {
+        previewAngleRef.current += dt * 0.1;
+        const radius = 112;
+        camera.position.set(
+          Math.sin(previewAngleRef.current) * radius,
+          54,
+          10 + Math.cos(previewAngleRef.current) * radius
+        );
+        camera.lookAt(0, 3, 4);
+      }
       return;
     }
 
