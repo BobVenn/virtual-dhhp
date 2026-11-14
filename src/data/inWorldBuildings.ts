@@ -1,0 +1,2146 @@
+import { CampusCollider, InteriorLocationState, WalkableBuildingDef } from '../types/campus';
+import { resolvePlayerCollision } from '../utils/collision';
+import { resolveStadiumGrandstandMovement } from './stadium';
+
+export const WORLD_FLOOR_H = 3.6;
+export const WORLD_PLINTH_H = 0.24;
+export const WORLD_CORRIDOR_DEPTH = 2.4;
+export const WORLD_STAIR_WIDTH = 3.8;
+
+export const LIBRARY_C4_CENTER: [number, number] = [-34, 31];
+export const LIBRARY_C4_RADIUS = 8.15;
+
+export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
+  // ================= KHU A (Đông Nam) =================
+  {
+    id: 'bld-a1',
+    code: 'A1',
+    name: 'Nhà A1 — Khu Hiệu bộ',
+    sublabel: 'KHU HIỆU BỘ',
+    center: [54.5, 93.5],
+    width: 18.0,
+    depth: 9.0,
+    floors: 4,
+    rotationY: 0,
+    style: 'white_modern',
+    interiorType: 'admin',
+    roomPrefix: 'A1',
+    stairSide: 'center',
+    roofType: 'hipped',
+    hasFrontPortico: true,
+    signSides: ['front', 'back'],
+    boardSubject: 'PHÒNG HỌP & HÀNH CHÍNH ĐHHP',
+    boardLines: [
+      'Kế hoạch năm học 2026 – 2027 · Trường Đại học Hải Phòng',
+      '1. Đẩy mạnh chuyển đổi số trong đào tạo & quản trị đại học',
+      '2. Phát triển mô hình Campus thông minh tại 171 Phan Đăng Lưu',
+      '3. Tiếp đón sinh viên, đối tác tại sảnh Khu Hiệu bộ A1',
+    ],
+  },
+  {
+    id: 'bld-a2',
+    code: 'A2',
+    name: 'Nhà A2 — Khu A',
+    center: [39.5, 108.0],
+    width: 7.6,
+    depth: 7.0,
+    floors: 2,
+    rotationY: Math.PI / 2,
+    style: 'cream_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'A2',
+    stairSide: 'right',
+    roofType: 'flat_slate',
+    signSides: ['front', 'back', 'left'],
+    boardSubject: 'GIẢNG ĐƯỜNG A2 · KHOA LÝ LUẬN CHÍNH TRỊ',
+    boardLines: [
+      'Chuyên đề: Triết học Mác – Lênin & Kinh tế chính trị',
+      '• Phương pháp luận duy vật biện chứng',
+      '• Vận dụng trong thực tiễn phát triển kinh tế cảng biển Hải Phòng',
+    ],
+  },
+  {
+    id: 'bld-a3',
+    code: 'A3',
+    name: 'Nhà A3 — Khu A',
+    center: [37.5, 92.5],
+    width: 16.5,
+    depth: 7.4,
+    floors: 3,
+    rotationY: Math.PI / 2,
+    style: 'cream_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'A3',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG A3 · KHOA TÂM LÝ – GIÁO DỤC',
+    boardLines: [
+      'Học phần: Tâm lý học lứa tuổi & Tâm lý học sư phạm',
+      '• Đặc điểm phát triển nhận thức học sinh – sinh viên',
+      '• Thực hành kỹ năng tham vấn học đường',
+    ],
+  },
+  {
+    id: 'bld-a4',
+    code: 'A4',
+    name: 'Nhà A4 — Khu A',
+    center: [72.5, 86.0],
+    width: 14.5,
+    depth: 7.4,
+    floors: 3,
+    rotationY: -Math.PI / 2,
+    style: 'cream_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'A4',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG A4 · ĐÀO TẠO SAU ĐẠI HỌC',
+    boardLines: [
+      'Hội thảo Nghiên cứu Khoa học & Phương pháp Giảng dạy',
+      '• Quy trình thiết kế đề tài nghiên cứu ứng dụng',
+      '• Thảo luận nhóm chuyên môn tầng 1 – 3',
+    ],
+  },
+  {
+    id: 'bld-a5',
+    code: 'A5',
+    name: 'Nhà A5 — Khu A',
+    center: [72.5, 102.0],
+    width: 8.6,
+    depth: 7.4,
+    floors: 2,
+    rotationY: -Math.PI / 2,
+    style: 'cream_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'A5',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'left'],
+    boardSubject: 'GIẢNG ĐƯỜNG A5 · PHÒNG BỒI DƯỠNG NGHIỆP VỤ',
+    boardLines: [
+      'Chuyên đề Nghiệp vụ Sư phạm & Quản lý Giáo dục',
+      '• Đổi mới kiểm tra đánh giá theo định hướng năng lực',
+      '• Tổ chức hoạt động trải nghiệm sáng tạo',
+    ],
+  },
+  {
+    id: 'bld-a7',
+    code: 'A7',
+    name: 'Nhà A7 — Khu A',
+    center: [54.5, 81.5],
+    width: 14.0,
+    depth: 7.0,
+    floors: 3,
+    rotationY: 0,
+    style: 'cream_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'A7',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG A7 · KHOA NGỮ VĂN & KHXH',
+    boardLines: [
+      'Văn học Việt Nam hiện đại & Văn hóa vùng Duyên hải Bắc Bộ',
+      '• Thi pháp không gian văn hóa thành phố Cảng',
+      '• Thực hành viết chuyên luận nghiên cứu',
+    ],
+  },
+  {
+    id: 'bld-a8',
+    code: 'A8',
+    name: 'Nhà A8 — Khu A',
+    center: [37.5, 75.5],
+    width: 8.4,
+    depth: 7.4,
+    floors: 3,
+    rotationY: Math.PI / 2,
+    style: 'cream_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'A8',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back', 'left'],
+    boardSubject: 'GIẢNG ĐƯỜNG A8 · KHOA CHÍNH TRỊ – LUẬT',
+    boardLines: [
+      'Pháp luật đại cương & Luật Hành chính Việt Nam',
+      '• Hiến pháp, quyền và nghĩa vụ cơ bản của công dân',
+      '• Phân tích tình huống pháp lý thực tế',
+    ],
+  },
+  {
+    id: 'bld-a9',
+    code: 'A9',
+    name: 'Nhà A9 — Khu A',
+    center: [54.5, 70.5],
+    width: 14.0,
+    depth: 7.0,
+    floors: 3,
+    rotationY: Math.PI,
+    style: 'cream_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'A9',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG A9 · KHOA LỊCH SỬ – ĐỊA LÝ',
+    boardLines: [
+      'Địa lý Kinh tế – Xã hội vùng Đồng bằng Sông Hồng',
+      '• Vai trò cảng cửa ngõ quốc tế Hải Phòng',
+      '• Bản đồ chuyên đề & Hệ thống thông tin địa lý (GIS)',
+    ],
+  },
+
+  // ================= KHU B (Trung tâm Đông — đồng bộ ảnh drone image_c22f1ebe.png) =================
+  {
+    id: 'bld-b4',
+    code: 'B4',
+    name: 'Nhà B4 — Khu B (Cánh Tây)',
+    center: [-9.2, 97.5],
+    width: 19.0,
+    depth: 6.4,
+    floors: 2,
+    rotationY: Math.PI / 2,
+    style: 'cream_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'B4',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back', 'left'],
+    boardSubject: 'GIẢNG ĐƯỜNG B4 · KHOA GIÁO DỤC TIỂU HỌC',
+    boardLines: [
+      'Phương pháp dạy học Tiếng Việt & Toán ở Tiểu học',
+      '• Thiết kế bài giảng tương tác lấy học sinh làm trung tâm',
+      '• Thực hành soạn giáo án STEM Tiểu học',
+    ],
+  },
+  {
+    id: 'bld-b3',
+    code: 'B3',
+    name: 'Nhà B3 — Khu B (4 tầng viền đỏ)',
+    center: [5.5, 94.0],
+    width: 19.6,
+    depth: 7.6,
+    floors: 4,
+    rotationY: 0,
+    style: 'b_red_band',
+    interiorType: 'classroom',
+    roomPrefix: 'B3',
+    stairSide: 'center',
+    roofType: 'hipped',
+    hasFrontPortico: true,
+    hasRooftopCupola: true,
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG B3 · KHOA GIÁO DỤC MẦM NON',
+    boardLines: [
+      'Tổ chức hoạt động âm nhạc & tạo hình cho trẻ mầm non',
+      '• Xây dựng môi trường giáo dục thân thiện, an toàn',
+      '• Thực hành kỹ năng sư phạm chuẩn đầu ra',
+    ],
+  },
+  {
+    id: 'bld-b5',
+    code: 'B5',
+    name: 'Nhà B5–B6 — Khu B (Cánh Đông)',
+    center: [21.8, 95.5],
+    width: 21.0,
+    depth: 7.0,
+    floors: 3,
+    rotationY: -Math.PI / 2,
+    style: 'warm_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'B5',
+    stairSide: 'center',
+    roofType: 'hipped',
+    signSides: ['front', 'back', 'left'],
+    boardSubject: 'GIẢNG ĐƯỜNG B5 · KHOA KHOA HỌC TỰ NHIÊN',
+    boardLines: [
+      'Vật lý Đại cương & Phương pháp thí nghiệm phổ thông',
+      '• Cơ học – Điện từ học – Quang học sóng',
+      '• Hướng dẫn thực tập sư phạm tại khu B',
+    ],
+  },
+  {
+    id: 'bld-b7',
+    code: 'B7',
+    name: 'Nhà B7 — Khu B (2 tầng mái đỏ)',
+    center: [6.0, 77.5],
+    width: 27.5,
+    depth: 7.4,
+    floors: 2,
+    rotationY: Math.PI,
+    style: 'white_modern',
+    interiorType: 'classroom',
+    roomPrefix: 'B7',
+    stairSide: 'center',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG B7 · KHOA GD TIỂU HỌC & MẦM NON',
+    boardLines: [
+      'Kỹ năng mềm & Giao tiếp sư phạm hiện đại',
+      '• Thuyết trình nhóm, làm việc cộng tác',
+      '• Ứng dụng công nghệ thông tin trong giảng dạy',
+    ],
+  },
+  {
+    id: 'bld-cangtin-b8',
+    code: 'B8',
+    name: 'Căng tin B8 (Đối diện C4)',
+    sublabel: 'CĂNG TIN',
+    center: [-7.8, 43.0],
+    width: 12.0,
+    depth: 8.0,
+    floors: 2,
+    rotationY: -Math.PI / 2,
+    style: 'white_modern',
+    interiorType: 'canteen',
+    roomPrefix: 'CT.B8',
+    stairSide: 'right',
+    roofType: 'canteen_pitched',
+    hasFrontPortico: true,
+    signSides: ['front', 'left', 'right'],
+    boardSubject: 'THỰC ĐƠN CĂNG TIN B8 · ĐHHP',
+    boardLines: [
+      '• Cơm suất sinh viên · Bún chả · Bánh mì pate Hải Phòng',
+      '• Trà đá · Cà phê sữa · Nước cam tươi · Sinh tố',
+      '• Không gian tầng 1 & tầng 2 mát mẻ phục vụ cả ngày',
+    ],
+  },
+  {
+    id: 'bld-b8',
+    code: 'B8',
+    name: 'Nhà B8 — Đoàn TN & Hội Sinh viên',
+    sublabel: 'HỘI SV',
+    center: [2.8, 41.5],
+    width: 9.2,
+    depth: 7.2,
+    floors: 2,
+    rotationY: Math.PI / 2,
+    style: 'cream_terracotta',
+    interiorType: 'admin',
+    roomPrefix: 'B8',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'ĐOÀN THANH NIÊN – HỘI SINH VIÊN ĐHHP',
+    boardLines: [
+      'Văn phòng Đoàn Thanh niên & Hội Sinh viên Trường ĐH Hải Phòng',
+      '• Hoạt động Tình nguyện Xanh – Mùa hè xanh – Tiếp sức mùa thi',
+      '• Các Câu lạc bộ Học thuật, Nghệ thuật & Thể thao sinh viên',
+    ],
+  },
+  {
+    id: 'bld-b9',
+    code: 'B9',
+    name: 'Nhà B9 — Khu B (4 tầng)',
+    center: [1.8, 25.8],
+    width: 12.6,
+    depth: 7.2,
+    floors: 4,
+    rotationY: 0,
+    style: 'white_modern',
+    interiorType: 'classroom',
+    roomPrefix: 'B9',
+    stairSide: 'center',
+    roofType: 'hipped',
+    hasFrontPortico: true,
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG B9 · KHOA DU LỊCH',
+    boardLines: [
+      'Quản trị Dịch vụ Du lịch & Lữ hành Quốc tế',
+      '• Nghiệp vụ hướng dẫn du lịch Cát Bà – Đồ Sơn',
+      '• Marketing điểm đến & Tổ chức sự kiện',
+    ],
+  },
+  {
+    id: 'bld-b10-diag',
+    code: 'B10',
+    name: 'Nhà B10 (Cánh Chéo · 4 tầng)',
+    center: [16.5, 29.5],
+    width: 9.4,
+    depth: 6.6,
+    floors: 4,
+    rotationY: -0.78,
+    style: 'white_modern',
+    interiorType: 'classroom',
+    roomPrefix: 'B10',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG B10 · KHỐI PHÒNG HỌC 4 TẦNG',
+    boardLines: [
+      'Xã hội học & Công tác Xã hội Cộng đồng',
+      '• Phương pháp điều tra xã hội học định lượng',
+      '• Thực hành dự án phục vụ cộng đồng sinh viên ĐHHP',
+    ],
+  },
+  {
+    id: 'bld-b10-e',
+    code: 'B10',
+    name: 'Nhà B10 (Cánh Đông · 4 tầng)',
+    center: [22.2, 50.5],
+    width: 17.6,
+    depth: 7.2,
+    floors: 4,
+    rotationY: -Math.PI / 2,
+    style: 'white_modern',
+    interiorType: 'classroom',
+    roomPrefix: 'B10',
+    stairSide: 'center',
+    roofType: 'hipped',
+    hasFrontPortico: true,
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG B10 · KHỐI PHÒNG HỌC 4 TẦNG',
+    boardLines: [
+      'Xã hội học & Công tác Xã hội Cộng đồng',
+      '• Phương pháp điều tra xã hội học định lượng',
+      '• Thực hành dự án phục vụ cộng đồng sinh viên ĐHHP',
+    ],
+  },
+
+  // ================= KHU C (Tây — C1-C2 theo ảnh drone image_3ab47fce.png) =================
+  {
+    id: 'bld-c1',
+    code: 'C1',
+    name: 'Nhà C1 — Khu C (Cánh Tây · 3 tầng)',
+    center: [-55.0, 88.5],
+    width: 13.5,
+    depth: 8.4,
+    floors: 3,
+    rotationY: Math.PI / 2,
+    style: 'b_red_band',
+    interiorType: 'classroom',
+    roomPrefix: 'C1',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'left', 'right'],
+    boardSubject: 'GIẢNG ĐƯỜNG C1 · KHOA TOÁN & KHTN',
+    boardLines: [
+      'Giải tích hàm nhiều biến & Đại số tuyến tính',
+      '• Tích phân bội, phương trình vi phân cấp 2',
+      '• Xác suất thống kê & Mô hình hóa toán học',
+    ],
+  },
+  {
+    id: 'bld-c2',
+    code: 'C2',
+    name: 'Nhà C2 — Khu C (Khối chính 4 tầng mái chóp đỏ)',
+    center: [-50.5, 101.8],
+    width: 13.6,
+    depth: 7.2,
+    floors: 4,
+    rotationY: Math.PI - 0.22,
+    style: 'b_red_band',
+    interiorType: 'classroom',
+    roomPrefix: 'C2',
+    stairSide: 'center',
+    roofType: 'hipped',
+    hasFrontPortico: true,
+    hasRooftopCupola: true,
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG C2 · THỰC HÀNH KHTN',
+    boardLines: [
+      'Toán rời rạc & Thuật toán ứng dụng',
+      '• Lý thuyết đồ thị, cây khung nhỏ nhất',
+      '• Ôn tập chuẩn bị thi Olympic Toán sinh viên',
+    ],
+  },
+  {
+    id: 'bld-c3',
+    code: 'C3',
+    name: 'Nhà C3 — Khoa CNTT (4 tầng)',
+    sublabel: 'KHOA CNTT',
+    center: [-59.0, 54.0],
+    width: 22.0,
+    depth: 9.0,
+    floors: 4,
+    rotationY: Math.PI / 2,
+    style: 'c3_pink',
+    interiorType: 'classroom',
+    roomPrefix: 'C3',
+    stairSide: 'center',
+    roofType: 'flat_slate',
+    hasFrontPortico: true,
+    signSides: ['front', 'left', 'right'],
+    boardSubject: 'KHOA CÔNG NGHỆ THÔNG TIN · NHÀ C3 (FIT)',
+    boardLines: [
+      'Cấu trúc dữ liệu, Giải thuật & Lập trình Web 3D',
+      '• React + TypeScript + WebGL / Three.js Architecture',
+      '• Trí tuệ nhân tạo & Học máy ứng dụng (AI/ML)',
+    ],
+  },
+  {
+    id: 'bld-cangtin-c',
+    code: 'CĂNG TIN',
+    name: 'Căng tin Khu C (Giữa C3 & C5)',
+    sublabel: 'KHU C',
+    center: [-55.5, 32.5],
+    width: 10.4,
+    depth: 8.4,
+    floors: 1,
+    rotationY: Math.PI / 2,
+    style: 'white_modern',
+    interiorType: 'canteen',
+    roomPrefix: 'CT.C',
+    stairSide: 'none',
+    roofType: 'canteen_pitched',
+    hasFrontPortico: true,
+    signSides: ['front', 'left', 'right'],
+    boardSubject: 'CĂNG TIN KHU C · PHỤC VỤ SINH VIÊN C3–C4–C5',
+    boardLines: [
+      '• Trà chanh · Trà đào cam sả · Cà phê máy · Nước ép',
+      '• Bánh mì que Hải Phòng · Đồ ăn sáng · Cơm văn phòng',
+      '• Vị trí thuận tiện ngay cạnh Thư viện C4',
+    ],
+  },
+  {
+    id: 'bld-c5',
+    code: 'C5',
+    name: 'Nhà C5 — Khoa Ngoại ngữ (4 tầng)',
+    sublabel: 'NGOẠI NGỮ',
+    center: [-59.0, 7.0],
+    width: 26.5,
+    depth: 9.2,
+    floors: 4,
+    rotationY: Math.PI / 2,
+    style: 'c5_foreign',
+    interiorType: 'classroom',
+    roomPrefix: 'C5',
+    stairSide: 'center',
+    roofType: 'flat_pergola',
+    hasFrontPortico: true,
+    signSides: ['front', 'left', 'right'],
+    boardSubject: 'KHOA NGOẠI NGỮ · NHÀ C5',
+    boardLines: [
+      'English Phonetics, Academic Writing & Translation',
+      '• Ngôn ngữ Anh · Ngôn ngữ Trung Quốc · Nhật · Hàn',
+      '• Thực hành giao tiếp & Thuyết trình học thuật',
+    ],
+  },
+  {
+    id: 'bld-c9',
+    code: 'C9',
+    name: 'Nhà C9 — Khu C',
+    center: [-46.8, 2.0],
+    width: 6.8,
+    depth: 6.8,
+    floors: 1,
+    rotationY: 0,
+    style: 'cream_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'C9',
+    stairSide: 'none',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG C9 · PHÒNG HỌC CHUYÊN ĐỀ',
+    boardLines: [
+      'Seminar kỹ năng nghề nghiệp & Đổi mới sáng tạo sinh viên',
+      '• Kết nối trực tiếp qua sân sang C5 và C8',
+    ],
+  },
+  {
+    id: 'bld-c8',
+    code: 'C8',
+    name: 'Nhà C8 — Khu C',
+    center: [-36.6, 2.0],
+    width: 6.8,
+    depth: 6.8,
+    floors: 1,
+    rotationY: 0,
+    style: 'cream_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'C8',
+    stairSide: 'none',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG C8 · PHÒNG THỰC HÀNH',
+    boardLines: [
+      'Phòng học chuyên đề & Lab nghiên cứu sinh viên Khu C',
+      '• Không gian học nhóm liên ngành C5–C6–C8–C9',
+    ],
+  },
+  {
+    id: 'bld-c6',
+    code: 'C6',
+    name: 'Nhà C6 — Khoa Điện-Cơ & Xây dựng (4 tầng)',
+    center: [-26.2, 2.0],
+    width: 30.0,
+    depth: 7.6,
+    floors: 4,
+    rotationY: -Math.PI / 2,
+    style: 'cream_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'C6',
+    stairSide: 'center',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG C6 · KHOA ĐIỆN–CƠ & XÂY DỰNG',
+    boardLines: [
+      'Sức bền vật liệu, Kết cấu bê tông cốt thép & Tự động hóa',
+      '• Thiết kế CAD/BIM công trình dân dụng & công nghiệp',
+      '• Hệ thống điều khiển PLC & Mạch điện công suất',
+    ],
+  },
+  {
+    id: 'bld-c7-n',
+    code: 'C7',
+    name: 'Nhà C7 — Khoa Kinh tế & QTKD (4 tầng)',
+    center: [-39.5, -23.0],
+    width: 25.0,
+    depth: 8.2,
+    floors: 4,
+    rotationY: 0,
+    style: 'white_modern',
+    interiorType: 'classroom',
+    roomPrefix: 'C7',
+    stairSide: 'center',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG C7 · KHOA KINH TẾ & KẾ TOÁN',
+    boardLines: [
+      'Kinh tế vĩ mô, Quản trị Logistics & Tài chính doanh nghiệp',
+      '• Chuỗi cung ứng cảng biển và thương mại quốc tế',
+      '• Thực hành Kế toán máy & Phân tích báo cáo tài chính',
+    ],
+  },
+  {
+    id: 'bld-c7-w',
+    code: 'C7',
+    name: 'Nhà C7 (Cánh Tây · 4 tầng)',
+    center: [-58.8, -14.8],
+    width: 10.6,
+    depth: 7.4,
+    floors: 4,
+    rotationY: 0.48,
+    style: 'white_modern',
+    interiorType: 'classroom',
+    roomPrefix: 'C7',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG C7 · KHOA KINH TẾ & KẾ TOÁN',
+    boardLines: [
+      'Kinh tế vĩ mô, Quản trị Logistics & Tài chính doanh nghiệp',
+      '• Chuỗi cung ứng cảng biển và thương mại quốc tế',
+    ],
+  },
+
+  // ================= TRUNG TÂM GDQP - AN NINH (đồng bộ vệ tinh mới image_72bc5600.png & drone image_2a5507e2) =================
+  {
+    id: 'bld-gdqp-gd',
+    code: 'GIẢNG ĐƯỜNG',
+    name: 'Giảng đường Trung tâm GDQP&AN (3 tầng)',
+    sublabel: 'GDQP & AN · ĐHHP',
+    center: [70.5, -23.5],
+    width: 13.0,
+    depth: 7.2,
+    floors: 3,
+    rotationY: -Math.PI / 2,
+    style: 'gdqp_gold',
+    interiorType: 'classroom',
+    roomPrefix: 'GĐ.QP',
+    stairSide: 'center',
+    roofType: 'hipped',
+    hasFrontPortico: true,
+    hasGdqpEmblem: true,
+    hasBanners: true,
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG TRUNG TÂM GDQP&AN · ĐHHP',
+    boardLines: [
+      'Học phần 1–4: Đường lối QP&AN, Quân sự chung & Kỹ thuật chiến đấu',
+      '• Giảng đường bậc thang gỗ 3 tầng · Trang bị bảng xanh & trình chiếu',
+      '• Tác phong nghiêm túc – Kỷ luật tự giác – Tinh thần đồng đội',
+    ],
+  },
+  {
+    id: 'bld-gdqp-gd-n',
+    code: 'GIẢNG ĐƯỜNG',
+    name: 'Giảng đường GDQP&AN (Cánh Bắc)',
+    center: [63.2, -34.2],
+    width: 9.2,
+    depth: 5.8,
+    floors: 3,
+    rotationY: -0.72,
+    style: 'gdqp_gold',
+    interiorType: 'classroom',
+    roomPrefix: 'GĐ.QP',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG GDQP&AN · CÁNH BẮC',
+    boardLines: [
+      'Phòng học chuyên đề Quốc phòng – An ninh',
+    ],
+  },
+  {
+    id: 'bld-gdqp-gd-s',
+    code: 'GIẢNG ĐƯỜNG',
+    name: 'Giảng đường GDQP&AN (Cánh Nam)',
+    center: [63.2, -12.8],
+    width: 9.2,
+    depth: 5.8,
+    floors: 3,
+    rotationY: -(Math.PI - 0.72),
+    style: 'gdqp_gold',
+    interiorType: 'classroom',
+    roomPrefix: 'GĐ.QP',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG GDQP&AN · CÁNH NAM',
+    boardLines: [
+      'Phòng học chuyên đề Quốc phòng – An ninh',
+    ],
+  },
+  {
+    id: 'bld-gdqp-g1',
+    code: 'G1',
+    name: 'Nhà G1 — Cánh Bắc Sân Điều lệnh GDQP',
+    sublabel: 'GDQP & AN',
+    center: [49.5, -39.0],
+    width: 11.0,
+    depth: 5.6,
+    floors: 1,
+    rotationY: 0,
+    style: 'gdqp_gold',
+    interiorType: 'classroom',
+    roomPrefix: 'G1',
+    stairSide: 'none',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'PHÒNG HỌC CHUYÊN ĐỀ G1 · TRUNG TÂM GDQP&AN',
+    boardLines: [
+      'Huấn luyện đội ngũ từng người không có súng & điều lệnh đội ngũ',
+      '• Kết nối trực tiếp ra Sân điều lệnh & Kỳ đài',
+    ],
+  },
+  {
+    id: 'bld-gdqp-g2',
+    code: 'G2',
+    name: 'Nhà G2 — Cánh Nam Sân Điều lệnh GDQP',
+    sublabel: 'GDQP & AN',
+    center: [49.5, -8.5],
+    width: 11.0,
+    depth: 5.6,
+    floors: 1,
+    rotationY: Math.PI,
+    style: 'gdqp_gold',
+    interiorType: 'classroom',
+    roomPrefix: 'G2',
+    stairSide: 'none',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'PHÒNG HỌC CHUYÊN ĐỀ G2 · TRUNG TÂM GDQP&AN',
+    boardLines: [
+      'Phòng học lý thuyết QP&AN & tập huấn quân sự',
+      '• Bao quanh sân điều lệnh chính Trung tâm GDQP-AN',
+    ],
+  },
+  {
+    id: 'bld-gdqp-hoitruong',
+    code: 'HỘI TRƯỜNG',
+    name: 'Hội trường Lớn — Trung tâm GDQP&AN',
+    sublabel: 'GDQP & AN',
+    center: [58.0, -48.5],
+    width: 15.0,
+    depth: 9.0,
+    floors: 2,
+    rotationY: 0,
+    style: 'cream_terracotta',
+    interiorType: 'hall',
+    roomPrefix: 'HT.QP',
+    stairSide: 'right',
+    roofType: 'hipped',
+    hasFrontPortico: true,
+    signSides: ['front', 'back'],
+    boardSubject: 'HỘI TRƯỜNG TRUNG TÂM GDQP&AN · ĐHHP',
+    boardLines: [
+      'Lễ khai giảng, bế giảng khóa học GDQP&AN sinh viên ĐHHP',
+      '• Sinh hoạt chính trị, giáo dục truyền thống & văn nghệ quân đội',
+    ],
+  },
+  {
+    id: 'bld-gdqp-ktxb',
+    code: 'KTX B',
+    name: 'Ký túc xá B — GDQP (4 tầng)',
+    sublabel: '4 TẦNG · NỘI TRÚ',
+    center: [49.5, -64.0],
+    width: 19.0,
+    depth: 7.2,
+    floors: 4,
+    rotationY: -Math.PI / 2,
+    style: 'gdqp_gold',
+    interiorType: 'dorm',
+    roomPrefix: 'KTX.B',
+    stairSide: 'center',
+    roofType: 'hipped',
+    hasFrontPortico: true,
+    hasBanners: true,
+    signSides: ['front', 'back'],
+    boardSubject: 'KÝ TÚC XÁ B (4 TẦNG) · KHU NỘI TRÚ GDQP',
+    boardLines: [
+      'Nội quy phòng ở nội trú · Chăn màn gấp vuông góc quân đội',
+      '• Giờ báo thức: 05:30 · Tắt đèn nghỉ ngơi: 22:00',
+    ],
+  },
+  {
+    id: 'bld-gdqp-ktxa',
+    code: 'KTX A',
+    name: 'Ký túc xá A — GDQP (4 tầng)',
+    sublabel: '4 TẦNG · NỘI TRÚ',
+    center: [62.5, -66.0],
+    width: 20.0,
+    depth: 7.2,
+    floors: 4,
+    rotationY: -Math.PI / 2,
+    style: 'gdqp_gold',
+    interiorType: 'dorm',
+    roomPrefix: 'KTX.A',
+    stairSide: 'center',
+    roofType: 'hipped',
+    hasFrontPortico: true,
+    hasBanners: true,
+    signSides: ['front', 'back'],
+    boardSubject: 'KÝ TÚC XÁ A (4 TẦNG) · KHU NỘI TRÚ GDQP',
+    boardLines: [
+      'Phòng ở sinh viên khóa học GDQP&AN · Sạch đẹp – Ngăn nắp',
+      '• Tủ cá nhân, giường tầng và bàn học chung các tầng 1–4',
+    ],
+  },
+  {
+    id: 'bld-gdqp-nhaan',
+    code: 'NHÀ ĂN 2 TẦNG',
+    name: 'Nhà ăn Sinh viên 2 tầng — GDQP',
+    sublabel: 'PHÒNG ĂN GDQP',
+    center: [44.0, -78.5],
+    width: 13.0,
+    depth: 6.6,
+    floors: 2,
+    rotationY: 0,
+    style: 'gdqp_gold',
+    interiorType: 'canteen',
+    roomPrefix: 'NA.QP',
+    stairSide: 'right',
+    roofType: 'hipped',
+    hasFrontPortico: true,
+    signSides: ['front', 'back'],
+    boardSubject: 'NHÀ ĂN 2 TẦNG · TRUNG TÂM GDQP&AN',
+    boardLines: [
+      '• Tầng 1 & Tầng 2 phục vụ ăn uống tập trung 3 bữa/ngày',
+      '• Khẩu phần ăn tiêu chuẩn – Vệ sinh an toàn thực phẩm',
+    ],
+  },
+
+  // ================= KHU THỂ THAO & KTX K1-K4 =================
+  {
+    id: 'bld-tt-thkt',
+    code: 'TT.THKT',
+    name: 'Trung tâm Thực hành Kỹ thuật',
+    center: [-56.5, -73.0],
+    width: 14.2,
+    depth: 8.0,
+    floors: 2,
+    rotationY: 0,
+    style: 'cream_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'THKT',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'TRUNG TÂM THỰC HÀNH KỸ THUẬT (TT.THKT)',
+    boardLines: [
+      'Thực hành Cơ khí chính xác, Điện tử công nghiệp & Tự động hóa',
+      '• Tuân thủ quy trình an toàn xưởng thực hành',
+    ],
+  },
+  {
+    id: 'bld-tt-thkt-w',
+    code: 'TT.THKT',
+    name: 'Trung tâm Thực hành Kỹ thuật (Cánh Tây)',
+    center: [-66.8, -67.5],
+    width: 11.6,
+    depth: 7.6,
+    floors: 2,
+    rotationY: Math.PI / 2,
+    style: 'cream_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'THKT',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'XƯỞNG CƠ KHÍ & TỰ ĐỘNG HÓA · TT.THKT',
+    boardLines: [
+      'Gia công CNC, Lắp ráp mạch điện công nghiệp',
+    ],
+  },
+  {
+    id: 'bld-k3',
+    code: 'K3',
+    name: 'Ký túc xá K3 (6 tầng)',
+    sublabel: 'KÝ TÚC XÁ',
+    center: [-58.5, -104.0],
+    width: 20.5,
+    depth: 7.4,
+    floors: 6,
+    rotationY: -0.72,
+    style: 'cream_terracotta',
+    interiorType: 'dorm',
+    roomPrefix: 'K3',
+    stairSide: 'center',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'KÝ TÚC XÁ SINH VIÊN · TÒA K3 (6 TẦNG)',
+    boardLines: [
+      'Khu nội trú sinh viên K3 · Đầy đủ bàn học, giường tầng & wifi',
+      '• Cầu thang bộ tầng 1 – tầng 6 thông thoáng',
+    ],
+  },
+  {
+    id: 'bld-k2',
+    code: 'K2',
+    name: 'Ký túc xá K2 (6 tầng)',
+    sublabel: 'KÝ TÚC XÁ',
+    center: [-21.5, -104.0],
+    width: 20.5,
+    depth: 7.4,
+    floors: 6,
+    rotationY: -0.72,
+    style: 'cream_terracotta',
+    interiorType: 'dorm',
+    roomPrefix: 'K2',
+    stairSide: 'center',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'KÝ TÚC XÁ SINH VIÊN · TÒA K2 (6 TẦNG)',
+    boardLines: [
+      'Khu nội trú sinh viên K2 · Kết nối Nhà ăn SV hai bên',
+      '• Tự quản văn minh – Sạch đẹp – An toàn',
+    ],
+  },
+  {
+    id: 'bld-k1',
+    code: 'K1',
+    name: 'Ký túc xá K1 (6 tầng)',
+    sublabel: 'KÝ TÚC XÁ',
+    center: [15.5, -104.0],
+    width: 20.5,
+    depth: 7.4,
+    floors: 6,
+    rotationY: -0.72,
+    style: 'cream_terracotta',
+    interiorType: 'dorm',
+    roomPrefix: 'K1',
+    stairSide: 'center',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'KÝ TÚC XÁ SINH VIÊN · TÒA K1 (6 TẦNG)',
+    boardLines: [
+      'Khu nội trú sinh viên K1 · Hướng nhìn ra Sân vận động ĐHHP',
+      '• Giờ tự học yên tĩnh từ 19:30 – 22:30',
+    ],
+  },
+  {
+    id: 'bld-nhaan-sv1',
+    code: 'NHÀ ĂN SV',
+    name: 'Nhà ăn Sinh viên KTX (Tây)',
+    center: [-40.0, -104.0],
+    width: 11.2,
+    depth: 6.8,
+    floors: 2,
+    rotationY: 0.72,
+    style: 'cream_terracotta',
+    interiorType: 'canteen',
+    roomPrefix: 'NA.SV',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'NHÀ ĂN SINH VIÊN KÝ TÚC XÁ · ĐHHP',
+    boardLines: [
+      '• Phục vụ sinh viên K1–K4 sáng, trưa, tối với mức giá sinh viên',
+    ],
+  },
+  {
+    id: 'bld-nhaan-sv2',
+    code: 'NHÀ ĂN SV',
+    name: 'Nhà ăn Sinh viên KTX (Đông)',
+    center: [-3.0, -104.0],
+    width: 11.2,
+    depth: 6.8,
+    floors: 2,
+    rotationY: 0.72,
+    style: 'cream_terracotta',
+    interiorType: 'canteen',
+    roomPrefix: 'NA.SV',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'NHÀ ĂN SINH VIÊN KÝ TÚC XÁ · ĐHHP',
+    boardLines: [
+      '• Không gian thoáng mát ngay giữa cụm K2 – K1',
+    ],
+  },
+  {
+    id: 'bld-k4',
+    code: 'K4',
+    name: 'Ký túc xá K4 (5 tầng)',
+    sublabel: 'KÝ TÚC XÁ',
+    center: [-58.5, -123.0],
+    width: 19.0,
+    depth: 7.4,
+    floors: 5,
+    rotationY: -0.72,
+    style: 'cream_terracotta',
+    interiorType: 'dorm',
+    roomPrefix: 'K4',
+    stairSide: 'center',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'KÝ TÚC XÁ SINH VIÊN · TÒA K4 (5 TẦNG)',
+    boardLines: [
+      'Khu nội trú sinh viên K4 · Phía Tây Bắc khuôn viên trường',
+      '• Sân chơi & không gian cây xanh quanh ký túc xá',
+    ],
+  },
+];
+
+export interface BuildingRoomPartition {
+  roomIdx: number;
+  minX: number;
+  maxX: number;
+  centerX: number;
+  doorMinX: number;
+  doorMaxX: number;
+}
+
+export interface BuildingLayoutInfo {
+  halfW: number;
+  halfD: number;
+  corridorZMin: number;
+  stairMinX: number;
+  stairMaxX: number;
+  stairMidX: number;
+  stairTurnZ: number;
+  rooms: BuildingRoomPartition[];
+  floorColliders: CampusCollider[];
+  floor1Colliders: CampusCollider[];
+}
+
+export const MODEL_CLASSROOM_A1 = {
+  podiumMinX: -8.82,
+  podiumMaxX: -7.22,
+  podiumMinZ: -3.55,
+  podiumMaxZ: 1.15,
+  podiumHeight: 0.18,
+  teacherDeskCenter: [-7.82, 0.18, 0.22] as [number, number, number],
+  teacherDeskSize: [0.68, 1.38] as [number, number],
+  rowXs: [-6.28, -5.18, -4.08, -2.98] as readonly number[],
+  colZs: [-2.65, 0.05] as readonly number[],
+  deskWidth: 0.56,
+  deskLength: 1.56,
+};
+
+export interface CanteenTableSpot {
+  x: number;
+  z: number;
+  length: number;
+  col: number;
+  row: number;
+}
+
+export interface CanteenInteriorMetrics {
+  hallMinX: number;
+  hallMaxX: number;
+  hallMinZ: number;
+  hallMaxZ: number;
+  counterX: number;
+  counterZ: number;
+  counterDepth: number;
+  counterLength: number;
+  vendorX: number;
+  vendorZ: number;
+  tvX: number;
+  tvZ: number;
+  doorCenterX: number;
+  doorHalfW: number;
+  tableLength: number;
+  tables: CanteenTableSpot[];
+}
+
+export function getCanteenInteriorMetrics(
+  def: WalkableBuildingDef
+): CanteenInteriorMetrics {
+  const halfW = def.width / 2;
+  const halfD = def.depth / 2;
+  const corridorZMin = halfD - WORLD_CORRIDOR_DEPTH;
+  const hasStairs = def.stairSide !== 'none' && def.floors > 1;
+  let stairMinX = halfW;
+  if (hasStairs && def.stairSide !== 'center') {
+    const sw = Math.min(4.0, Math.max(3.3, def.width * 0.42));
+    stairMinX = halfW - sw;
+  }
+
+  const hallMinX = -halfW + 0.22;
+  const hallMaxX = (hasStairs ? stairMinX : halfW) - 0.22;
+  const hallMinZ = -halfD + 0.22;
+  const hallMaxZ = corridorZMin - 0.18;
+  const hallD = hallMaxZ - hallMinZ;
+  const hallW = hallMaxX - hallMinX;
+
+  const counterDepth = 0.66;
+  const counterX = hallMinX + 1.36;
+  const counterZ = (hallMinZ + hallMaxZ) / 2 - 0.12;
+  const counterLength = Math.min(3.85, Math.max(2.6, hallD - 0.95));
+
+  const vendorX = hallMinX + 0.56;
+  const vendorZ = counterZ - 0.25;
+
+  const doorHalfW = Math.min(1.52, Math.max(1.3, hallW * 0.18));
+  const doorCenterX = Math.min(
+    hallMaxX - doorHalfW - 0.28,
+    Math.max(hallMinX + doorHalfW + 0.35, counterX + 1.25)
+  );
+
+  const diningMinX = hallMinX + 2.88;
+  const diningMaxX = hallMaxX - 0.14;
+  const diningW = Math.max(2.8, diningMaxX - diningMinX);
+  const centerAisle = Math.min(1.3, Math.max(1.12, diningW * 0.24));
+  const tableLength = Math.min(2.1, Math.max(1.15, (diningW - centerAisle) / 2));
+
+  const col0X = diningMinX + tableLength / 2;
+  const col1X = diningMaxX - tableLength / 2;
+  const firstRowZ = hallMinZ + 0.56;
+  const lastRowZ = hallMaxZ - 0.52;
+
+  const tables: CanteenTableSpot[] = [];
+  for (let row = 0; row < 4; row++) {
+    const rz = firstRowZ + (row / 3) * (lastRowZ - firstRowZ);
+    tables.push({ x: col0X, z: rz, length: tableLength, col: 0, row });
+    tables.push({ x: col1X, z: rz, length: tableLength, col: 1, row });
+  }
+
+  const tvX = (counterX + col1X) * 0.5 + 0.25;
+  const tvZ = -halfD + 0.22;
+
+  return {
+    hallMinX,
+    hallMaxX,
+    hallMinZ,
+    hallMaxZ,
+    counterX,
+    counterZ,
+    counterDepth,
+    counterLength,
+    vendorX,
+    vendorZ,
+    tvX,
+    tvZ,
+    doorCenterX,
+    doorHalfW,
+    tableLength,
+    tables,
+  };
+}
+
+const layoutCache = new Map<string, BuildingLayoutInfo>();
+
+export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo {
+  const cached = layoutCache.get(def.id);
+  if (cached) return cached;
+
+  const halfW = def.width / 2;
+  const halfD = def.depth / 2;
+  const corridorZMin = halfD - WORLD_CORRIDOR_DEPTH;
+
+  const hasStairs = def.stairSide !== 'none' && def.floors > 1;
+  let stairMinX = halfW;
+  let stairMaxX = halfW;
+  if (hasStairs) {
+    if (def.stairSide === 'center') {
+      const sw = Math.min(4.0, Math.max(3.2, def.width * 0.26));
+      stairMinX = -sw / 2;
+      stairMaxX = sw / 2;
+    } else {
+      const sw = Math.min(4.0, Math.max(3.3, def.width * 0.42));
+      stairMinX = halfW - sw;
+      stairMaxX = halfW;
+    }
+  }
+  const stairMidX = (stairMinX + stairMaxX) / 2;
+  const stairTurnZ = -halfD + 1.65;
+
+  // Partition room bays on the -Z wing (open hall for canteen, partitioned for classrooms/dorms)
+  const roomSpans: [number, number][] = [];
+  if (def.interiorType === 'canteen') {
+    const availMaxX = hasStairs ? stairMinX : halfW;
+    roomSpans.push([-halfW, availMaxX]);
+  } else if (def.stairSide === 'center' && hasStairs) {
+    const leftLen = stairMinX - -halfW;
+    const rightLen = halfW - stairMaxX;
+    const leftCount = leftLen >= 8.5 ? 2 : 1;
+    const rightCount = rightLen >= 8.5 ? 2 : 1;
+    for (let i = 0; i < leftCount; i++) {
+      roomSpans.push([
+        -halfW + (leftLen * i) / leftCount,
+        -halfW + (leftLen * (i + 1)) / leftCount,
+      ]);
+    }
+    for (let i = 0; i < rightCount; i++) {
+      roomSpans.push([
+        stairMaxX + (rightLen * i) / rightCount,
+        stairMaxX + (rightLen * (i + 1)) / rightCount,
+      ]);
+    }
+  } else {
+    const availMaxX = hasStairs ? stairMinX : halfW;
+    const totalLen = availMaxX - -halfW;
+    const count = totalLen >= 13.5 ? 3 : totalLen >= 7.2 ? 2 : 1;
+    for (let i = 0; i < count; i++) {
+      roomSpans.push([
+        -halfW + (totalLen * i) / count,
+        -halfW + (totalLen * (i + 1)) / count,
+      ]);
+    }
+  }
+
+  const canteenMetrics =
+    def.interiorType === 'canteen' ? getCanteenInteriorMetrics(def) : null;
+
+  const rooms: BuildingRoomPartition[] = roomSpans.map(([minX, maxX], roomIdx) => {
+    if (canteenMetrics) {
+      return {
+        roomIdx,
+        minX,
+        maxX,
+        centerX: canteenMetrics.doorCenterX,
+        doorMinX: canteenMetrics.doorCenterX - canteenMetrics.doorHalfW,
+        doorMaxX: canteenMetrics.doorCenterX + canteenMetrics.doorHalfW,
+      };
+    }
+    const centerX = (minX + maxX) / 2;
+    const isA1SampleDoor = def.id === 'bld-a1' && roomIdx === 0;
+    const isA1OtherDoor = def.id === 'bld-a1' && roomIdx > 0;
+    const doorHalf = isA1SampleDoor
+      ? 1.32
+      : isA1OtherDoor
+      ? 1.26
+      : Math.min(0.88, Math.max(0.62, (maxX - minX) * 0.22));
+    return {
+      roomIdx,
+      minX,
+      maxX,
+      centerX,
+      doorMinX: centerX - doorHalf,
+      doorMaxX: centerX + doorHalf,
+    };
+  });
+
+  const floorColliders: CampusCollider[] = [];
+
+  // Rear exterior wall (lz = -halfD)
+  floorColliders.push({
+    id: `${def.id}-back`,
+    type: 'box',
+    minX: -halfW,
+    maxX: halfW,
+    minZ: -halfD - 0.14,
+    maxZ: -halfD + 0.14,
+  });
+
+  // Left & Right exterior gable walls
+  floorColliders.push({
+    id: `${def.id}-left`,
+    type: 'box',
+    minX: -halfW - 0.14,
+    maxX: -halfW + 0.14,
+    minZ: -halfD,
+    maxZ: corridorZMin + 0.14,
+  });
+  floorColliders.push({
+    id: `${def.id}-right`,
+    type: 'box',
+    minX: halfW - 0.14,
+    maxX: halfW + 0.14,
+    minZ: -halfD,
+    maxZ: corridorZMin + 0.14,
+  });
+
+  // Classroom front corridor wall segments with open doorway gaps + side partition walls
+  rooms.forEach((r, idx) => {
+    if (r.doorMinX - r.minX > 0.2) {
+      floorColliders.push({
+        id: `${def.id}-cw-l-${idx}`,
+        type: 'box',
+        minX: r.minX,
+        maxX: r.doorMinX,
+        minZ: corridorZMin - 0.12,
+        maxZ: corridorZMin + 0.12,
+      });
+    }
+    if (r.maxX - r.doorMaxX > 0.2) {
+      floorColliders.push({
+        id: `${def.id}-cw-r-${idx}`,
+        type: 'box',
+        minX: r.doorMaxX,
+        maxX: r.maxX,
+        minZ: corridorZMin - 0.12,
+        maxZ: corridorZMin + 0.12,
+      });
+    }
+    if (idx > 0 && Math.abs(r.minX - rooms[idx - 1].maxX) < 0.05) {
+      floorColliders.push({
+        id: `${def.id}-part-${idx}`,
+        type: 'box',
+        minX: r.minX - 0.1,
+        maxX: r.minX + 0.1,
+        minZ: -halfD + 0.1,
+        maxZ: corridorZMin,
+      });
+    }
+  });
+
+  // Stairwell side walls & center divider rail separating Flight 1 (left) & Flight 2 (right)
+  if (hasStairs) {
+    floorColliders.push({
+      id: `${def.id}-st-wl`,
+      type: 'box',
+      minX: stairMinX - 0.12,
+      maxX: stairMinX + 0.12,
+      minZ: -halfD,
+      maxZ: corridorZMin,
+    });
+    floorColliders.push({
+      id: `${def.id}-st-wr`,
+      type: 'box',
+      minX: stairMaxX - 0.12,
+      maxX: stairMaxX + 0.12,
+      minZ: -halfD,
+      maxZ: corridorZMin,
+    });
+    floorColliders.push({
+      id: `${def.id}-st-mid`,
+      type: 'box',
+      minX: stairMidX - 0.12,
+      maxX: stairMidX + 0.12,
+      minZ: stairTurnZ,
+      maxZ: corridorZMin - 0.08,
+    });
+  }
+
+  const floor1Colliders: CampusCollider[] = [];
+  if (canteenMetrics) {
+    floor1Colliders.push({
+      id: `${def.id}-counter`,
+      type: 'box',
+      minX: canteenMetrics.counterX - canteenMetrics.counterDepth / 2,
+      maxX: canteenMetrics.counterX + canteenMetrics.counterDepth / 2,
+      minZ: canteenMetrics.counterZ - canteenMetrics.counterLength / 2,
+      maxZ: canteenMetrics.counterZ + canteenMetrics.counterLength / 2,
+    });
+    canteenMetrics.tables.forEach((tbl, tIdx) => {
+      floorColliders.push({
+        id: `${def.id}-ctbl-${tIdx}`,
+        type: 'box',
+        minX: tbl.x - tbl.length / 2,
+        maxX: tbl.x + tbl.length / 2,
+        minZ: tbl.z - 0.33,
+        maxZ: tbl.z + 0.33,
+      });
+    });
+  }
+
+  if (def.id === 'bld-a1') {
+    const [tdx, , tdz] = MODEL_CLASSROOM_A1.teacherDeskCenter;
+    const [tdW, tdL] = MODEL_CLASSROOM_A1.teacherDeskSize;
+    floor1Colliders.push({
+      id: 'a1-teacher-desk',
+      type: 'box',
+      minX: tdx - tdW / 2,
+      maxX: tdx + tdW / 2,
+      minZ: tdz - tdL / 2,
+      maxZ: tdz + tdL / 2,
+    });
+    MODEL_CLASSROOM_A1.rowXs.forEach((rx, rIdx) => {
+      MODEL_CLASSROOM_A1.colZs.forEach((cz, cIdx) => {
+        floor1Colliders.push({
+          id: `a1-desk-${rIdx}-${cIdx}`,
+          type: 'box',
+          minX: rx - MODEL_CLASSROOM_A1.deskWidth / 2 - 0.08,
+          maxX: rx + MODEL_CLASSROOM_A1.deskWidth / 2 + 0.08,
+          minZ: cz - MODEL_CLASSROOM_A1.deskLength / 2,
+          maxZ: cz + MODEL_CLASSROOM_A1.deskLength / 2,
+        });
+      });
+    });
+  }
+
+  const info: BuildingLayoutInfo = {
+    halfW,
+    halfD,
+    corridorZMin,
+    stairMinX,
+    stairMaxX,
+    stairMidX,
+    stairTurnZ,
+    rooms,
+    floorColliders,
+    floor1Colliders,
+  };
+  layoutCache.set(def.id, info);
+  return info;
+}
+
+export function getRoomLabelForDef(
+  def: WalkableBuildingDef,
+  floorIdx: number,
+  roomIdx: number
+): string {
+  const num = `${floorIdx + 1}0${roomIdx + 1}`;
+  if (def.id === 'bld-a1' && floorIdx === 0 && roomIdx === 0) {
+    return `${def.roomPrefix}.${num} · Phòng học mẫu`;
+  }
+  if (def.interiorType === 'admin') {
+    const names = [
+      'Phòng Tiếp nhận SV',
+      'Phòng Hành chính',
+      'Phòng Công tác SV',
+      'Phòng Hội đồng',
+    ];
+    return `${def.roomPrefix}.${num} · ${names[roomIdx % names.length]}`;
+  }
+  if (def.interiorType === 'canteen') {
+    const names = ['Quầy Đồ ăn & Nước', 'Khu Bàn ăn', 'Góc Cafe Sinh viên'];
+    return `${def.roomPrefix}.${num} · ${names[roomIdx % names.length]}`;
+  }
+  if (def.interiorType === 'dorm') {
+    return `Phòng ở ${def.roomPrefix}.${num}`;
+  }
+  return `Phòng ${def.roomPrefix}.${num}`;
+}
+
+export interface WorldMoveResult {
+  x: number;
+  y: number;
+  z: number;
+  grounded: boolean;
+  ceilingY: number | null;
+  inClosedRoom: boolean;
+  insideBuilding: boolean;
+  location: InteriorLocationState;
+}
+
+const EMPTY_LOCATION: InteriorLocationState = {
+  buildingId: null,
+  buildingCode: null,
+  buildingName: null,
+  floors: 0,
+  floor: 1,
+  roomName: null,
+  nearExit: false,
+};
+
+function toLocal(wx: number, wz: number, cx: number, cz: number, ry: number): [number, number] {
+  const dx = wx - cx;
+  const dz = wz - cz;
+  const c = Math.cos(ry);
+  const s = Math.sin(ry);
+  return [dx * c - dz * s, dx * s + dz * c];
+}
+
+function toWorld(lx: number, lz: number, cx: number, cz: number, ry: number): [number, number] {
+  const c = Math.cos(ry);
+  const s = Math.sin(ry);
+  return [cx + lx * c + lz * s, cz - lx * s + lz * c];
+}
+
+const c4FloorCollidersCache = new Map<number, CampusCollider[]>();
+
+function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
+  const cached = c4FloorCollidersCache.get(floorIdx);
+  if (cached) return cached;
+
+  const cx = LIBRARY_C4_CENTER[0];
+  const cz = LIBRARY_C4_CENTER[1];
+  const R = LIBRARY_C4_RADIUS;
+  const cols: CampusCollider[] = [];
+
+  // 1. Interior white structural columns (all floors)
+  [
+    [1.8, -2.5],
+    [1.8, 2.5],
+    [-1.8, -3.5],
+    [-1.8, 3.5],
+  ].forEach(([px, pz], idx) => {
+    cols.push({
+      id: `c4-f${floorIdx}-col-${idx}`,
+      type: 'circle',
+      x: cx + px,
+      z: cz + pz,
+      radius: 0.24,
+    });
+  });
+
+  // 2. Manager Office partition walls & desk on West-South bay (all floors)
+  cols.push(
+    {
+      id: `c4-f${floorIdx}-mgr-w`,
+      type: 'box',
+      minX: cx - 5.2 - 1.41,
+      maxX: cx - 5.2 - 1.27,
+      minZ: cz + 2.8 - 1.3,
+      maxZ: cz + 2.8 + 1.3,
+    },
+    {
+      id: `c4-f${floorIdx}-mgr-n`,
+      type: 'box',
+      minX: cx - 5.2 - 1.35,
+      maxX: cx - 5.2 + 1.35,
+      minZ: cz + 2.8 - 1.3,
+      maxZ: cz + 2.8 - 1.16,
+    },
+    {
+      id: `c4-f${floorIdx}-mgr-s`,
+      type: 'box',
+      minX: cx - 5.2 - 1.35,
+      maxX: cx - 5.2 + 1.35,
+      minZ: cz + 2.8 + 1.16,
+      maxZ: cz + 2.8 + 1.3,
+    },
+    {
+      id: `c4-f${floorIdx}-mgr-desk`,
+      type: 'box',
+      minX: cx - 5.4 - 0.425,
+      maxX: cx - 5.4 + 0.425,
+      minZ: cz + 2.8 - 0.675,
+      maxZ: cz + 2.8 + 0.675,
+    }
+  );
+
+  // 3. Curved perimeter bookshelves (smooth circular chain, ignoring small books)
+  const shelfR = R - 0.82;
+  for (let i = 0; i < 16; i++) {
+    const ang = (i / 16) * Math.PI * 2;
+    const rx = Math.sin(ang) * shelfR;
+    const rz = Math.cos(ang) * shelfR;
+
+    if (floorIdx === 0 && rx > 5.0 && Math.abs(rz) < 2.8) continue;
+    if (rx < -2.3 && rz > 0.6 && rz < 5.9) continue;
+    if (rx < -1.8 && rz > -5.4 && rz < 1.5) continue;
+
+    const cosY = Math.cos(ang);
+    const sinY = Math.sin(ang);
+    [-0.5, 0, 0.5].forEach((offset, oi) => {
+      cols.push({
+        id: `c4-f${floorIdx}-sh-${i}-${oi}`,
+        type: 'circle',
+        x: cx + rx + cosY * offset,
+        z: cz + rz - sinY * offset,
+        radius: 0.21,
+      });
+    });
+  }
+
+  if (floorIdx === 0) {
+    // 4. Open East doorway jambs leaving 2.84m (>= 2.5m) completely clear
+    cols.push(
+      { id: 'c4-door-jamb-n', type: 'circle', x: cx + R - 0.15, z: cz - 1.68, radius: 0.24 },
+      { id: 'c4-door-jamb-s', type: 'circle', x: cx + R - 0.15, z: cz + 1.68, radius: 0.24 },
+      { id: 'c4-door-leaf-n', type: 'circle', x: cx + R - 0.58, z: cz - 1.62, radius: 0.18 },
+      { id: 'c4-door-leaf-s', type: 'circle', x: cx + R - 0.58, z: cz + 1.62, radius: 0.18 }
+    );
+
+    // 5. Lab 1 (North) & Lab 2 (South) computer desks (no collision for monitors on top)
+    [-4.3, 4.3].forEach((lz, labIdx) => {
+      [-1.6, 0.8].forEach((dx, di) => {
+        const deskCx = cx + 0.4 + dx;
+        const deskCz = cz + lz;
+        cols.push({
+          id: `c4-lab-${labIdx}-${di}`,
+          type: 'box',
+          minX: deskCx - 0.825,
+          maxX: deskCx + 0.825,
+          minZ: deskCz - 0.36,
+          maxZ: deskCz + 0.36,
+        });
+      });
+    });
+
+    // 6. Librarian NPC at Information Desk
+    cols.push({
+      id: 'c4-librarian',
+      type: 'circle',
+      x: cx + 0.85,
+      z: cz,
+      radius: 0.32,
+    });
+  } else {
+    // 7. Floors 2 & 3 Reading Tables & tucked Chairs (no collision for desk lamps)
+    cols.push(
+      {
+        id: `c4-f${floorIdx}-rtbl-0`,
+        type: 'box',
+        minX: cx + 0.1 - 0.74,
+        maxX: cx + 0.1 + 0.74,
+        minZ: cz - 1.15,
+        maxZ: cz + 1.15,
+      },
+      {
+        id: `c4-f${floorIdx}-rtbl-1`,
+        type: 'box',
+        minX: cx + 3.8 - 0.74,
+        maxX: cx + 3.8 + 0.74,
+        minZ: cz - 1.15,
+        maxZ: cz + 1.15,
+      },
+      {
+        id: `c4-f${floorIdx}-rtbl-2`,
+        type: 'box',
+        minX: cx + 2.5 - 1.05,
+        maxX: cx + 2.5 + 1.05,
+        minZ: cz - 4.2 - 0.72,
+        maxZ: cz - 4.2 + 0.72,
+      },
+      {
+        id: `c4-f${floorIdx}-rtbl-3`,
+        type: 'box',
+        minX: cx + 2.5 - 1.05,
+        maxX: cx + 2.5 + 1.05,
+        minZ: cz + 4.2 - 0.72,
+        maxZ: cz + 4.2 + 0.72,
+      }
+    );
+  }
+
+  c4FloorCollidersCache.set(floorIdx, cols);
+  return cols;
+}
+
+// Resolves Thư viện C4 (curved 3-story library centered at [-34, 31], East glass doorway >= 2.8m)
+function resolveLibraryC4Movement(
+  prevX: number,
+  prevY: number,
+  prevZ: number,
+  targetX: number,
+  nextY: number,
+  targetZ: number,
+  playerRadius: number,
+  activeStairRef: { current: { buildingId: string | null; flight: number } }
+): WorldMoveResult | null {
+  const cx = LIBRARY_C4_CENTER[0];
+  const cz = LIBRARY_C4_CENTER[1];
+  const prevDist = Math.hypot(prevX - cx, prevZ - cz);
+  const nextDist = Math.hypot(targetX - cx, targetZ - cz);
+  const maxR = LIBRARY_C4_RADIUS;
+
+  if (prevDist > maxR + 1.4 && nextDist > maxR + 0.8) {
+    return null;
+  }
+
+  // Real physical East doorway gap (z in [cz - 1.42, cz + 1.42] -> 2.84m wide) on Ground Floor
+  const inDoorGapNext = Math.abs(targetZ - cz) <= 1.42 && targetX > cx + 5.2;
+  const inDoorGapPrev = Math.abs(prevZ - cz) <= 1.42 && prevX > cx + 5.2;
+  const isInside = prevDist <= maxR + 0.02 || nextDist <= maxR - 0.05 || prevY > 0.35;
+
+  if (!isInside && !inDoorGapNext && !inDoorGapPrev) {
+    if (nextDist < maxR + playerRadius) {
+      const len = Math.max(0.001, nextDist);
+      const pushR = maxR + playerRadius;
+      return {
+        x: cx + ((targetX - cx) / len) * pushR,
+        y: Math.max(0, nextY),
+        z: cz + ((targetZ - cz) / len) * pushR,
+        grounded: nextY <= 0.02,
+        ceilingY: null,
+        inClosedRoom: false,
+        insideBuilding: false,
+        location: EMPTY_LOCATION,
+      };
+    }
+    return null;
+  }
+
+  const maxFloor = 2; // 3 floors (0, 1, 2)
+  const floorEst = Math.max(
+    0,
+    Math.min(maxFloor, Math.floor((prevY - WORLD_PLINTH_H + 0.45) / WORLD_FLOOR_H))
+  );
+
+  // Resolve interior furniture, columns, manager walls, shelves & door jambs with sliding
+  const floorCols = getLibraryC4FloorColliders(floorEst);
+  const resolved = resolvePlayerCollision(targetX, targetZ, playerRadius, floorCols, {
+    minX: cx - maxR - 3,
+    maxX: cx + maxR + 3,
+    minZ: cz - maxR - 3,
+    maxZ: cz + maxR + 3,
+  });
+  let x = resolved.x;
+  let z = resolved.z;
+
+  // Ground Floor Information Desk semicircular counter collision ([cx + 1.4, cz], R = 2.1 on East arc)
+  if (floorEst === 0 && x > cx + 1.05) {
+    const deskCx = cx + 1.4;
+    const deskCz = cz;
+    const dDesk = Math.hypot(x - deskCx, z - deskCz);
+    const minDeskR = 2.1 + playerRadius * 0.85;
+    if (dDesk < minDeskR && dDesk > 0.001) {
+      x = deskCx + ((x - deskCx) / dDesk) * minDeskR;
+      z = deskCz + ((z - deskCz) / dDesk) * minDeskR;
+    }
+  }
+
+  // Segmented circular perimeter wall: NEVER clamp inside East doorway corridor on Ground Floor
+  const inEastDoorwayCorridor =
+    floorEst === 0 && Math.abs(z - cz) <= 1.42 && x >= cx + maxR - 2.4;
+  const dist = Math.hypot(x - cx, z - cz);
+
+  if (!inEastDoorwayCorridor) {
+    if (prevDist <= maxR + 0.05 || prevY >= 0.35) {
+      const innerClampR = maxR - playerRadius - 0.14;
+      if (dist > innerClampR && dist > 0.001) {
+        x = cx + ((x - cx) / dist) * innerClampR;
+        z = cz + ((z - cz) / dist) * innerClampR;
+      }
+    } else {
+      const outerPushR = maxR + playerRadius;
+      if (dist < outerPushR && dist > 0.001) {
+        x = cx + ((x - cx) / dist) * outerPushR;
+        z = cz + ((z - cz) / dist) * outerPushR;
+      }
+    }
+  }
+
+  // Interior switchback stairwell box in WalkableLibraryC4: local center [-3.8, -1.0]
+  const stairXMin = cx - 5.2;
+  const stairXMax = cx - 2.4;
+  const stairMidX = cx - 3.8;
+  const stairZMin = cz - 3.7;
+  const stairZTurn = cz - 2.5;
+  const stairZMax = cz + 1.05;
+
+  const prevInStair =
+    prevX >= stairXMin && prevX <= stairXMax && prevZ >= stairZMin && prevZ <= stairZMax;
+  const enteringStair =
+    !prevInStair && x >= stairXMin && x <= stairXMax && z >= stairZMin && z <= stairZMax;
+
+  if (enteringStair) {
+    if (x < stairMidX && floorEst < maxFloor) {
+      activeStairRef.current = { buildingId: 'bld-c4', flight: floorEst };
+    } else if (x >= stairMidX && floorEst > 0) {
+      activeStairRef.current = { buildingId: 'bld-c4', flight: floorEst - 1 };
+    }
+  }
+
+  if (prevInStair || enteringStair) {
+    x = Math.max(stairXMin + playerRadius * 0.65, Math.min(stairXMax - playerRadius * 0.65, x));
+    z = Math.max(stairZMin + playerRadius * 0.65, z);
+  }
+
+  let surfaceY = WORLD_PLINTH_H + floorEst * WORLD_FLOOR_H;
+  let floorIdx = floorEst;
+  const onStairArea =
+    x >= stairXMin && x <= stairXMax && z >= stairZMin && z <= stairZMax;
+
+  if (onStairArea) {
+    const k =
+      activeStairRef.current.buildingId === 'bld-c4'
+        ? Math.max(0, Math.min(maxFloor - 1, activeStairRef.current.flight))
+        : Math.min(maxFloor - 1, floorEst);
+    const baseY = WORLD_PLINTH_H + k * WORLD_FLOOR_H;
+    const halfH = WORLD_FLOOR_H / 2;
+
+    if (z <= stairZTurn) {
+      surfaceY = baseY + halfH;
+    } else {
+      const t = Math.max(0, Math.min(1, (stairZMax - z) / (stairZMax - stairZTurn)));
+      surfaceY = x < stairMidX ? baseY + t * halfH : baseY + halfH + (1 - t) * halfH;
+    }
+    floorIdx = Math.max(
+      0,
+      Math.min(maxFloor, Math.round((surfaceY - WORLD_PLINTH_H) / WORLD_FLOOR_H))
+    );
+  } else if (prevInStair) {
+    const k =
+      activeStairRef.current.buildingId === 'bld-c4'
+        ? Math.max(0, Math.min(maxFloor - 1, activeStairRef.current.flight))
+        : floorEst;
+    floorIdx = prevX >= stairMidX ? Math.min(maxFloor, k + 1) : k;
+    surfaceY = WORLD_PLINTH_H + floorIdx * WORLD_FLOOR_H;
+  } else if (x > cx + maxR - 0.1) {
+    const outDist = Math.max(0, x - (cx + maxR - 0.1));
+    surfaceY = WORLD_PLINTH_H * Math.max(0, 1 - outDist / 1.0);
+  }
+
+  let y = nextY;
+  let grounded = false;
+  if (y <= surfaceY + 0.045) {
+    y = surfaceY;
+    grounded = true;
+  }
+
+  const stillInside = Math.hypot(x - cx, z - cz) <= maxR + 0.12;
+  let roomName: string | null = 'Sảnh đọc Thư viện C4';
+  if (onStairArea) {
+    roomName = 'Cầu thang bộ C4';
+  } else if (floorIdx === 0) {
+    if (z < cz - 1.5) roomName = '101-C4 · Phòng Lab Đa phương tiện 1';
+    else if (z > cz + 1.8) roomName = '102-C4 · Phòng Lab Đa phương tiện 2';
+    else if (x < cx - 3.6 && z > cz + 1.2) roomName = '103-C4 · Phòng Người Phụ trách Tầng 1';
+    else roomName = 'Sảnh Information Desk C4';
+  } else if (floorIdx === 1) {
+    roomName =
+      x < cx - 3.6 && z > cz + 1.2
+        ? '203-C4 · Phòng Người Phụ trách Tầng 2'
+        : '201-C4 · Phòng Để sách & Đọc Tầng 2';
+  } else {
+    roomName =
+      x < cx - 3.6 && z > cz + 1.2
+        ? '303-C4 · Phòng Người Phụ trách Tầng 3'
+        : '301-C4 · Kho Sách & Đọc Tầng 3';
+  }
+
+  const stairFlightIdx =
+    activeStairRef.current.buildingId === 'bld-c4'
+      ? Math.max(0, Math.min(maxFloor - 1, activeStairRef.current.flight))
+      : Math.min(maxFloor - 1, floorEst);
+  const c4CeilingFloorIdx = onStairArea ? Math.min(maxFloor, stairFlightIdx + 1) : floorIdx;
+
+  return {
+    x,
+    y,
+    z,
+    grounded,
+    ceilingY: stillInside ? WORLD_PLINTH_H + (c4CeilingFloorIdx + 1) * WORLD_FLOOR_H - 0.35 : null,
+    inClosedRoom: stillInside,
+    insideBuilding: stillInside,
+    location: stillInside
+      ? {
+          buildingId: 'bld-c4',
+          buildingCode: 'C4',
+          buildingName: 'Thư viện Trung tâm — Nhà C4 (3 tầng)',
+          floors: 3,
+          floor: floorIdx + 1,
+          roomName,
+          nearExit: floorIdx === 0 && x > cx + maxR - 2.5,
+        }
+      : EMPTY_LOCATION,
+  };
+}
+
+export function resolveWorldBuildingMovement(
+  prevX: number,
+  prevY: number,
+  prevZ: number,
+  targetX: number,
+  nextY: number,
+  targetZ: number,
+  playerRadius: number,
+  activeStairRef: { current: { buildingId: string | null; flight: number } },
+  staticColliders: CampusCollider[],
+  campusBounds: { minX: number; maxX: number; minZ: number; maxZ: number }
+): WorldMoveResult {
+  // 1. Check Thư viện C4 first if nearby
+  const c4Res = resolveLibraryC4Movement(
+    prevX,
+    prevY,
+    prevZ,
+    targetX,
+    nextY,
+    targetZ,
+    playerRadius,
+    activeStairRef
+  );
+  if (c4Res && c4Res.insideBuilding) {
+    return c4Res;
+  }
+
+  // 1b. Check Sân vận động ĐHHP South & North Grandstands (central tunnels, stairs, 6 seating tiers)
+  const stadiumRes = resolveStadiumGrandstandMovement(
+    prevX,
+    prevY,
+    prevZ,
+    targetX,
+    nextY,
+    targetZ,
+    playerRadius
+  );
+  if (stadiumRes) {
+    return stadiumRes;
+  }
+
+  // 2. Find overlapping walkable building using separated wall & doorway colliders (NO monolithic outer box)
+  let matchedDef: WalkableBuildingDef | null = null;
+  let matchedPrevLx = 0;
+  let matchedPrevLz = 0;
+  let matchedNextLx = 0;
+  let matchedNextLz = 0;
+
+  for (let i = 0; i < WALKABLE_BUILDINGS.length; i++) {
+    const def = WALKABLE_BUILDINGS[i];
+    const halfW = def.width / 2;
+    const halfD = def.depth / 2;
+    const [plx, plz] = toLocal(prevX, prevZ, def.center[0], def.center[1], def.rotationY);
+    const [nlx, nlz] = toLocal(targetX, targetZ, def.center[0], def.center[1], def.rotationY);
+
+    const margin = playerRadius + 0.45;
+    const prevIn =
+      Math.abs(plx) <= halfW + margin && plz >= -halfD - margin && plz <= halfD + 1.05;
+    const nextIn =
+      Math.abs(nlx) <= halfW + margin && nlz >= -halfD - margin && nlz <= halfD + 1.05;
+
+    if (prevIn || nextIn) {
+      matchedDef = def;
+      matchedPrevLx = plx;
+      matchedPrevLz = plz;
+      matchedNextLx = nlx;
+      matchedNextLz = nlz;
+      break;
+    }
+  }
+
+  if (matchedDef) {
+    const layout = getBuildingLayout(matchedDef);
+    const { halfW, halfD, corridorZMin, stairMinX, stairMaxX, stairMidX, stairTurnZ } =
+      layout;
+    const hasStairs = matchedDef.stairSide !== 'none' && matchedDef.floors > 1;
+    const maxFloor = Math.max(0, matchedDef.floors - 1);
+
+    const floorEst = Math.max(
+      0,
+      Math.min(maxFloor, Math.floor((prevY - WORLD_PLINTH_H + 0.45) / WORLD_FLOOR_H))
+    );
+    const floorBaseY = WORLD_PLINTH_H + floorEst * WORLD_FLOOR_H;
+    const heightAboveFloor = prevY - floorBaseY;
+
+    // Detect if player is already past front balcony edge mid-air (jumping down to courtyard!)
+    const alreadyOffFrontBalcony = matchedPrevLz > halfD + 0.15 && prevY > 0.35;
+
+    if (!alreadyOffFrontBalcony) {
+      // Stairwell tracking & lane enforcement
+      let clLx = matchedNextLx;
+      let clLz = matchedNextLz;
+
+      const prevInStair =
+        hasStairs &&
+        matchedPrevLx >= stairMinX &&
+        matchedPrevLx <= stairMaxX &&
+        matchedPrevLz < corridorZMin - 0.05;
+      const enteringStair =
+        hasStairs &&
+        matchedNextLx >= stairMinX + 0.05 &&
+        matchedNextLx <= stairMaxX - 0.05 &&
+        matchedPrevLz >= corridorZMin - 0.05 &&
+        matchedNextLz < corridorZMin - 0.05;
+
+      if (enteringStair) {
+        if (matchedNextLx < stairMidX) {
+          if (floorEst < maxFloor) {
+            activeStairRef.current = { buildingId: matchedDef.id, flight: floorEst };
+          } else {
+            clLz = corridorZMin;
+          }
+        } else {
+          if (floorEst > 0) {
+            activeStairRef.current = { buildingId: matchedDef.id, flight: floorEst - 1 };
+          } else {
+            clLz = corridorZMin;
+          }
+        }
+      }
+
+      // Upper Floors (floorEst >= 1): front balcony railing blocks walking off unless player jumped (>= 0.45m)!
+      const canVaultBalcony =
+        floorEst >= 1 && (heightAboveFloor >= 0.45 || matchedPrevLz > halfD - 0.38);
+      const frontLimitZ =
+        floorEst === 0
+          ? halfD + 1.35
+          : canVaultBalcony
+          ? halfD + 1.8
+          : halfD - 0.14 - playerRadius;
+
+      // Keep inside stairwell bounds cleanly if inside stairwell
+      if (prevInStair || enteringStair) {
+        clLx = Math.max(stairMinX + playerRadius + 0.1, Math.min(stairMaxX - playerRadius - 0.1, clLx));
+      }
+
+      const activeColliders =
+        floorEst === 0 && layout.floor1Colliders.length > 0
+          ? [...layout.floorColliders, ...layout.floor1Colliders]
+          : layout.floorColliders;
+
+      const resolvedLocal = resolvePlayerCollision(
+        clLx,
+        clLz,
+        playerRadius,
+        activeColliders,
+        {
+          minX: -halfW - 2.5,
+          maxX: halfW + 2.5,
+          minZ: -halfD - 2.5,
+          maxZ: frontLimitZ,
+        }
+      );
+
+      let lx = resolvedLocal.x;
+      const lz = resolvedLocal.z;
+
+      // Upper floors stay inside slab width; ground floor front corridor ends remain open for smooth corner walking
+      if (floorEst >= 1 && lz <= halfD) {
+        lx = Math.max(-halfW + playerRadius + 0.14, Math.min(halfW - playerRadius - 0.14, lx));
+      }
+
+      const inStairNow =
+        hasStairs && lx >= stairMinX && lx <= stairMaxX && lz < corridorZMin - 0.05;
+      const onPlinthFootprint =
+        Math.abs(lx) <= halfW + 0.08 && lz >= -halfD - 0.05 && lz <= halfD + 0.9;
+
+      let surfaceY = 0;
+      let floorIdx = floorEst;
+
+      if (!onPlinthFootprint && floorEst === 0) {
+        surfaceY = 0;
+      } else if (lz > halfD) {
+        // Front steps apron (0.24 -> 0.0 over 0.9m) or jumped over upper balcony (surfaceY = 0)
+        if (floorEst === 0) {
+          const stepT = Math.max(0, Math.min(1, (lz - halfD) / 0.9));
+          surfaceY = WORLD_PLINTH_H * (1 - stepT);
+        } else {
+          surfaceY = 0;
+        }
+      } else if (inStairNow) {
+        const k =
+          activeStairRef.current.buildingId === matchedDef.id
+            ? Math.max(0, Math.min(Math.max(0, maxFloor - 1), activeStairRef.current.flight))
+            : Math.min(Math.max(0, maxFloor - 1), floorEst);
+        const baseY = WORLD_PLINTH_H + k * WORLD_FLOOR_H;
+        const halfH = WORLD_FLOOR_H / 2;
+
+        if (lz <= stairTurnZ) {
+          surfaceY = baseY + halfH;
+        } else {
+          const t = Math.max(0, Math.min(1, (corridorZMin - lz) / (corridorZMin - stairTurnZ)));
+          if (lx < stairMidX) {
+            surfaceY = baseY + t * halfH;
+          } else {
+            surfaceY = baseY + halfH + (1 - t) * halfH;
+          }
+        }
+        floorIdx = Math.max(
+          0,
+          Math.min(maxFloor, Math.round((surfaceY - WORLD_PLINTH_H) / WORLD_FLOOR_H))
+        );
+      } else {
+        if (prevInStair && hasStairs) {
+          const k =
+            activeStairRef.current.buildingId === matchedDef.id
+              ? Math.max(0, Math.min(Math.max(0, maxFloor - 1), activeStairRef.current.flight))
+              : floorEst;
+          floorIdx = matchedPrevLx >= stairMidX ? Math.min(maxFloor, k + 1) : k;
+        } else {
+          floorIdx = Math.max(
+            0,
+            Math.min(maxFloor, Math.floor((prevY - WORLD_PLINTH_H + 0.45) / WORLD_FLOOR_H))
+          );
+        }
+        surfaceY = WORLD_PLINTH_H + floorIdx * WORLD_FLOOR_H;
+        // Raise player feet naturally on Nhà A1 sample classroom wooden lecture podium
+        if (
+          matchedDef.id === 'bld-a1' &&
+          floorIdx === 0 &&
+          lx >= MODEL_CLASSROOM_A1.podiumMinX &&
+          lx <= MODEL_CLASSROOM_A1.podiumMaxX &&
+          lz >= MODEL_CLASSROOM_A1.podiumMinZ &&
+          lz <= MODEL_CLASSROOM_A1.podiumMaxZ
+        ) {
+          surfaceY += MODEL_CLASSROOM_A1.podiumHeight;
+        }
+      }
+
+      let y = nextY;
+      let grounded = false;
+      if (y <= surfaceY + 0.045) {
+        y = surfaceY;
+        grounded = true;
+      }
+
+      const [wx, wz] = toWorld(lx, lz, matchedDef.center[0], matchedDef.center[1], matchedDef.rotationY);
+      const insideNow =
+        lz <= halfD + 0.05 && lz >= -halfD - 0.05 && Math.abs(lx) <= halfW + 0.05;
+
+      let roomName: string | null = null;
+      if (insideNow) {
+        if (inStairNow) {
+          roomName = 'Cầu thang bộ';
+        } else if (lz < corridorZMin) {
+          if (matchedDef.interiorType === 'canteen') {
+            const cm = getCanteenInteriorMetrics(matchedDef);
+            roomName =
+              floorIdx === 0 && lx < cm.counterX + 0.9
+                ? 'Quầy Phục vụ & Thu ngân'
+                : `Khu Bàn ăn Căng-tin (Tầng ${floorIdx + 1})`;
+          } else {
+            const rMatch = layout.rooms.find((r) => lx >= r.minX && lx <= r.maxX);
+            roomName = rMatch ? getRoomLabelForDef(matchedDef, floorIdx, rMatch.roomIdx) : 'Phòng học';
+          }
+        } else {
+          roomName = `Hành lang Tầng ${floorIdx + 1}`;
+        }
+      }
+
+      const stairFlightIdx =
+        activeStairRef.current.buildingId === matchedDef.id
+          ? Math.max(0, Math.min(Math.max(0, maxFloor - 1), activeStairRef.current.flight))
+          : Math.min(Math.max(0, maxFloor - 1), floorEst);
+      const ceilingFloorIdx = inStairNow ? Math.min(maxFloor, stairFlightIdx + 1) : floorIdx;
+
+      return {
+        x: wx,
+        y,
+        z: wz,
+        grounded,
+        ceilingY: insideNow
+          ? WORLD_PLINTH_H + (ceilingFloorIdx + 1) * WORLD_FLOOR_H - 0.35
+          : null,
+        inClosedRoom: insideNow && (lz < corridorZMin || inStairNow),
+        insideBuilding: insideNow,
+        location: insideNow
+          ? {
+              buildingId: matchedDef.id,
+              buildingCode: matchedDef.code,
+              buildingName: matchedDef.name,
+              floors: matchedDef.floors,
+              floor: floorIdx + 1,
+              roomName,
+              nearExit: floorIdx === 0 && lz >= halfD - 0.85,
+            }
+          : EMPTY_LOCATION,
+      };
+    }
+  }
+
+  // 3. Outside all walkable buildings (ground plaza or mid-air falling off balcony):
+  const resolvedOut = resolvePlayerCollision(
+    targetX,
+    targetZ,
+    playerRadius,
+    staticColliders,
+    campusBounds
+  );
+
+  let y = nextY;
+  let grounded = false;
+  if (y <= 0) {
+    y = 0;
+    grounded = true;
+  }
+
+  return {
+    x: resolvedOut.x,
+    y,
+    z: resolvedOut.z,
+    grounded,
+    ceilingY: null,
+    inClosedRoom: false,
+    insideBuilding: false,
+    location: EMPTY_LOCATION,
+  };
+}

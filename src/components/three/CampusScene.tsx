@@ -1,0 +1,594 @@
+import { Component, ErrorInfo, MutableRefObject, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Sky } from '@react-three/drei';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {
+  CameraInteriorHint,
+  GamePhase,
+  GameSettings,
+  HeldItemType,
+  InteriorLocationState,
+  QualityPreset,
+  TouchInputState,
+  WorldInteractable,
+} from '../../types/campus';
+import { isMobileGpuDevice } from '../../utils/mobile';
+import { configureRendererAnisotropy } from '../../utils/textures';
+import { CampusBuildings } from './CampusBuildings';
+import { CampusFoliage } from './CampusFoliage';
+import { CampusNpcs } from './CampusNpcs';
+import { CampusTerrain } from './CampusTerrain';
+import { StudentCharacter } from './StudentCharacter';
+import { ThirdPersonCamera } from './ThirdPersonCamera';
+import { TvChannelMap, TvStateContext } from './TvStateContext';
+
+interface CampusSceneProps {
+  gamePhase: GamePhase;
+  settings: GameSettings;
+  isFlying: boolean;
+  nearbyLandmarkId: string | null;
+  nearbyNpcId: string | null;
+  seatedInteractable: WorldInteractable | null;
+  heldItem: HeldItemType | null;
+  energyFlashAt: number;
+  tvChannels: TvChannelMap;
+  visitedIds: Set<string>;
+  playerPosRef: MutableRefObject<THREE.Vector3>;
+  playerYawRef: MutableRefObject<number>;
+  cameraYawRef: MutableRefObject<number>;
+  teleportTargetRef: MutableRefObject<[number, number, number] | null>;
+  captureScreenshotRef: MutableRefObject<(() => string | null) | null>;
+  touchInputRef: MutableRefObject<TouchInputState>;
+  touchLookDeltaRef: MutableRefObject<{ dx: number; dy: number }>;
+  onNearbyLandmarkChange: (id: string | null) => void;
+  onNearbyNpcChange: (id: string | null) => void;
+  onNearbyInteractableChange: (id: string | null) => void;
+  onInteriorLocationChange: (loc: InteriorLocationState) => void;
+  onStandUp: () => void;
+  onInteract: () => void;
+  onToggleFly: () => void;
+}
+
+interface WebGLProbeResult {
+  supported: boolean;
+  isSoftwareGl: boolean;
+}
+
+let cachedProbe: WebGLProbeResult | null = null;
+
+function probeWebGL(forceReprobe = false): WebGLProbeResult {
+  if (cachedProbe && !forceReprobe) return cachedProbe;
+  try {
+    const canvas = document.createElement('canvas');
+    const opts: WebGLContextAttributes = {
+      failIfMajorPerformanceCaveat: false,
+      powerPreference: 'default',
+    };
+    const gl =
+      (canvas.getContext('webgl2', opts) as WebGL2RenderingContext | null) ||
+      (canvas.getContext('webgl', opts) as WebGLRenderingContext | null);
+    if (!gl) {
+      cachedProbe = { supported: false, isSoftwareGl: true };
+      return cachedProbe;
+    }
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+    const gpu = String(gl.getParameter(param) ?? '');
+    // IMPORTANT: Do NOT call WEBGL_lose_context.loseContext() here — Chromium counts
+    // loseContext() toward the per-page context-loss limit and blocks new WebGL contexts.
+    cachedProbe = {
+      supported: true,
+      isSoftwareGl: /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu),
+    };
+    return cachedProbe;
+  } catch {
+    cachedProbe = { supported: false, isSoftwareGl: true };
+    return cachedProbe;
+  }
+}
+
+interface ErrorBoundaryProps {
+  resetKey: number;
+  onWebGLError: () => void;
+  children: ReactNode;
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+}
+
+class WebGLErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    this.props.onWebGLError();
+  }
+
+  componentDidUpdate(prevProps: ErrorBoundaryProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
+}
+
+function EnvironmentLightRig({ quality }: { quality: QualityPreset }) {
+  const { gl, scene } = useThree();
+
+  useEffect(() => {
+    const pmremGenerator = new THREE.PMREMGenerator(gl);
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity =
+      quality === 'ultra' ? 0.65 : quality === 'high' ? 0.54 : 0.42;
+    roomEnv.dispose();
+    pmremGenerator.dispose();
+
+    return () => {
+      scene.environment = null;
+      envRT.dispose();
+    };
+  }, [gl, scene, quality]);
+
+  return null;
+}
+
+function SunLightRig({
+  quality,
+  enableShadows,
+  isSoftwareGl,
+  gamePhase,
+  playerPosRef,
+}: {
+  quality: QualityPreset;
+  enableShadows: boolean;
+  isSoftwareGl: boolean;
+  gamePhase: GamePhase;
+  playerPosRef: MutableRefObject<THREE.Vector3>;
+}) {
+  const sunRef = useRef<THREE.DirectionalLight>(null);
+  const targetObj = useMemo(() => new THREE.Object3D(), []);
+  const { scene } = useThree();
+
+  const shadowMapSize =
+    quality === 'ultra' && !isSoftwareGl ? 4096 : 2048;
+
+  useEffect(() => {
+    scene.add(targetObj);
+    if (sunRef.current) {
+      sunRef.current.target = targetObj;
+    }
+    return () => {
+      scene.remove(targetObj);
+    };
+  }, [scene, targetObj]);
+
+  useEffect(() => {
+    const sun = sunRef.current;
+    if (!sun) return;
+    sun.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+    if (sun.shadow.map) {
+      sun.shadow.map.dispose();
+      sun.shadow.map = null;
+    }
+    sun.shadow.needsUpdate = true;
+  }, [shadowMapSize, enableShadows]);
+
+  useFrame(() => {
+    const sun = sunRef.current;
+    if (!sun) return;
+
+    const isOverview = gamePhase === 'start';
+    const cx = isOverview ? 0 : Math.round(playerPosRef.current.x);
+    const cz = isOverview ? 0 : Math.round(playerPosRef.current.z);
+
+    targetObj.position.set(cx, 0, cz);
+    targetObj.updateMatrixWorld();
+    sun.position.set(cx + 100, 150, cz + 80);
+
+    const cam = sun.shadow.camera;
+    const extent = isOverview ? 165 : quality === 'ultra' ? 130 : 105;
+    if (cam.right !== extent) {
+      cam.left = -extent;
+      cam.right = extent;
+      cam.top = extent;
+      cam.bottom = -extent;
+      cam.near = 10;
+      cam.far = 420;
+      cam.updateProjectionMatrix();
+    }
+  });
+
+  return (
+    <directionalLight
+      ref={sunRef}
+      position={[100, 150, 80]}
+      intensity={quality === 'low' ? 1.5 : 1.85}
+      color="#fff6e6"
+      castShadow={enableShadows}
+      shadow-mapSize={[shadowMapSize, shadowMapSize]}
+      shadow-bias={-0.0005}
+      shadow-normalBias={0.03}
+      shadow-radius={2.2}
+    />
+  );
+}
+
+function SceneShadowSynchronizer({
+  enableShadows,
+  quality,
+  gamePhase,
+}: {
+  enableShadows: boolean;
+  quality: QualityPreset;
+  gamePhase: GamePhase;
+}) {
+  const { gl, scene } = useThree();
+
+  useEffect(() => {
+    gl.outputColorSpace = THREE.SRGBColorSpace;
+    gl.toneMapping = THREE.ACESFilmicToneMapping;
+    gl.toneMappingExposure = 1.05;
+    gl.shadowMap.enabled = enableShadows;
+    gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    gl.shadowMap.needsUpdate = true;
+
+    scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      if (!mat) return;
+
+      // Skip sky dome, ShaderMaterials, contact-shadow decals, and UI ring beacons
+      const isNonLitOverlay =
+        mat instanceof THREE.ShaderMaterial ||
+        mat.side === THREE.BackSide ||
+        mat.depthWrite === false ||
+        (mat.transparent && !mat.alphaTest);
+      if (isNonLitOverlay || obj.geometry instanceof THREE.RingGeometry) {
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+        return;
+      }
+
+      // Large flat ground/road planes only receive shadows
+      if (
+        obj.geometry instanceof THREE.PlaneGeometry ||
+        obj.geometry instanceof THREE.CircleGeometry
+      ) {
+        obj.castShadow = false;
+        obj.receiveShadow = enableShadows;
+        return;
+      }
+
+      if (obj.userData?.noShadow) {
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+        return;
+      }
+
+      obj.receiveShadow = enableShadows;
+      obj.castShadow = enableShadows && !obj.userData?.noCastShadow;
+    });
+  }, [gl, scene, enableShadows, quality, gamePhase]);
+
+  return null;
+}
+
+function AdaptivePixelRatio({
+  quality,
+  isSoftwareGl,
+  isMobileDevice,
+}: {
+  quality: QualityPreset;
+  isSoftwareGl: boolean;
+  isMobileDevice: boolean;
+}) {
+  const { gl, camera } = useThree();
+  const accumRef = useRef({ frames: 0, time: 0 });
+  const scaleRef = useRef(1.0);
+
+  const maxDpr = useMemo(() => {
+    if (isSoftwareGl || quality === 'low') return 1;
+    if (isMobileDevice) {
+      return Math.min(window.devicePixelRatio || 1, 1.5);
+    }
+    const device = Math.min(window.devicePixelRatio || 1, 2);
+    return quality === 'ultra' ? device : Math.min(1.5, device);
+  }, [isMobileDevice, isSoftwareGl, quality]);
+
+  useEffect(() => {
+    scaleRef.current = 1.0;
+    gl.setPixelRatio(
+      isMobileDevice ? Math.min(window.devicePixelRatio || 1, 1.5, maxDpr) : maxDpr
+    );
+  }, [gl, isMobileDevice, maxDpr]);
+
+  useEffect(() => {
+    const persp = camera as THREE.PerspectiveCamera;
+    const targetFar = isMobileDevice ? 240 : 540;
+    if (persp.far !== targetFar) {
+      persp.far = targetFar;
+      persp.updateProjectionMatrix();
+    }
+  }, [camera, isMobileDevice]);
+
+  useFrame((_, rawDelta) => {
+    if (isSoftwareGl || quality === 'low') return;
+    const acc = accumRef.current;
+    acc.frames += 1;
+    acc.time += rawDelta;
+
+    if (acc.frames >= 48) {
+      const avgFps = acc.frames / Math.max(0.001, acc.time);
+      acc.frames = 0;
+      acc.time = 0;
+
+      if (avgFps < 27 && scaleRef.current > 0.72) {
+        scaleRef.current = Math.max(0.72, scaleRef.current - 0.14);
+        gl.setPixelRatio(Math.max(1, maxDpr * scaleRef.current));
+      } else if (avgFps > 52 && scaleRef.current < 1.0) {
+        scaleRef.current = Math.min(1.0, scaleRef.current + 0.08);
+        gl.setPixelRatio(Math.max(1, maxDpr * scaleRef.current));
+      }
+    }
+  });
+
+  return null;
+}
+
+function ScreenshotHelper({
+  captureRef,
+}: {
+  captureRef: MutableRefObject<(() => string | null) | null>;
+}) {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    captureRef.current = () => {
+      gl.render(scene, camera);
+      return gl.domElement.toDataURL('image/png');
+    };
+    return () => {
+      captureRef.current = null;
+    };
+  }, [captureRef, gl, scene, camera]);
+  return null;
+}
+
+export function CampusScene({
+  gamePhase,
+  settings,
+  isFlying,
+  nearbyLandmarkId,
+  nearbyNpcId,
+  seatedInteractable,
+  heldItem,
+  energyFlashAt,
+  tvChannels,
+  visitedIds,
+  playerPosRef,
+  playerYawRef,
+  cameraYawRef,
+  teleportTargetRef,
+  captureScreenshotRef,
+  touchInputRef,
+  touchLookDeltaRef,
+  onNearbyLandmarkChange,
+  onNearbyNpcChange,
+  onNearbyInteractableChange,
+  onInteriorLocationChange,
+  onStandUp,
+  onInteract,
+  onToggleFly,
+}: CampusSceneProps) {
+  const isSprintingRef = useMemo(() => ({ current: false }), []);
+  const cameraInteriorHintRef = useRef<CameraInteriorHint>({
+    insideBuilding: false,
+    ceilingY: null,
+    inClosedRoom: false,
+  });
+  const [probe, setProbe] = useState<WebGLProbeResult>(() => probeWebGL());
+  const [contextLost, setContextLost] = useState(false);
+  const [safeMode, setSafeMode] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+
+  const isMobileDevice = useMemo(() => isMobileGpuDevice(), []);
+  const isSoftwareGl = probe.isSoftwareGl;
+  const effectiveQuality: QualityPreset = safeMode ? 'low' : settings.quality;
+  const enableShadows =
+    !isMobileDevice && !isSoftwareGl && !safeMode && effectiveQuality !== 'low';
+  const mobileCap =
+    typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1.5;
+  const dpr: [number, number] =
+    isSoftwareGl || safeMode || effectiveQuality === 'low'
+      ? [1, 1]
+      : isMobileDevice
+      ? [1, mobileCap]
+      : effectiveQuality === 'high'
+      ? [1, 1.5]
+      : [1, 2];
+
+  const handleRetryWebGL = (useSafeMode: boolean) => {
+    setSafeMode(useSafeMode);
+    const nextProbe = probeWebGL(true);
+    setProbe(nextProbe);
+    setContextLost(!nextProbe.supported);
+    setRetryCount((c) => c + 1);
+  };
+
+  if (contextLost || !probe.supported) {
+    return (
+      <div className="w-full h-full flex flex-col items-center justify-center bg-[#d7e6f2] text-slate-900 p-8 text-center">
+        <h2 className="font-display text-2xl font-semibold mb-2">
+          Không thể khởi tạo khung hình 3D WebGL
+        </h2>
+        <p className="text-sm text-slate-700 max-w-md mb-5 leading-relaxed">
+          Trình duyệt vừa tạm khóa hoặc giải phóng ngữ cảnh WebGL do quá tải bộ nhớ đồ họa.
+          Bạn có thể thử khôi phục ở chế độ nhẹ hoặc tải lại trang.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            onClick={() => handleRetryWebGL(true)}
+            className="px-5 py-2.5 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            Khôi phục 3D (Chế độ nhẹ)
+          </button>
+          <button
+            onClick={() => window.location.reload()}
+            className="px-5 py-2.5 rounded-lg bg-white text-slate-900 border border-slate-300 text-sm font-medium hover:bg-slate-50 transition-colors cursor-pointer"
+          >
+            Tải lại trang
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full h-full relative">
+      <WebGLErrorBoundary
+        resetKey={retryCount}
+        onWebGLError={() => setContextLost(true)}
+      >
+        <Canvas
+          key={`campus-canvas-${retryCount}-${safeMode ? 'safe' : 'std'}`}
+          shadows={enableShadows ? 'soft' : false}
+          dpr={dpr}
+          camera={{
+            fov: 50,
+            near: 0.25,
+            far: isMobileDevice ? 240 : 540,
+            position: [0, 48, 128],
+          }}
+          gl={{
+            antialias: !isSoftwareGl && !safeMode && !isMobileDevice,
+            powerPreference: 'default',
+            failIfMajorPerformanceCaveat: false,
+            stencil: false,
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: 1.05,
+          }}
+          onCreated={({ gl }) => {
+            if (isMobileDevice) {
+              gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+            }
+            gl.outputColorSpace = THREE.SRGBColorSpace;
+            gl.toneMapping = THREE.ACESFilmicToneMapping;
+            gl.toneMappingExposure = 1.05;
+            gl.shadowMap.enabled = enableShadows;
+            gl.shadowMap.type = THREE.PCFSoftShadowMap;
+            configureRendererAnisotropy(gl.capabilities.getMaxAnisotropy());
+
+            const canvas = gl.domElement;
+            canvas.addEventListener('webglcontextlost', (e) => {
+              e.preventDefault();
+              setContextLost(true);
+            });
+            canvas.addEventListener('webglcontextrestored', () => {
+              setContextLost(false);
+            });
+          }}
+        >
+        <color attach="background" args={['#cfe1f0']} />
+        <fogExp2 attach="fog" args={['#cfe1f0', isMobileDevice ? 0.0044 : 0.0021]} />
+
+        <Sky
+          distance={4500}
+          sunPosition={[100, 150, 80]}
+          turbidity={4.0}
+          rayleigh={1.1}
+          mieCoefficient={0.0045}
+          mieDirectionalG={0.82}
+        />
+
+          <EnvironmentLightRig quality={effectiveQuality} />
+          <AdaptivePixelRatio
+            quality={effectiveQuality}
+            isSoftwareGl={isSoftwareGl}
+            isMobileDevice={isMobileDevice}
+          />
+          <SceneShadowSynchronizer
+            enableShadows={enableShadows}
+            quality={effectiveQuality}
+            gamePhase={gamePhase}
+          />
+
+          {/* Natural Daylight Hemisphere (Sky Blue + Warm Earth) & Sun/Rim Fill */}
+          <hemisphereLight args={['#bfe3ff', '#6f5f4b', 0.92]} />
+          <SunLightRig
+            quality={effectiveQuality}
+            enableShadows={enableShadows}
+            isSoftwareGl={isSoftwareGl}
+            gamePhase={gamePhase}
+            playerPosRef={playerPosRef}
+          />
+          <directionalLight
+            position={[-80, 45, -60]}
+            intensity={0.32}
+            color="#c9dff5"
+          />
+
+          <CampusTerrain quality={effectiveQuality} />
+          <CampusFoliage quality={effectiveQuality} />
+          <TvStateContext.Provider value={tvChannels}>
+            <CampusBuildings
+              gamePhase={gamePhase}
+              quality={effectiveQuality}
+              playerPosRef={playerPosRef}
+              nearbyLandmarkId={nearbyLandmarkId}
+              visitedIds={visitedIds}
+            />
+          </TvStateContext.Provider>
+          <CampusNpcs
+            quality={effectiveQuality}
+            isFlying={isFlying}
+            playerPosRef={playerPosRef}
+            nearbyNpcId={nearbyNpcId}
+          />
+          <StudentCharacter
+            gamePhase={gamePhase}
+            settings={settings}
+            isFlying={isFlying}
+            seatedInteractable={seatedInteractable}
+            heldItem={heldItem}
+            energyFlashAt={energyFlashAt}
+            playerPosRef={playerPosRef}
+            playerYawRef={playerYawRef}
+            cameraYawRef={cameraYawRef}
+            isSprintingRef={isSprintingRef}
+            cameraInteriorHintRef={cameraInteriorHintRef}
+            teleportTargetRef={teleportTargetRef}
+            touchInputRef={touchInputRef}
+            onNearbyLandmarkChange={onNearbyLandmarkChange}
+            onNearbyNpcChange={onNearbyNpcChange}
+            onNearbyInteractableChange={onNearbyInteractableChange}
+            onInteriorLocationChange={onInteriorLocationChange}
+            onStandUp={onStandUp}
+            onInteract={onInteract}
+            onToggleFly={onToggleFly}
+          />
+          <ThirdPersonCamera
+            gamePhase={gamePhase}
+            settings={settings}
+            isFlying={isFlying}
+            cameraInteriorHintRef={cameraInteriorHintRef}
+            playerPosRef={playerPosRef}
+            cameraYawRef={cameraYawRef}
+            isSprintingRef={isSprintingRef}
+            touchLookDeltaRef={touchLookDeltaRef}
+          />
+          <ScreenshotHelper captureRef={captureScreenshotRef} />
+        </Canvas>
+      </WebGLErrorBoundary>
+    </div>
+  );
+}

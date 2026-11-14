@@ -1,0 +1,1016 @@
+import { MutableRefObject, useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import {
+  CAMPUS_BOUNDS,
+  CAMPUS_COLLIDERS,
+  LANDMARKS,
+  PLAYER_RADIUS,
+  PLAYER_SPAWN,
+} from '../../data/campusData';
+import { CAMPUS_INTERACTABLES } from '../../data/interactables';
+import { WORKOUT_RUNTIME } from '../../data/fitnessEquipment';
+import { resolveWorldBuildingMovement } from '../../data/inWorldBuildings';
+import { NPC_RUNTIME_POSITIONS } from '../../data/npcs';
+import {
+  CameraInteriorHint,
+  GamePhase,
+  GameSettings,
+  HeldItemType,
+  InteriorLocationState,
+  TouchInputState,
+  WorldInteractable,
+} from '../../types/campus';
+import { playFootstep } from '../../utils/audio';
+import { isMobileGpuDevice } from '../../utils/mobile';
+import { getContactShadowTexture } from '../../utils/textures';
+
+interface StudentCharacterProps {
+  gamePhase: GamePhase;
+  settings: GameSettings;
+  isFlying: boolean;
+  seatedInteractable: WorldInteractable | null;
+  heldItem: HeldItemType | null;
+  energyFlashAt: number;
+  playerPosRef: MutableRefObject<THREE.Vector3>;
+  playerYawRef: MutableRefObject<number>;
+  cameraYawRef: MutableRefObject<number>;
+  isSprintingRef: MutableRefObject<boolean>;
+  cameraInteriorHintRef: MutableRefObject<CameraInteriorHint>;
+  teleportTargetRef: MutableRefObject<[number, number, number] | null>;
+  touchInputRef: MutableRefObject<TouchInputState>;
+  onNearbyLandmarkChange: (landmarkId: string | null) => void;
+  onNearbyNpcChange: (npcId: string | null) => void;
+  onNearbyInteractableChange: (interactableId: string | null) => void;
+  onInteriorLocationChange: (loc: InteriorLocationState) => void;
+  onStandUp: () => void;
+  onInteract: () => void;
+  onToggleFly: () => void;
+}
+
+const WALK_SPEED = 6.2;
+const RUN_SPEED = 10.8;
+const FLY_SPEED = 18.5;
+const FLY_FAST_SPEED = 34.0;
+const FLY_VERT_SPEED = 12.5;
+const FLY_VERT_FAST_SPEED = 20.0;
+const JUMP_VELOCITY = 7.6;
+const GRAVITY = 20.0;
+
+const EMPTY_LOCATION: InteriorLocationState = {
+  buildingId: null,
+  buildingCode: null,
+  buildingName: null,
+  floors: 1,
+  floor: 1,
+  roomName: null,
+  nearExit: false,
+};
+
+export function StudentCharacter({
+  gamePhase,
+  settings,
+  isFlying,
+  seatedInteractable,
+  heldItem,
+  energyFlashAt,
+  playerPosRef,
+  playerYawRef,
+  cameraYawRef,
+  isSprintingRef,
+  cameraInteriorHintRef,
+  teleportTargetRef,
+  touchInputRef,
+  onNearbyLandmarkChange,
+  onNearbyNpcChange,
+  onNearbyInteractableChange,
+  onInteriorLocationChange,
+  onStandUp,
+  onInteract,
+  onToggleFly,
+}: StudentCharacterProps) {
+  const rootRef = useRef<THREE.Group>(null);
+  const shadowMeshRef = useRef<THREE.Mesh>(null);
+  const auraRingRef = useRef<THREE.Mesh>(null);
+  const bodyRef = useRef<THREE.Group>(null);
+  const hipGroupRef = useRef<THREE.Group>(null);
+  const upperBodyRef = useRef<THREE.Group>(null);
+  const leftLegRef = useRef<THREE.Group>(null);
+  const rightLegRef = useRef<THREE.Group>(null);
+  const leftArmRef = useRef<THREE.Group>(null);
+  const rightArmRef = useRef<THREE.Group>(null);
+
+  const keysRef = useRef({
+    forward: false,
+    backward: false,
+    left: false,
+    right: false,
+    shift: false,
+    jump: false,
+    down: false,
+  });
+
+  const walkCycleRef = useRef(0);
+  const stepSoundTimerRef = useRef(0);
+  const facingYawRef = useRef(Math.PI);
+  const vyRef = useRef(0);
+  const isGroundedRef = useRef(true);
+  const lastNearbyIdRef = useRef<string | null>(null);
+  const lastNearbyNpcIdRef = useRef<string | null>(null);
+  const lastNearbyInteractableIdRef = useRef<string | null>(null);
+  const preSeatPosRef = useRef<THREE.Vector3 | null>(null);
+  const wasSeatedRef = useRef(false);
+  const wasFlyingRef = useRef(false);
+  const workoutPhaseRef = useRef(0);
+  const activeStairRef = useRef<{ buildingId: string | null; flight: number }>({
+    buildingId: null,
+    flight: 0,
+  });
+  const lastInteriorLocRef = useRef<InteriorLocationState>(EMPTY_LOCATION);
+  const interactCooldownRef = useRef(0);
+
+  const shadowTex = useMemo(() => getContactShadowTexture(), []);
+  const castShad = settings.quality !== 'low' && !isMobileGpuDevice();
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      const code = e.code;
+      if (code === 'KeyW' || code === 'ArrowUp') keysRef.current.forward = true;
+      if (code === 'KeyS' || code === 'ArrowDown') keysRef.current.backward = true;
+      if (code === 'KeyA' || code === 'ArrowLeft') keysRef.current.left = true;
+      if (code === 'KeyD' || code === 'ArrowRight') keysRef.current.right = true;
+      if (code === 'ShiftLeft' || code === 'ShiftRight') keysRef.current.shift = true;
+      if (code === 'KeyC' || code === 'ControlLeft' || code === 'ControlRight') {
+        keysRef.current.down = true;
+      }
+
+      if (code === 'Space') {
+        e.preventDefault();
+        keysRef.current.jump = true;
+        if (!isFlying && !e.repeat && gamePhase === 'playing' && isGroundedRef.current) {
+          vyRef.current = JUMP_VELOCITY;
+          isGroundedRef.current = false;
+          playFootstep(settings.soundEnabled, true);
+        }
+      }
+
+      if (code === 'KeyV' && !e.repeat && gamePhase === 'playing') {
+        onToggleFly();
+      }
+
+      if (code === 'KeyE' && !e.repeat && interactCooldownRef.current <= 0) {
+        if (
+          gamePhase === 'playing' ||
+          gamePhase === 'inspecting' ||
+          gamePhase === 'chatting' ||
+          gamePhase === 'canteen_menu' ||
+          gamePhase === 'quiz'
+        ) {
+          interactCooldownRef.current = 0.2;
+          onInteract();
+        }
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      const code = e.code;
+      if (code === 'KeyW' || code === 'ArrowUp') keysRef.current.forward = false;
+      if (code === 'KeyS' || code === 'ArrowDown') keysRef.current.backward = false;
+      if (code === 'KeyA' || code === 'ArrowLeft') keysRef.current.left = false;
+      if (code === 'KeyD' || code === 'ArrowRight') keysRef.current.right = false;
+      if (code === 'ShiftLeft' || code === 'ShiftRight') keysRef.current.shift = false;
+      if (code === 'Space') keysRef.current.jump = false;
+      if (code === 'KeyC' || code === 'ControlLeft' || code === 'ControlRight') {
+        keysRef.current.down = false;
+      }
+    };
+
+    const clearKeys = () => {
+      keysRef.current = {
+        forward: false,
+        backward: false,
+        left: false,
+        right: false,
+        shift: false,
+        jump: false,
+        down: false,
+      };
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', clearKeys);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', clearKeys);
+    };
+  }, [gamePhase, isFlying, onInteract, onToggleFly, settings.soundEnabled]);
+
+  useEffect(() => {
+    if (isFlying && !wasFlyingRef.current) {
+      wasFlyingRef.current = true;
+      wasSeatedRef.current = false;
+      preSeatPosRef.current = null;
+      WORKOUT_RUNTIME.activeId = null;
+      WORKOUT_RUNTIME.phase = 0;
+      workoutPhaseRef.current = 0;
+      activeStairRef.current = { buildingId: null, flight: 0 };
+      cameraInteriorHintRef.current = {
+        insideBuilding: false,
+        ceilingY: null,
+        inClosedRoom: false,
+      };
+      if (lastInteriorLocRef.current.buildingId !== null) {
+        lastInteriorLocRef.current = EMPTY_LOCATION;
+        onInteriorLocationChange(EMPTY_LOCATION);
+      }
+      if (seatedInteractable) {
+        onStandUp();
+      }
+      vyRef.current = 0;
+      isGroundedRef.current = false;
+      playerPosRef.current.y = Math.min(66, Math.max(playerPosRef.current.y + 0.45, 1.8));
+    } else if (!isFlying) {
+      wasFlyingRef.current = false;
+    }
+  }, [
+    cameraInteriorHintRef,
+    isFlying,
+    onInteriorLocationChange,
+    onStandUp,
+    playerPosRef,
+    seatedInteractable,
+  ]);
+
+  useEffect(() => {
+    if (seatedInteractable && !wasSeatedRef.current) {
+      preSeatPosRef.current = playerPosRef.current.clone();
+      wasSeatedRef.current = true;
+      const isFitness = seatedInteractable.kind === 'fitness_equipment';
+      workoutPhaseRef.current = 0;
+      if (isFitness) {
+        WORKOUT_RUNTIME.activeId = seatedInteractable.id;
+        WORKOUT_RUNTIME.phase = 0;
+      } else {
+        WORKOUT_RUNTIME.activeId = null;
+        WORKOUT_RUNTIME.phase = 0;
+      }
+      if (seatedInteractable.seatPos) {
+        playerPosRef.current.set(
+          seatedInteractable.seatPos[0],
+          isFitness
+            ? seatedInteractable.seatPos[1]
+            : Math.max(0, seatedInteractable.seatPos[1] - 0.43),
+          seatedInteractable.seatPos[2]
+        );
+      }
+      if (typeof seatedInteractable.seatYaw === 'number') {
+        facingYawRef.current = seatedInteractable.seatYaw;
+      }
+    } else if (!seatedInteractable && wasSeatedRef.current) {
+      wasSeatedRef.current = false;
+      WORKOUT_RUNTIME.activeId = null;
+      WORKOUT_RUNTIME.phase = 0;
+      workoutPhaseRef.current = 0;
+      if (preSeatPosRef.current && !isFlying && !teleportTargetRef.current) {
+        playerPosRef.current.copy(preSeatPosRef.current);
+      }
+      preSeatPosRef.current = null;
+      vyRef.current = 0;
+      isGroundedRef.current = !isFlying;
+    }
+  }, [isFlying, playerPosRef, seatedInteractable, teleportTargetRef]);
+
+  useEffect(() => {
+    return () => {
+      WORKOUT_RUNTIME.activeId = null;
+      WORKOUT_RUNTIME.phase = 0;
+    };
+  }, []);
+
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    if (interactCooldownRef.current > 0) {
+      interactCooldownRef.current -= dt;
+    }
+
+    if (teleportTargetRef.current) {
+      const [tx, ty, tz] = teleportTargetRef.current;
+      playerPosRef.current.set(tx, ty, tz);
+      wasSeatedRef.current = false;
+      preSeatPosRef.current = null;
+      WORKOUT_RUNTIME.activeId = null;
+      WORKOUT_RUNTIME.phase = 0;
+      workoutPhaseRef.current = 0;
+      vyRef.current = 0;
+      isGroundedRef.current = !isFlying;
+      activeStairRef.current = { buildingId: null, flight: 0 };
+      cameraInteriorHintRef.current = {
+        insideBuilding: false,
+        ceilingY: null,
+        inClosedRoom: false,
+      };
+      if (lastInteriorLocRef.current.buildingId !== null) {
+        lastInteriorLocRef.current = EMPTY_LOCATION;
+        onInteriorLocationChange(EMPTY_LOCATION);
+      }
+      teleportTargetRef.current = null;
+      if (rootRef.current) {
+        rootRef.current.position.copy(playerPosRef.current);
+      }
+    }
+
+    let moveX = 0;
+    let moveZ = 0;
+    let moving = false;
+    let sprinting = false;
+
+    if (gamePhase === 'playing') {
+      const k = keysRef.current;
+      const ti = touchInputRef.current;
+      const kbZ = (k.backward ? 1 : 0) - (k.forward ? 1 : 0);
+      const kbX = (k.right ? 1 : 0) - (k.left ? 1 : 0);
+      const hasKbMove = kbX !== 0 || kbZ !== 0;
+      const inputX = hasKbMove ? kbX : ti.moveX;
+      const inputZ = hasKbMove ? kbZ : ti.moveY;
+      const rawMag = Math.hypot(inputX, inputZ);
+      const analogScale = hasKbMove ? 1 : Math.min(1, rawMag);
+      const wantJump = k.jump || ti.jump;
+      const wantFlyUp = k.jump || ti.flyUp;
+      const wantFlyDown = k.down || ti.flyDown;
+      const wantSprint = hasKbMove ? k.shift : k.shift || ti.sprint;
+
+      if (seatedInteractable) {
+        if (
+          hasKbMove ||
+          Math.abs(ti.moveX) > 0.25 ||
+          Math.abs(ti.moveY) > 0.25 ||
+          wantJump
+        ) {
+          WORKOUT_RUNTIME.activeId = null;
+          onStandUp();
+        } else {
+          const isFitness = seatedInteractable.kind === 'fitness_equipment';
+          if (isFitness) {
+            const speed =
+              seatedInteractable.exerciseType === 'exercise_bike' ? 5.2 : 4.4;
+            workoutPhaseRef.current += dt * speed;
+            WORKOUT_RUNTIME.activeId = seatedInteractable.id;
+            WORKOUT_RUNTIME.phase = workoutPhaseRef.current;
+          } else {
+            WORKOUT_RUNTIME.activeId = null;
+          }
+          if (seatedInteractable.seatPos) {
+            playerPosRef.current.set(
+              seatedInteractable.seatPos[0],
+              isFitness
+                ? seatedInteractable.seatPos[1]
+                : Math.max(0, seatedInteractable.seatPos[1] - 0.43),
+              seatedInteractable.seatPos[2]
+            );
+            if (typeof seatedInteractable.seatYaw === 'number') {
+              facingYawRef.current = seatedInteractable.seatYaw;
+            }
+            vyRef.current = 0;
+            isGroundedRef.current = true;
+          }
+        }
+      } else if (isFlying) {
+        sprinting = wantSprint;
+        moving = rawMag > 0.05;
+
+        let nextX = playerPosRef.current.x;
+        let nextZ = playerPosRef.current.z;
+
+        if (moving) {
+          const nx = inputX / rawMag;
+          const nz = inputZ / rawMag;
+
+          const yaw = cameraYawRef.current;
+          const sinY = Math.sin(yaw);
+          const cosY = Math.cos(yaw);
+          moveX = nx * cosY + nz * sinY;
+          moveZ = -nx * sinY + nz * cosY;
+
+          const flySpeed = (sprinting ? FLY_FAST_SPEED : FLY_SPEED) * analogScale;
+          nextX += moveX * flySpeed * dt;
+          nextZ += moveZ * flySpeed * dt;
+
+          const targetFacing = Math.atan2(moveX, moveZ);
+          let diff = targetFacing - facingYawRef.current;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          facingYawRef.current += diff * (1 - Math.exp(-14 * dt));
+        }
+
+        const vertInput = (wantFlyUp ? 1 : 0) - (wantFlyDown ? 1 : 0);
+        const vertSpeed = sprinting ? FLY_VERT_FAST_SPEED : FLY_VERT_SPEED;
+        const nextY = THREE.MathUtils.clamp(
+          playerPosRef.current.y + vertInput * vertSpeed * dt,
+          0,
+          68
+        );
+
+        playerPosRef.current.set(
+          THREE.MathUtils.clamp(nextX, CAMPUS_BOUNDS.minX - 6, CAMPUS_BOUNDS.maxX + 6),
+          nextY,
+          THREE.MathUtils.clamp(nextZ, CAMPUS_BOUNDS.minZ - 6, CAMPUS_BOUNDS.maxZ + 6)
+        );
+        vyRef.current = 0;
+        isGroundedRef.current = nextY <= 0.02;
+        cameraInteriorHintRef.current = {
+          insideBuilding: false,
+          ceilingY: null,
+          inClosedRoom: false,
+        };
+        if (lastInteriorLocRef.current.buildingId !== null) {
+          lastInteriorLocRef.current = EMPTY_LOCATION;
+          onInteriorLocationChange(EMPTY_LOCATION);
+        }
+      } else {
+        // Allow holding Space or touch Jump to hop cleanly upon landing
+        if (wantJump && isGroundedRef.current) {
+          vyRef.current = JUMP_VELOCITY;
+          isGroundedRef.current = false;
+          playFootstep(settings.soundEnabled, true);
+        }
+
+        let targetX = playerPosRef.current.x;
+        let targetZ = playerPosRef.current.z;
+
+        if (rawMag > 0.05) {
+          moving = true;
+          sprinting = wantSprint;
+          const nx = inputX / rawMag;
+          const nz = inputZ / rawMag;
+
+          const yaw = cameraYawRef.current;
+          const sinY = Math.sin(yaw);
+          const cosY = Math.cos(yaw);
+          moveX = nx * cosY + nz * sinY;
+          moveZ = -nx * sinY + nz * cosY;
+
+          const insideRoom = cameraInteriorHintRef.current.inClosedRoom;
+          const baseSpeed = insideRoom
+            ? sprinting
+              ? 7.4
+              : 4.9
+            : sprinting
+            ? RUN_SPEED
+            : WALK_SPEED;
+          const speed = baseSpeed * analogScale;
+          targetX += moveX * speed * dt;
+          targetZ += moveZ * speed * dt;
+
+          const targetFacing = Math.atan2(moveX, moveZ);
+          let diff = targetFacing - facingYawRef.current;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          facingYawRef.current += diff * (1 - Math.exp(-14 * dt));
+        }
+
+        // Gravity & vertical integration every frame (even when stationary mid-air)
+        vyRef.current -= GRAVITY * dt;
+        const nextY = playerPosRef.current.y + vyRef.current * dt;
+
+        const res = resolveWorldBuildingMovement(
+          playerPosRef.current.x,
+          playerPosRef.current.y,
+          playerPosRef.current.z,
+          targetX,
+          nextY,
+          targetZ,
+          PLAYER_RADIUS,
+          activeStairRef,
+          CAMPUS_COLLIDERS,
+          CAMPUS_BOUNDS
+        );
+
+        playerPosRef.current.set(res.x, res.y, res.z);
+
+        if (res.grounded) {
+          if (!isGroundedRef.current && vyRef.current < -3.5) {
+            playFootstep(settings.soundEnabled, true);
+          }
+          vyRef.current = 0;
+          isGroundedRef.current = true;
+        } else {
+          isGroundedRef.current = false;
+        }
+
+        cameraInteriorHintRef.current = {
+          insideBuilding: res.insideBuilding,
+          ceilingY: res.ceilingY,
+          inClosedRoom: res.inClosedRoom,
+        };
+
+        const prevLoc = lastInteriorLocRef.current;
+        if (
+          prevLoc.buildingId !== res.location.buildingId ||
+          prevLoc.floor !== res.location.floor ||
+          prevLoc.roomName !== res.location.roomName ||
+          prevLoc.nearExit !== res.location.nearExit
+        ) {
+          lastInteriorLocRef.current = res.location;
+          onInteriorLocationChange(res.location);
+        }
+      }
+    }
+
+    playerYawRef.current = facingYawRef.current;
+    isSprintingRef.current = moving && sprinting;
+
+    if (rootRef.current) {
+      rootRef.current.position.copy(playerPosRef.current);
+    }
+
+    if (shadowMeshRef.current) {
+      const alt = Math.max(0, playerPosRef.current.y);
+      shadowMeshRef.current.position.y = -alt + 0.025;
+      const mat = shadowMeshRef.current.material as THREE.MeshBasicMaterial;
+      mat.opacity = Math.max(0.12, 0.78 - alt * 0.055);
+      const scale = 1 + Math.min(0.8, alt * 0.04);
+      shadowMeshRef.current.scale.set(scale, scale, 1);
+    }
+
+    const airborne = !isGroundedRef.current;
+
+    if (moving && !airborne && !isFlying) {
+      const rate = sprinting ? 14 : 9;
+      walkCycleRef.current += dt * rate;
+      stepSoundTimerRef.current += dt * rate;
+      if (stepSoundTimerRef.current >= Math.PI) {
+        stepSoundTimerRef.current -= Math.PI;
+        playFootstep(settings.soundEnabled, sprinting);
+      }
+    } else if (!moving || isFlying) {
+      walkCycleRef.current = 0;
+      stepSoundTimerRef.current = 0;
+    }
+
+    const isExercise = seatedInteractable?.kind === 'fitness_equipment';
+    const exType = isExercise ? seatedInteractable?.exerciseType : undefined;
+    const isChairSeated = Boolean(seatedInteractable) && !isExercise;
+    const wPhase = workoutPhaseRef.current;
+
+    const swing =
+      isChairSeated || isExercise
+        ? 0
+        : isFlying
+        ? moving
+          ? 0.18
+          : 0.06
+        : airborne
+        ? 0.42
+        : moving
+        ? Math.sin(walkCycleRef.current) * (sprinting ? 0.78 : 0.52)
+        : 0;
+
+    let targetBodyY = 0;
+    let targetBodyRotX = 0;
+    if (exType === 'air_walker') {
+      targetBodyY = Math.abs(Math.sin(wPhase)) * 0.035;
+      targetBodyRotX = 0.06;
+    } else if (exType === 'exercise_bike') {
+      targetBodyY = 0;
+      targetBodyRotX = 0.24;
+    } else if (exType === 'waist_twister') {
+      targetBodyY = Math.sin(wPhase * 2) * 0.015;
+      targetBodyRotX = 0.06;
+    } else if (exType === 'chest_press') {
+      targetBodyY = -0.16;
+      targetBodyRotX = -0.04;
+    } else if (isChairSeated) {
+      targetBodyY = -0.22;
+      targetBodyRotX = 0.04;
+    } else if (isFlying) {
+      targetBodyY = Math.sin(performance.now() * 0.004) * 0.06;
+      targetBodyRotX = moving ? (sprinting ? 0.34 : 0.18) : 0.04;
+    } else if (airborne) {
+      targetBodyY = 0.04;
+      targetBodyRotX = -0.06;
+    } else if (moving) {
+      targetBodyY = Math.abs(Math.cos(walkCycleRef.current)) * (sprinting ? 0.08 : 0.045);
+      targetBodyRotX = sprinting ? 0.12 : 0.05;
+    }
+
+    if (bodyRef.current) {
+      bodyRef.current.rotation.y = facingYawRef.current;
+      bodyRef.current.position.y = THREE.MathUtils.damp(
+        bodyRef.current.position.y,
+        targetBodyY,
+        16,
+        dt
+      );
+      bodyRef.current.rotation.x = THREE.MathUtils.damp(
+        bodyRef.current.rotation.x,
+        targetBodyRotX,
+        12,
+        dt
+      );
+    }
+
+    if (hipGroupRef.current && upperBodyRef.current) {
+      const targetHipYaw =
+        exType === 'waist_twister' ? Math.sin(wPhase) * 0.72 : 0;
+      const targetUpperYaw =
+        exType === 'waist_twister' ? -Math.sin(wPhase) * 0.16 : 0;
+      hipGroupRef.current.rotation.y = THREE.MathUtils.damp(
+        hipGroupRef.current.rotation.y,
+        targetHipYaw,
+        16,
+        dt
+      );
+      upperBodyRef.current.rotation.y = THREE.MathUtils.damp(
+        upperBodyRef.current.rotation.y,
+        targetUpperYaw,
+        16,
+        dt
+      );
+    }
+
+    let targetLeftLegX = isChairSeated ? -Math.PI / 2 : isFlying ? 0.28 : swing;
+    let targetRightLegX = isChairSeated ? -Math.PI / 2 : isFlying ? 0.12 : -swing;
+    let targetLeftLegY = 0.72;
+    let targetRightLegY = 0.72;
+
+    if (exType === 'air_walker') {
+      targetLeftLegX = Math.sin(wPhase) * 0.52;
+      targetRightLegX = -Math.sin(wPhase) * 0.52;
+    } else if (exType === 'exercise_bike') {
+      targetLeftLegX = -0.82 + Math.sin(wPhase) * 0.44;
+      targetRightLegX = -0.82 + Math.sin(wPhase + Math.PI) * 0.44;
+      targetLeftLegY = 0.72 + Math.cos(wPhase) * 0.07;
+      targetRightLegY = 0.72 + Math.cos(wPhase + Math.PI) * 0.07;
+    } else if (exType === 'waist_twister') {
+      targetLeftLegX = -0.06;
+      targetRightLegX = -0.06;
+    } else if (exType === 'chest_press') {
+      targetLeftLegX = -Math.PI / 2;
+      targetRightLegX = -Math.PI / 2;
+    }
+
+    if (leftLegRef.current && rightLegRef.current) {
+      leftLegRef.current.rotation.x = THREE.MathUtils.damp(
+        leftLegRef.current.rotation.x,
+        targetLeftLegX,
+        18,
+        dt
+      );
+      rightLegRef.current.rotation.x = THREE.MathUtils.damp(
+        rightLegRef.current.rotation.x,
+        targetRightLegX,
+        18,
+        dt
+      );
+      leftLegRef.current.position.y = THREE.MathUtils.damp(
+        leftLegRef.current.position.y,
+        targetLeftLegY,
+        18,
+        dt
+      );
+      rightLegRef.current.position.y = THREE.MathUtils.damp(
+        rightLegRef.current.position.y,
+        targetRightLegY,
+        18,
+        dt
+      );
+    }
+
+    let targetLeftArmX = isChairSeated
+      ? -0.45
+      : isFlying
+      ? 0.45
+      : airborne
+      ? -0.65
+      : -swing * 0.85;
+    let targetRightArmX = heldItem
+      ? -0.68
+      : isChairSeated
+      ? -0.45
+      : isFlying
+      ? 0.45
+      : airborne
+      ? -0.65
+      : swing * 0.85;
+
+    if (exType === 'air_walker') {
+      targetLeftArmX = -0.82 - Math.sin(wPhase) * 0.44;
+      targetRightArmX = -0.82 + Math.sin(wPhase) * 0.44;
+    } else if (exType === 'exercise_bike') {
+      targetLeftArmX = -0.96;
+      targetRightArmX = -0.96;
+    } else if (exType === 'waist_twister') {
+      targetLeftArmX = -1.05;
+      targetRightArmX = -1.05;
+    } else if (exType === 'chest_press') {
+      const push = (Math.sin(wPhase) + 1) * 0.5;
+      targetLeftArmX = -0.92 - push * 0.58;
+      targetRightArmX = -0.92 - push * 0.58;
+    }
+
+    if (leftArmRef.current && rightArmRef.current) {
+      leftArmRef.current.rotation.x = THREE.MathUtils.damp(
+        leftArmRef.current.rotation.x,
+        targetLeftArmX,
+        18,
+        dt
+      );
+      rightArmRef.current.rotation.x = THREE.MathUtils.damp(
+        rightArmRef.current.rotation.x,
+        targetRightArmX,
+        18,
+        dt
+      );
+    }
+
+    // Energy restoration green glow ring animation
+    if (auraRingRef.current) {
+      const elapsed = energyFlashAt > 0 ? (Date.now() - energyFlashAt) / 1000 : 99;
+      if (elapsed >= 0 && elapsed < 2.2) {
+        const progress = elapsed / 2.2;
+        auraRingRef.current.visible = true;
+        auraRingRef.current.position.y = 0.2 + progress * 1.45;
+        const s = 1 + Math.sin(progress * Math.PI) * 0.32;
+        auraRingRef.current.scale.set(s, s, 1);
+        const auraMat = auraRingRef.current.material as THREE.MeshBasicMaterial;
+        auraMat.opacity = (1 - progress) * 0.85;
+      } else {
+        auraRingRef.current.visible = false;
+      }
+    }
+
+    let closestId: string | null = null;
+    let closestNpcId: string | null = null;
+    let closestInteractableId: string | null = null;
+    const px = playerPosRef.current.x;
+    const py = playerPosRef.current.y;
+    const pz = playerPosRef.current.z;
+
+    // Only show [E] interaction prompts when the player has landed (not in flight mode)
+    if (!isFlying && py < 4.5) {
+      let closestDistSq = Infinity;
+      for (let i = 0; i < LANDMARKS.length; i++) {
+        const lm = LANDMARKS[i];
+        const dx = px - lm.interactPosition[0];
+        const dz = pz - lm.interactPosition[2];
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= lm.interactRadius * lm.interactRadius && dSq < closestDistSq) {
+          closestDistSq = dSq;
+          closestId = lm.id;
+        }
+      }
+
+      const npcInteractRadiusSq = 3.25 * 3.25;
+      let closestNpcDistSq = Infinity;
+      for (let i = 0; i < NPC_RUNTIME_POSITIONS.length; i++) {
+        const npcPos = NPC_RUNTIME_POSITIONS[i];
+        const dx = px - npcPos.x;
+        const dz = pz - npcPos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= npcInteractRadiusSq && dSq < closestNpcDistSq) {
+          closestNpcDistSq = dSq;
+          closestNpcId = npcPos.id;
+        }
+      }
+    }
+
+    // 2.5m Interior Object Interaction (Canteen Counter, TVs, Empty Seats, Bookshelves, Chalkboards)
+    if (!isFlying && !seatedInteractable) {
+      const lookX = -Math.sin(cameraYawRef.current);
+      const lookZ = -Math.cos(cameraYawRef.current);
+      let bestScore = Infinity;
+
+      for (let i = 0; i < CAMPUS_INTERACTABLES.length; i++) {
+        const item = CAMPUS_INTERACTABLES[i];
+        const dy = Math.abs(py - item.y);
+        if (dy > 1.7) continue;
+        if (item.buildingId?.startsWith('svd-') && dy > 0.72) continue;
+        const dx = item.x - px;
+        const dz = item.z - pz;
+        const dist = Math.hypot(dx, dz);
+        const maxDist =
+          item.kind === 'fitness_equipment' || item.kind === 'librarian' ? 2.65 : 2.5;
+        if (dist > maxDist) continue;
+
+        const inv = dist > 0.001 ? 1 / dist : 0;
+        const dot = (dx * lookX + dz * lookZ) * inv;
+        const score = dist + dy * 1.6 - dot * 0.45;
+        if (score < bestScore) {
+          bestScore = score;
+          closestInteractableId = item.id;
+        }
+      }
+    }
+
+    if (closestId !== lastNearbyIdRef.current) {
+      lastNearbyIdRef.current = closestId;
+      onNearbyLandmarkChange(closestId);
+    }
+    if (closestNpcId !== lastNearbyNpcIdRef.current) {
+      lastNearbyNpcIdRef.current = closestNpcId;
+      onNearbyNpcChange(closestNpcId);
+    }
+    if (closestInteractableId !== lastNearbyInteractableIdRef.current) {
+      lastNearbyInteractableIdRef.current = closestInteractableId;
+      onNearbyInteractableChange(closestInteractableId);
+    }
+  });
+
+  return (
+    <group ref={rootRef} position={PLAYER_SPAWN}>
+      {/* Ground Contact AO Blob (stays anchored on y = 0.025 when flying) */}
+      <mesh ref={shadowMeshRef} position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[1.4, 1.4]} />
+        <meshBasicMaterial
+          map={shadowTex}
+          transparent
+          depthWrite={false}
+          opacity={0.78}
+        />
+      </mesh>
+
+      {/* Energy Restoration Glowing Ring Effect */}
+      <mesh ref={auraRingRef} visible={false} position={[0, 0.3, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.42, 0.62, 24]} />
+        <meshBasicMaterial color="#10b981" transparent opacity={0.8} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+
+      <group ref={bodyRef} rotation={[0, Math.PI, 0]}>
+        <group ref={hipGroupRef}>
+          {/* Sculpted Left Leg */}
+          <group ref={leftLegRef} position={[-0.13, 0.72, 0]}>
+            <mesh position={[0, -0.32, 0]} castShadow={castShad}>
+              <capsuleGeometry args={[0.09, 0.44, 6, 12]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.84} />
+            </mesh>
+            <mesh position={[0, -0.65, 0.04]} castShadow={castShad}>
+              <capsuleGeometry args={[0.075, 0.12, 4, 10]} />
+              <meshStandardMaterial color="#f1f5f9" roughness={0.55} />
+            </mesh>
+          </group>
+
+          {/* Sculpted Right Leg */}
+          <group ref={rightLegRef} position={[0.13, 0.72, 0]}>
+            <mesh position={[0, -0.32, 0]} castShadow={castShad}>
+              <capsuleGeometry args={[0.09, 0.44, 6, 12]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.84} />
+            </mesh>
+            <mesh position={[0, -0.65, 0.04]} castShadow={castShad}>
+              <capsuleGeometry args={[0.075, 0.12, 4, 10]} />
+              <meshStandardMaterial color="#f1f5f9" roughness={0.55} />
+            </mesh>
+          </group>
+        </group>
+
+        <group ref={upperBodyRef}>
+          {/* Student Jacket / Polo Torso (rounded capsule) */}
+          <mesh position={[0, 1.06, 0]} scale={[1.18, 1.0, 0.72]} castShadow={castShad}>
+            <capsuleGeometry args={[0.21, 0.34, 8, 14]} />
+            <meshStandardMaterial color="#1849a9" roughness={0.76} />
+          </mesh>
+        {/* Crisp White Shirt Collar */}
+        <mesh position={[0, 1.38, 0.02]} castShadow={castShad}>
+          <cylinderGeometry args={[0.12, 0.14, 0.09, 14]} />
+          <meshStandardMaterial color="#f8fafc" roughness={0.7} />
+        </mesh>
+
+        {/* Student Backpack */}
+        <mesh position={[0, 1.07, -0.2]} scale={[1.05, 1.0, 0.56]} castShadow={castShad}>
+          <capsuleGeometry args={[0.19, 0.24, 6, 12]} />
+          <meshStandardMaterial color="#334155" roughness={0.82} />
+        </mesh>
+        <mesh position={[0, 0.96, -0.28]} castShadow={castShad}>
+          <boxGeometry args={[0.28, 0.18, 0.07]} />
+          <meshStandardMaterial color="#1e293b" roughness={0.85} />
+        </mesh>
+
+        {/* Sculpted Left Arm */}
+        <group ref={leftArmRef} position={[-0.3, 1.3, 0]}>
+          <mesh position={[0, -0.22, 0]} castShadow={castShad}>
+            <capsuleGeometry args={[0.068, 0.32, 6, 10]} />
+            <meshStandardMaterial color="#1849a9" roughness={0.76} />
+          </mesh>
+          <mesh position={[0, -0.45, 0]} castShadow={castShad}>
+            <sphereGeometry args={[0.068, 10, 10]} />
+            <meshStandardMaterial color="#ecc09e" roughness={0.62} />
+          </mesh>
+        </group>
+
+        {/* Sculpted Right Arm (+ Held Canteen Food/Drink Item) */}
+        <group ref={rightArmRef} position={[0.3, 1.3, 0]}>
+          <mesh position={[0, -0.22, 0]} castShadow={castShad}>
+            <capsuleGeometry args={[0.068, 0.32, 6, 10]} />
+            <meshStandardMaterial color="#1849a9" roughness={0.76} />
+          </mesh>
+          <mesh position={[0, -0.45, 0]} castShadow={castShad}>
+            <sphereGeometry args={[0.068, 10, 10]} />
+            <meshStandardMaterial color="#ecc09e" roughness={0.62} />
+          </mesh>
+
+          {heldItem === 'banh_mi' && (
+            <group position={[0, -0.47, 0.14]} rotation={[Math.PI / 2, 0.25, 0]}>
+              <mesh castShadow={castShad}>
+                <capsuleGeometry args={[0.048, 0.22, 4, 8]} />
+                <meshStandardMaterial color="#d97706" roughness={0.72} />
+              </mesh>
+              <mesh position={[0, 0, -0.02]}>
+                <boxGeometry args={[0.06, 0.18, 0.025]} />
+                <meshStandardMaterial color="#fef3c7" roughness={0.8} />
+              </mesh>
+            </group>
+          )}
+
+          {heldItem === 'tra_cuc' && (
+            <group position={[0, -0.46, 0.11]} rotation={[0.45, 0, 0]}>
+              <mesh>
+                <cylinderGeometry args={[0.055, 0.042, 0.14, 10]} />
+                <meshStandardMaterial color="#f59e0b" roughness={0.28} />
+              </mesh>
+              <mesh position={[0, 0.075, 0]}>
+                <cylinderGeometry args={[0.058, 0.058, 0.02, 10]} />
+                <meshStandardMaterial color="#fef3c7" roughness={0.4} />
+              </mesh>
+              <mesh position={[0.015, 0.11, 0]}>
+                <cylinderGeometry args={[0.006, 0.006, 0.08, 6]} />
+                <meshStandardMaterial color="#ef4444" roughness={0.4} />
+              </mesh>
+            </group>
+          )}
+
+          {heldItem === 'nuoc_mia' && (
+            <group position={[0, -0.46, 0.11]} rotation={[0.45, 0, 0]}>
+              <mesh>
+                <cylinderGeometry args={[0.056, 0.04, 0.16, 10]} />
+                <meshStandardMaterial color="#22c55e" roughness={0.28} />
+              </mesh>
+              <mesh position={[0, 0.082, 0]}>
+                <cylinderGeometry args={[0.058, 0.058, 0.02, 10]} />
+                <meshStandardMaterial color="#f8fafc" roughness={0.4} />
+              </mesh>
+              <mesh position={[0.015, 0.12, 0]}>
+                <cylinderGeometry args={[0.006, 0.006, 0.08, 6]} />
+                <meshStandardMaterial color="#0284c7" roughness={0.4} />
+              </mesh>
+            </group>
+          )}
+
+          {heldItem === 'com_suat' && (
+            <group position={[-0.08, -0.44, 0.16]} rotation={[0.35, 0, 0]}>
+              <mesh>
+                <boxGeometry args={[0.26, 0.025, 0.18]} />
+                <meshStandardMaterial color="#e2e8f0" roughness={0.35} metalness={0.5} />
+              </mesh>
+              <mesh position={[-0.06, 0.025, 0]}>
+                <boxGeometry args={[0.09, 0.03, 0.09]} />
+                <meshStandardMaterial color="#f8fafc" roughness={0.85} />
+              </mesh>
+              <mesh position={[0.06, 0.025, -0.03]}>
+                <boxGeometry args={[0.08, 0.025, 0.06]} />
+                <meshStandardMaterial color="#9a3412" roughness={0.75} />
+              </mesh>
+              <mesh position={[0.06, 0.022, 0.04]}>
+                <boxGeometry args={[0.07, 0.02, 0.05]} />
+                <meshStandardMaterial color="#22c55e" roughness={0.78} />
+              </mesh>
+            </group>
+          )}
+        </group>
+
+        {/* Sculpted Head, Neck & Hair */}
+        <mesh position={[0, 1.44, 0]}>
+          <cylinderGeometry args={[0.065, 0.075, 0.12, 12]} />
+          <meshStandardMaterial color="#ecc09e" roughness={0.64} />
+        </mesh>
+        <group position={[0, 1.62, 0]}>
+          <mesh castShadow={castShad}>
+            <sphereGeometry args={[0.175, 16, 14]} />
+            <meshStandardMaterial color="#ecc09e" roughness={0.62} />
+          </mesh>
+          <mesh position={[-0.065, 0.01, 0.155]}>
+            <sphereGeometry args={[0.022, 8, 8]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.28} />
+          </mesh>
+          <mesh position={[0.065, 0.01, 0.155]}>
+            <sphereGeometry args={[0.022, 8, 8]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.28} />
+          </mesh>
+          {/* Natural Sculpted Hair Cap */}
+          <mesh position={[0, 0.055, -0.02]} scale={[1.04, 0.94, 1.06]} castShadow={castShad}>
+            <sphereGeometry args={[0.178, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
+            <meshStandardMaterial color="#1c1612" roughness={0.86} />
+          </mesh>
+            <mesh position={[0, 0.01, -0.145]} castShadow={castShad}>
+              <boxGeometry args={[0.24, 0.16, 0.07]} />
+              <meshStandardMaterial color="#1c1612" roughness={0.86} />
+            </mesh>
+          </group>
+        </group>
+      </group>
+    </group>
+  );
+}

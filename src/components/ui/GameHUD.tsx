@@ -1,0 +1,579 @@
+import { MutableRefObject } from 'react';
+import {
+  Armchair,
+  BatteryCharging,
+  BookOpen,
+  Camera,
+  Compass,
+  CreditCard,
+  DoorOpen,
+  Dumbbell,
+  Home,
+  Layers,
+  List,
+  Pause,
+  Settings,
+  Sparkles,
+  Tv,
+  UtensilsCrossed,
+  Volume2,
+  VolumeX,
+  Wind,
+} from 'lucide-react';
+import * as THREE from 'three';
+import { LANDMARKS } from '../../data/campusData';
+import { CANTEEN_MENU_ITEMS } from '../../data/interactables';
+import { CampusNpcDef } from '../../data/npcs';
+import {
+  GameSettings,
+  HeldItemType,
+  InteriorLocationState,
+  LandmarkData,
+  QualityPreset,
+  QuestStep,
+  WorldInteractable,
+} from '../../types/campus';
+import { CampusMinimap } from './CampusMinimap';
+import { QuestTracker } from './QuestTracker';
+
+interface GameHUDProps {
+  settings: GameSettings;
+  showTouchControls: boolean;
+  isFlying: boolean;
+  energy: number;
+  heldItem: HeldItemType | null;
+  questStep: QuestStep;
+  hasStudentCard: boolean;
+  photoMode: boolean;
+  photoFlash: boolean;
+  hudNotice: { id: number; text: string; tone: 'tv' | 'energy' | 'info' } | null;
+  nearbyLandmark: LandmarkData | null;
+  nearbyNpc: CampusNpcDef | null;
+  nearbyInteractable: WorldInteractable | null;
+  seatedInteractable: WorldInteractable | null;
+  interiorLocation: InteriorLocationState;
+  visitedIds: Set<string>;
+  playerPosRef: MutableRefObject<THREE.Vector3>;
+  playerYawRef: MutableRefObject<number>;
+  onInspect: () => void;
+  onStandUp: () => void;
+  onToggleFly: () => void;
+  onReturnToGate: () => void;
+  onPause: () => void;
+  onOpenSettings: () => void;
+  onOpenReferenceMap: () => void;
+  onSetQuality: (quality: QualityPreset) => void;
+  onToggleSound: () => void;
+  onTakePhoto: () => void;
+}
+
+export function GameHUD({
+  settings,
+  showTouchControls,
+  isFlying,
+  energy,
+  heldItem,
+  questStep,
+  hasStudentCard,
+  photoMode,
+  photoFlash,
+  hudNotice,
+  nearbyLandmark,
+  nearbyNpc,
+  nearbyInteractable,
+  seatedInteractable,
+  interiorLocation,
+  visitedIds,
+  playerPosRef,
+  playerYawRef,
+  onInspect,
+  onStandUp,
+  onToggleFly,
+  onReturnToGate,
+  onPause,
+  onOpenSettings,
+  onOpenReferenceMap,
+  onSetQuality,
+  onToggleSound,
+  onTakePhoto,
+}: GameHUDProps) {
+  if (photoMode) {
+    return (
+      <div
+        className={`fixed inset-0 z-20 pointer-events-none transition-opacity duration-200 ${
+          photoFlash ? 'bg-white/85 opacity-100' : 'bg-transparent opacity-0'
+        }`}
+      />
+    );
+  }
+
+  const insideBuilding = interiorLocation.buildingId !== null;
+  const activeInteractablePrompt = !isFlying && !seatedInteractable ? nearbyInteractable : null;
+  const activeNpcPrompt = !isFlying && !seatedInteractable && !activeInteractablePrompt ? nearbyNpc : null;
+  const activeLandmarkPrompt =
+    !isFlying && !seatedInteractable && !activeInteractablePrompt && !activeNpcPrompt
+      ? nearbyLandmark
+      : null;
+
+  const heldItemInfo = heldItem ? CANTEEN_MENU_ITEMS.find((i) => i.id === heldItem) : null;
+
+  return (
+    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2.5 sm:p-4 md:p-5">
+      {/* Center Screen Reticle & 2.5m [E] Interact Prompt */}
+      {!isFlying && (
+        <div className="fixed inset-0 pointer-events-none flex flex-col items-center justify-center">
+          <div
+            className={`w-2 h-2 rounded-full border border-white/80 transition-transform duration-150 ${
+              activeInteractablePrompt
+                ? 'bg-amber-400 scale-150 shadow-[0_0_10px_rgba(251,191,36,0.95)]'
+                : 'bg-white/60 scale-100'
+            }`}
+          />
+
+          {activeInteractablePrompt && (
+            <button
+              onClick={onInspect}
+              className="pointer-events-auto mt-3 sm:mt-4 max-w-[82vw] flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-slate-950/90 text-white border border-amber-400/70 shadow-2xl hover:bg-slate-900 active:scale-[0.98] transition-all cursor-pointer"
+            >
+              <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 rounded-md bg-amber-400 text-slate-950 text-xs font-bold shrink-0">
+                E
+              </span>
+              <div className="text-left min-w-0">
+                <div className="text-xs sm:text-sm font-semibold leading-tight flex items-center gap-1.5">
+                  {activeInteractablePrompt.kind === 'canteen_vendor' && (
+                    <UtensilsCrossed className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  )}
+                  {activeInteractablePrompt.kind === 'tv' && (
+                    <Tv className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                  )}
+                  {activeInteractablePrompt.kind === 'seat' && (
+                    <Armchair className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  )}
+                  {(activeInteractablePrompt.kind === 'bookshelf' ||
+                    activeInteractablePrompt.kind === 'librarian' ||
+                    activeInteractablePrompt.kind === 'chalkboard') && (
+                    <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  )}
+                  {activeInteractablePrompt.kind === 'fitness_equipment' && (
+                    <Dumbbell className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  )}
+                  <span className="truncate">
+                    {showTouchControls
+                      ? activeInteractablePrompt.promptLabel
+                      : `Tương tác · ${activeInteractablePrompt.promptLabel}`}
+                  </span>
+                </div>
+                <div className="text-[10px] sm:text-[11px] text-slate-300 mt-0.5 truncate">
+                  {activeInteractablePrompt.title}
+                </div>
+              </div>
+            </button>
+          )}
+
+          {seatedInteractable && (
+            <button
+              onClick={onStandUp}
+              className="pointer-events-auto mt-4 sm:mt-5 max-w-[85vw] flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl bg-emerald-950/92 text-white border border-emerald-400/60 shadow-2xl hover:bg-emerald-900 transition-all cursor-pointer"
+            >
+              {seatedInteractable.kind === 'fitness_equipment' ? (
+                <Dumbbell className="w-4 h-4 text-emerald-300 shrink-0" />
+              ) : (
+                <Armchair className="w-4 h-4 text-emerald-300 shrink-0" />
+              )}
+              <div className="text-left text-[11px] sm:text-xs">
+                <span className="font-semibold">
+                  {seatedInteractable.kind === 'fitness_equipment'
+                    ? `Đang tập: ${seatedInteractable.title} (+Năng lượng)`
+                    : 'Đang ngồi nghỉ ngơi (+Năng lượng)'}
+                </span>
+                <span className="text-emerald-200 ml-1.5 hidden sm:inline">
+                  · Bấm WASD, Space hoặc E để{' '}
+                  {seatedInteractable.kind === 'fitness_equipment' ? 'dừng' : 'đứng dậy'}
+                </span>
+              </div>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Top Center Live Toast Notice (TV Channels & Energy Recovery) */}
+      {hudNotice && (
+        <div className="fixed top-14 md:top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-md w-[88%] sm:w-auto">
+          <div
+            className={`px-3.5 py-2 md:px-4 md:py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2 ${
+              hudNotice.tone === 'energy'
+                ? 'bg-emerald-950/95 text-emerald-50 border-emerald-400/60'
+                : hudNotice.tone === 'tv'
+                ? 'bg-sky-950/95 text-sky-50 border-sky-400/60'
+                : 'bg-slate-950/95 text-white border-white/20'
+            }`}
+          >
+            {hudNotice.tone === 'energy' ? (
+              <BatteryCharging className="w-4 h-4 text-emerald-400 shrink-0" />
+            ) : (
+              <Tv className="w-4 h-4 text-sky-300 shrink-0" />
+            )}
+            <span>{hudNotice.text}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Top Row: Campus Status + Quest Tracker & Quick Actions + Mobile Minimap */}
+      <div className="flex items-start justify-between gap-2 md:gap-4">
+        <div className="flex flex-col items-start">
+          <div className="pointer-events-auto rounded-xl bg-slate-950/86 text-white px-2.5 py-2 md:px-4 md:py-2.5 border border-white/15 shadow-lg w-[190px] sm:w-[235px] md:w-auto md:min-w-[245px]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-display text-xs sm:text-sm md:text-base font-semibold leading-tight truncate">
+                <span className="md:hidden">ĐH Hải Phòng · 171 PĐL</span>
+                <span className="hidden md:inline">Đại học Hải Phòng · 171 Phan Đăng Lưu</span>
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-[10px] md:text-xs text-slate-300 mt-0.5 tabular-nums">
+              <div className="flex items-center gap-1 md:gap-1.5">
+                <Compass className="w-3 h-3 md:w-3.5 md:h-3.5 text-amber-400 shrink-0" />
+                <span>
+                  <span className="hidden md:inline">Đã khám phá </span>
+                  {visitedIds.size}/{LANDMARKS.length} địa điểm
+                </span>
+              </div>
+            </div>
+
+            {hasStudentCard && (
+              <div className="mt-1 md:mt-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/50 text-[10px] md:text-[11px] font-semibold text-emerald-300">
+                <CreditCard className="w-3 h-3 shrink-0" />
+                <span>Thẻ Sinh Viên HPUni</span>
+              </div>
+            )}
+
+            {/* Student Energy Meter */}
+            <div className="mt-1.5 md:mt-2 flex items-center gap-1.5 md:gap-2">
+              <BatteryCharging className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <div className="flex-1 h-1.5 rounded-full bg-white/15 overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    energy > 50 ? 'bg-emerald-400' : energy > 25 ? 'bg-amber-400' : 'bg-rose-400'
+                  }`}
+                  style={{ width: `${Math.max(4, Math.min(100, Math.round(energy)))}%` }}
+                />
+              </div>
+              <span className="text-[10px] md:text-[11px] font-semibold text-emerald-300 tabular-nums w-7 md:w-8 text-right">
+                {Math.round(energy)}%
+              </span>
+            </div>
+
+            {heldItemInfo && (
+              <div className="mt-1 text-[10px] md:text-[11px] text-amber-300 font-medium flex items-center gap-1 truncate">
+                <UtensilsCrossed className="w-3 h-3 shrink-0" />
+                <span className="truncate">Cầm: {heldItemInfo.name}</span>
+              </div>
+            )}
+
+            {insideBuilding && (
+              <div className="mt-1 pt-1 md:mt-1.5 md:pt-1.5 border-t border-white/10 space-y-0.5">
+                <div className="text-[11px] md:text-xs text-sky-300 font-semibold flex items-center gap-1 truncate">
+                  <DoorOpen className="w-3 h-3 md:w-3.5 md:h-3.5 shrink-0" />
+                  <span className="truncate">{interiorLocation.buildingName}</span>
+                </div>
+                <div className="text-[10px] md:text-[11px] text-slate-200 flex items-center gap-1 tabular-nums truncate">
+                  <Layers className="w-3 h-3 text-emerald-400 shrink-0" />
+                  <span className="truncate">
+                    Tầng {interiorLocation.floor}/{interiorLocation.floors} ·{' '}
+                    {interiorLocation.roomName ?? 'Hành lang'}
+                  </span>
+                </div>
+              </div>
+            )}
+            {!isFlying && nearbyNpc && !activeInteractablePrompt && (
+              <div className="hidden md:block text-xs text-sky-300 font-medium mt-1">
+                Đang đứng cạnh: {nearbyNpc.name} ({nearbyNpc.role})
+              </div>
+            )}
+            {!isFlying && !nearbyNpc && nearbyLandmark && !activeInteractablePrompt && (
+              <div className="hidden md:block text-xs text-amber-300 font-medium mt-1">
+                Đang ở gần: {nearbyLandmark.name}
+              </div>
+            )}
+          </div>
+
+          <QuestTracker questStep={questStep} hasStudentCard={hasStudentCard} />
+        </div>
+
+        <div className="flex flex-col items-end gap-1.5">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 md:gap-2">
+          <button
+            onClick={onTakePhoto}
+            title="Chụp ảnh Check-in 3D (ẩn giao diện 2 giây rồi lưu ảnh PNG)"
+            className="inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3.5 md:py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-semibold border border-amber-300 hover:bg-amber-300 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
+          >
+            <Camera className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Chụp ảnh</span>
+          </button>
+
+          <button
+            onClick={onToggleSound}
+            title={settings.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
+            aria-label={settings.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3 md:py-2.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg ${
+              settings.soundEnabled
+                ? 'bg-slate-950/86 text-emerald-300 border-white/15 hover:bg-slate-900'
+                : 'bg-slate-950/86 text-slate-400 border-white/15 hover:bg-slate-900'
+            }`}
+          >
+            {settings.soundEnabled ? (
+              <Volume2 className="w-3.5 h-3.5" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5" />
+            )}
+            <span className="hidden lg:inline">
+              {settings.soundEnabled ? 'Âm thanh' : 'Đã tắt tiếng'}
+            </span>
+          </button>
+
+          <button
+            onClick={onToggleFly}
+            title="Bật/tắt chế độ Bay tự do (Phím V)"
+            className={`${
+              showTouchControls ? 'hidden md:inline-flex' : 'inline-flex'
+            } items-center gap-1.5 px-2.5 py-2 md:px-3.5 md:py-2.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg ${
+              isFlying
+                ? 'bg-sky-500 text-slate-950 border-sky-300 hover:bg-sky-400 font-semibold'
+                : 'bg-slate-950/86 text-white border-white/15 hover:bg-slate-900'
+            }`}
+          >
+            <Wind className={`w-3.5 h-3.5 ${isFlying ? 'text-slate-950' : 'text-sky-400'}`} />
+            <span className="hidden md:inline">
+              {isFlying ? 'Đang bay (V)' : 'Bay tự do (V)'}
+            </span>
+          </button>
+
+          <button
+            onClick={onReturnToGate}
+            title="Quay về vị trí cổng trường (Cổng B)"
+            aria-label="Về Cổng trường"
+            className="inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3.5 md:py-2.5 rounded-xl bg-slate-950/86 text-white text-xs font-medium border border-white/15 hover:bg-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
+          >
+            <Home className="w-3.5 h-3.5 text-amber-400" />
+            <span className="hidden md:inline">Về Cổng trường</span>
+          </button>
+
+          <button
+            onClick={onPause}
+            title="Danh sách địa điểm & Tạm dừng"
+            aria-label="Địa điểm"
+            className="inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3.5 md:py-2.5 rounded-xl bg-slate-950/86 text-white text-xs font-medium border border-white/15 hover:bg-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
+          >
+            <List className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Địa điểm</span>
+          </button>
+
+          <div
+            role="group"
+            aria-label="Chất lượng đồ họa"
+            title="Chọn nhanh chất lượng đồ họa & đổ bóng (Thấp / Trung bình / Cao)"
+            className="hidden md:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-950/86 text-white border border-white/15 shadow-lg shrink-0"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-400 ml-1.5 mr-0.5 shrink-0" />
+            {(
+              [
+                { key: 'low', label: 'Thấp' },
+                { key: 'high', label: 'Trung bình' },
+                { key: 'ultra', label: 'Cao' },
+              ] as const
+            ).map((opt) => {
+              const active = settings.quality === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  onClick={() => onSetQuality(opt.key)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'bg-amber-400 text-slate-950 font-semibold shadow-sm'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            onClick={onOpenSettings}
+            aria-label="Cài đặt"
+            className="inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3 md:py-2.5 rounded-xl bg-slate-950/86 text-white text-xs font-medium border border-white/15 hover:bg-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
+          >
+            <Settings className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            onClick={onPause}
+            aria-label="Tạm dừng"
+            className="inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3.5 md:py-2.5 rounded-xl bg-slate-950/86 text-white text-xs font-medium border border-white/15 hover:bg-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
+          >
+            <Pause className="w-3.5 h-3.5" />
+            <span className="hidden md:inline font-mono-key text-[11px] text-slate-400">
+              Esc
+            </span>
+          </button>
+          </div>
+
+          {/* Mobile Minimap sits cleanly under top-right toolbar so bottom-right stays free for Touch Controls */}
+          <div className="md:hidden">
+            <CampusMinimap
+              playerPosRef={playerPosRef}
+              playerYawRef={playerYawRef}
+              visitedIds={visitedIds}
+              nearbyLandmarkId={nearbyLandmark?.id ?? null}
+              onOpenReferenceMap={onOpenReferenceMap}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Row: Center Prompt + Always-Visible Desktop Minimap */}
+      <div className="flex items-end justify-between gap-4">
+        <div className="hidden md:block w-[184px]" aria-hidden="true" />
+
+        <div
+          className={`flex flex-col items-center gap-2.5 mx-auto ${
+            showTouchControls ? 'mb-24 md:mb-0 max-w-[60vw] md:max-w-none' : ''
+          }`}
+        >
+          {activeNpcPrompt && (
+            <button
+              onClick={onInspect}
+              className={`pointer-events-auto flex items-center gap-2.5 md:gap-3 px-3.5 py-2.5 md:px-5 md:py-3 rounded-xl border shadow-xl active:scale-[0.99] transition-all cursor-pointer ${
+                activeNpcPrompt.isGuard
+                  ? 'bg-slate-900 text-white border-amber-400/70 hover:bg-slate-800'
+                  : activeNpcPrompt.isVolunteer
+                  ? 'bg-sky-950 text-white border-sky-400/60 hover:bg-sky-900'
+                  : 'bg-[#faf8f4] text-slate-900 border-stone-300 hover:bg-white'
+              }`}
+            >
+              <span
+                className={`font-mono-key inline-flex items-center justify-center w-6 h-6 md:w-7 md:h-7 rounded-md text-xs font-bold shrink-0 ${
+                  activeNpcPrompt.isGuard
+                    ? 'bg-amber-400 text-slate-950'
+                    : activeNpcPrompt.isVolunteer
+                    ? 'bg-sky-400 text-slate-950'
+                    : 'bg-amber-500 text-slate-950'
+                }`}
+              >
+                E
+              </span>
+              <div className="text-left min-w-0">
+                <div className="text-xs md:text-sm font-semibold leading-tight truncate">
+                  {activeNpcPrompt.isGuard
+                    ? questStep === 1
+                      ? `Báo danh nhận Thẻ SV · ${activeNpcPrompt.name}`
+                      : `Trò chuyện với ${activeNpcPrompt.name}`
+                    : activeNpcPrompt.isVolunteer
+                    ? questStep === 1
+                      ? `Báo danh nhận Thẻ SV · ${activeNpcPrompt.name}`
+                      : `Trò chuyện với ${activeNpcPrompt.name}`
+                    : `Hỏi thăm ${activeNpcPrompt.name}`}
+                </div>
+                <div
+                  className={`text-[10px] md:text-xs truncate ${
+                    activeNpcPrompt.isVolunteer ? 'text-sky-200' : 'text-slate-500'
+                  }`}
+                >
+                  {activeNpcPrompt.majorYear} · {activeNpcPrompt.locationLabel}
+                </div>
+              </div>
+            </button>
+          )}
+
+          {activeLandmarkPrompt && (
+            <button
+              onClick={onInspect}
+              className="pointer-events-auto flex items-center gap-2.5 md:gap-3 px-3.5 py-2.5 md:px-5 md:py-3 rounded-xl bg-[#faf8f4] text-slate-900 border border-stone-300 shadow-xl hover:bg-white active:scale-[0.99] transition-all cursor-pointer"
+            >
+              <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 md:w-7 md:h-7 rounded-md bg-amber-500 text-slate-950 text-xs font-bold shrink-0">
+                E
+              </span>
+              <div className="text-left min-w-0">
+                <div className="text-xs md:text-sm font-semibold leading-tight truncate">
+                  Xem {activeLandmarkPrompt.name}
+                </div>
+                <div className="text-[10px] md:text-xs text-slate-500 truncate">
+                  {activeLandmarkPrompt.departments.slice(0, 2).join(' · ')}
+                </div>
+              </div>
+            </button>
+          )}
+
+          {settings.showControls && !showTouchControls && (
+            <div className="hidden md:flex rounded-xl bg-slate-950/82 text-slate-200 px-3.5 py-2 border border-white/10 text-[11px] flex-wrap items-center justify-center gap-x-3 gap-y-1 shadow-md">
+              {isFlying ? (
+                <>
+                  <span>
+                    <strong className="font-mono-key text-white">WASD</strong> Bay ngang
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span>
+                    <strong className="font-mono-key text-white">Space</strong> Bay lên
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span>
+                    <strong className="font-mono-key text-white">C / Ctrl</strong> Bay xuống
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span>
+                    <strong className="font-mono-key text-white">Shift</strong> Bay siêu nhanh
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span>
+                    <strong className="font-mono-key text-white">V</strong> Hạ cánh
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span>
+                    <strong className="font-mono-key text-white">WASD</strong> Di chuyển
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span>
+                    <strong className="font-mono-key text-white">Shift</strong> Chạy
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span>
+                    <strong className="font-mono-key text-white">Space</strong>{' '}
+                    {insideBuilding && interiorLocation.floor > 1
+                      ? 'Nhảy / Qua lan can xuống sân'
+                      : 'Nhảy'}
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span>
+                    <strong className="font-mono-key text-white">V</strong> Bay tự do
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span>
+                    <strong className="font-mono-key text-white">
+                      {settings.cameraMode === 'pointerlock' ? 'Chuột' : 'Kéo chuột'}
+                    </strong>{' '}
+                    Xoay góc nhìn
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span>
+                    <strong className="font-mono-key text-white">E</strong> Tương tác
+                  </span>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="hidden md:block">
+          <CampusMinimap
+            playerPosRef={playerPosRef}
+            playerYawRef={playerYawRef}
+            visitedIds={visitedIds}
+            nearbyLandmarkId={nearbyLandmark?.id ?? null}
+            onOpenReferenceMap={onOpenReferenceMap}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,434 @@
+import { MutableRefObject, useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Hand, Wind } from 'lucide-react';
+import { TouchInputState } from '../../types/campus';
+
+interface MobileTouchControlsProps {
+  visible: boolean;
+  isFlying: boolean;
+  isSeated: boolean;
+  hasInteractTarget: boolean;
+  interactHintLabel?: string | null;
+  touchInputRef: MutableRefObject<TouchInputState>;
+  touchLookDeltaRef: MutableRefObject<{ dx: number; dy: number }>;
+  onInteract: () => void;
+  onToggleFly: () => void;
+}
+
+const JOYSTICK_MAX_RADIUS = 38;
+const JOYSTICK_DEADZONE = 0.14;
+
+export function MobileTouchControls({
+  visible,
+  isFlying,
+  isSeated,
+  hasInteractTarget,
+  interactHintLabel,
+  touchInputRef,
+  touchLookDeltaRef,
+  onInteract,
+  onToggleFly,
+}: MobileTouchControlsProps) {
+  const joystickRef = useRef<HTMLDivElement>(null);
+  const lookZoneRef = useRef<HTMLDivElement>(null);
+  const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({
+    x: 0,
+    y: 0,
+  });
+  const [joyActive, setJoyActive] = useState(false);
+  const [joySprinting, setJoySprinting] = useState(false);
+
+  // Always reset touch inputs when hidden or unmounted (e.g. opening modal)
+  useEffect(() => {
+    if (!visible) {
+      touchInputRef.current.moveX = 0;
+      touchInputRef.current.moveY = 0;
+      touchInputRef.current.sprint = false;
+      touchInputRef.current.jump = false;
+      touchInputRef.current.flyUp = false;
+      touchInputRef.current.flyDown = false;
+      touchLookDeltaRef.current.dx = 0;
+      touchLookDeltaRef.current.dy = 0;
+      setKnobOffset({ x: 0, y: 0 });
+      setJoyActive(false);
+      setJoySprinting(false);
+    }
+  }, [visible, touchInputRef, touchLookDeltaRef]);
+
+  // Clear flyUp / flyDown when switching out of flight mode
+  useEffect(() => {
+    if (!isFlying) {
+      touchInputRef.current.flyUp = false;
+      touchInputRef.current.flyDown = false;
+    } else {
+      touchInputRef.current.jump = false;
+    }
+  }, [isFlying, touchInputRef]);
+
+  // Virtual Joystick (Bottom-Left) with independent touch.identifier tracking
+  useEffect(() => {
+    if (!visible) return;
+    const el = joystickRef.current;
+    if (!el) return;
+
+    let activeTouchId: number | null = null;
+    let originX = 0;
+    let originY = 0;
+
+    const updateStick = (clientX: number, clientY: number) => {
+      const rawDx = clientX - originX;
+      const rawDy = clientY - originY;
+      const dist = Math.hypot(rawDx, rawDy);
+      const clampedDist = Math.min(JOYSTICK_MAX_RADIUS, dist);
+      const angle = Math.atan2(rawDy, rawDx);
+      const kx = clampedDist * Math.cos(angle);
+      const ky = clampedDist * Math.sin(angle);
+
+      const normMag = clampedDist / JOYSTICK_MAX_RADIUS;
+      if (normMag < JOYSTICK_DEADZONE) {
+        touchInputRef.current.moveX = 0;
+        touchInputRef.current.moveY = 0;
+        touchInputRef.current.sprint = false;
+        setJoySprinting(false);
+      } else {
+        const rescaled = (normMag - JOYSTICK_DEADZONE) / (1 - JOYSTICK_DEADZONE);
+        const dirX = dist > 0.001 ? rawDx / dist : 0;
+        const dirY = dist > 0.001 ? rawDy / dist : 0;
+        touchInputRef.current.moveX = dirX * rescaled;
+        touchInputRef.current.moveY = dirY * rescaled;
+        const isFast = normMag > 0.88;
+        touchInputRef.current.sprint = isFast;
+        setJoySprinting(isFast);
+      }
+      setKnobOffset({ x: kx, y: ky });
+    };
+
+    const resetStick = () => {
+      activeTouchId = null;
+      touchInputRef.current.moveX = 0;
+      touchInputRef.current.moveY = 0;
+      touchInputRef.current.sprint = false;
+      setKnobOffset({ x: 0, y: 0 });
+      setJoyActive(false);
+      setJoySprinting(false);
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (activeTouchId !== null) return;
+      const touch = e.changedTouches[0];
+      if (!touch) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const rect = el.getBoundingClientRect();
+      originX = rect.left + rect.width / 2;
+      originY = rect.top + rect.height / 2;
+      activeTouchId = touch.identifier;
+      setJoyActive(true);
+      updateStick(touch.clientX, touch.clientY);
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (activeTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === activeTouchId) {
+          e.preventDefault();
+          e.stopPropagation();
+          updateStick(t.clientX, t.clientY);
+          break;
+        }
+      }
+    };
+
+    const onTouchEndOrCancel = (e: TouchEvent) => {
+      if (activeTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === activeTouchId) {
+          e.preventDefault();
+          e.stopPropagation();
+          resetStick();
+          break;
+        }
+      }
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: false });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchend', onTouchEndOrCancel, { passive: false });
+    window.addEventListener('touchcancel', onTouchEndOrCancel, { passive: false });
+
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEndOrCancel);
+      window.removeEventListener('touchcancel', onTouchEndOrCancel);
+    };
+  }, [visible, touchInputRef]);
+
+  // Right-half screen Touch-Drag Camera Pad (supports multi-touch alongside left joystick)
+  useEffect(() => {
+    if (!visible) return;
+    const el = lookZoneRef.current;
+    if (!el) return;
+
+    let activeTouchId: number | null = null;
+    let lastX = 0;
+    let lastY = 0;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (activeTouchId !== null) return;
+      const touch = e.changedTouches[0];
+      if (!touch) return;
+      e.preventDefault();
+      activeTouchId = touch.identifier;
+      lastX = touch.clientX;
+      lastY = touch.clientY;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (activeTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === activeTouchId) {
+          e.preventDefault();
+          const dx = t.clientX - lastX;
+          const dy = t.clientY - lastY;
+          lastX = t.clientX;
+          lastY = t.clientY;
+          touchLookDeltaRef.current.dx += dx;
+          touchLookDeltaRef.current.dy += dy;
+          break;
+        }
+      }
+    };
+
+    const onTouchEndOrCancel = (e: TouchEvent) => {
+      if (activeTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === activeTouchId) {
+          activeTouchId = null;
+          break;
+        }
+      }
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: false });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchend', onTouchEndOrCancel, { passive: false });
+    window.addEventListener('touchcancel', onTouchEndOrCancel, { passive: false });
+
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEndOrCancel);
+      window.removeEventListener('touchcancel', onTouchEndOrCancel);
+    };
+  }, [visible, touchLookDeltaRef]);
+
+  if (!visible) return null;
+
+  const setHoldAction = (key: 'jump' | 'flyUp' | 'flyDown', pressed: boolean) => {
+    touchInputRef.current[key] = pressed;
+  };
+
+  const canInteractNow = !isFlying && (hasInteractTarget || isSeated);
+
+  return (
+    <>
+      {/* Right-Half Camera Touch-Drag Zone (behind HUD & action buttons at z-[5]) */}
+      <div
+        ref={lookZoneRef}
+        aria-hidden="true"
+        className="fixed top-0 right-0 bottom-0 left-[44%] z-[5] touch-none select-none"
+      />
+
+      {/* Bottom-Left Virtual Joystick */}
+      <div className="fixed left-4 bottom-4 sm:left-6 sm:bottom-6 z-20 pointer-events-auto touch-none select-none flex flex-col items-center gap-1.5">
+        {joySprinting && (
+          <span className="px-2 py-0.5 rounded bg-amber-400/90 text-slate-950 text-[10px] font-bold tracking-wide shadow">
+            CHẠY NHANH
+          </span>
+        )}
+        <div
+          ref={joystickRef}
+          role="application"
+          aria-label="Joystick di chuyển nhân vật"
+          className={`relative w-28 h-28 rounded-full border-2 backdrop-blur-sm flex items-center justify-center transition-colors ${
+            joyActive
+              ? 'bg-slate-950/70 border-amber-400/75 shadow-[0_0_20px_rgba(251,191,36,0.25)]'
+              : 'bg-slate-950/50 border-white/25 shadow-lg'
+          }`}
+        >
+          {/* Crosshair guide */}
+          <div className="w-16 h-16 rounded-full border border-white/15 pointer-events-none" />
+          <span className="absolute top-1.5 text-[9px] font-bold text-white/45 pointer-events-none">
+            ▲
+          </span>
+          <span className="absolute bottom-1.5 text-[9px] font-bold text-white/45 pointer-events-none">
+            ▼
+          </span>
+          <span className="absolute left-2 text-[9px] font-bold text-white/45 pointer-events-none">
+            ◀
+          </span>
+          <span className="absolute right-2 text-[9px] font-bold text-white/45 pointer-events-none">
+            ▶
+          </span>
+
+          {/* Movable Thumb Knob */}
+          <div
+            className={`w-12 h-12 rounded-full border-2 pointer-events-none shadow-lg transition-colors ${
+              joyActive
+                ? 'bg-amber-400 border-white text-slate-950'
+                : 'bg-slate-200/85 border-white text-slate-900'
+            }`}
+            style={{
+              transform: `translate3d(${knobOffset.x}px, ${knobOffset.y}px, 0)`,
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Bottom-Right Action Cluster */}
+      <div className="fixed right-4 bottom-4 sm:right-6 sm:bottom-6 z-20 pointer-events-auto touch-none select-none flex flex-col items-end gap-2.5">
+        {/* Flight Altitude Buttons: Shown ONLY in Flight Mode */}
+        {isFlying && (
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              aria-label="Bay lên"
+              onTouchStart={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setHoldAction('flyUp', true);
+              }}
+              onTouchEnd={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setHoldAction('flyUp', false);
+              }}
+              onTouchCancel={() => setHoldAction('flyUp', false)}
+              onMouseDown={() => setHoldAction('flyUp', true)}
+              onMouseUp={() => setHoldAction('flyUp', false)}
+              onMouseLeave={() => setHoldAction('flyUp', false)}
+              className="w-14 h-14 rounded-2xl bg-sky-500/90 active:bg-sky-400 text-slate-950 border-2 border-sky-200 shadow-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+            >
+              <ArrowUp className="w-5 h-5" />
+              <span className="text-[10px] font-bold leading-none">Lên</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Bay xuống"
+              onTouchStart={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setHoldAction('flyDown', true);
+              }}
+              onTouchEnd={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setHoldAction('flyDown', false);
+              }}
+              onTouchCancel={() => setHoldAction('flyDown', false)}
+              onMouseDown={() => setHoldAction('flyDown', true)}
+              onMouseUp={() => setHoldAction('flyDown', false)}
+              onMouseLeave={() => setHoldAction('flyDown', false)}
+              className="w-14 h-14 rounded-2xl bg-sky-900/90 active:bg-sky-800 text-white border-2 border-sky-400/70 shadow-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+            >
+              <ArrowDown className="w-5 h-5" />
+              <span className="text-[10px] font-bold leading-none">Xuống</span>
+            </button>
+          </div>
+        )}
+
+        {/* Main Row: [Nhảy / V Bay] + Prominent [E Tương tác] */}
+        <div className="flex items-end gap-2.5">
+          {!isFlying && (
+            <button
+              type="button"
+              aria-label="Nhảy"
+              onTouchStart={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setHoldAction('jump', true);
+              }}
+              onTouchEnd={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setHoldAction('jump', false);
+              }}
+              onTouchCancel={() => setHoldAction('jump', false)}
+              onMouseDown={() => setHoldAction('jump', true)}
+              onMouseUp={() => setHoldAction('jump', false)}
+              onMouseLeave={() => setHoldAction('jump', false)}
+              className="w-13 h-13 rounded-2xl bg-slate-950/75 active:bg-slate-800 text-white border border-white/25 shadow-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+            >
+              <ArrowUp className="w-4 h-4 text-emerald-300" />
+              <span className="text-[10px] font-semibold leading-none">Nhảy</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            aria-label={isFlying ? 'Hạ cánh (V)' : 'Bay tự do (V)'}
+            onTouchStart={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleFly();
+            }}
+            onClick={(e) => {
+              // Prevent duplicate trigger when touchstart already handled on touch screens
+              if (e.detail === 0) return;
+              if ('ontouchstart' in window && navigator.maxTouchPoints > 0) return;
+              onToggleFly();
+            }}
+            className={`w-13 h-13 rounded-2xl border-2 shadow-xl flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
+              isFlying
+                ? 'bg-sky-400 text-slate-950 border-white font-bold'
+                : 'bg-slate-950/78 text-white border-white/25 active:bg-slate-800'
+            }`}
+          >
+            <Wind className={`w-4 h-4 ${isFlying ? 'text-slate-950' : 'text-sky-400'}`} />
+            <span className="text-[10px] font-bold leading-none">
+              {isFlying ? 'Hạ cánh' : 'Bay (V)'}
+            </span>
+          </button>
+
+          {/* Interact E Button */}
+          <button
+            type="button"
+            aria-label="Tương tác (E)"
+            onTouchStart={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onInteract();
+            }}
+            onClick={(e) => {
+              if (e.detail === 0) return;
+              if ('ontouchstart' in window && navigator.maxTouchPoints > 0) return;
+              onInteract();
+            }}
+            className={`w-16 h-16 rounded-2xl border-2 shadow-2xl flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
+              canInteractNow
+                ? 'bg-amber-400 text-slate-950 border-amber-100 ring-4 ring-amber-300/45 scale-105 animate-pulse shadow-[0_0_24px_rgba(251,191,36,0.8)]'
+                : 'bg-slate-950/70 text-slate-300 border-white/20 opacity-80'
+            }`}
+          >
+            <div className="flex items-center gap-1">
+              <Hand className="w-4 h-4" />
+              <span className="font-mono-key text-base font-extrabold leading-none">
+                E
+              </span>
+            </div>
+            <span className="text-[10px] font-bold leading-tight max-w-[58px] truncate">
+              {isSeated
+                ? 'Đứng dậy'
+                : canInteractNow && interactHintLabel
+                ? interactHintLabel
+                : 'Tương tác'}
+            </span>
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}

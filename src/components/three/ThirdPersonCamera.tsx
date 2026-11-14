@@ -1,0 +1,225 @@
+import { MutableRefObject, useEffect, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import { PLAYER_SPAWN } from '../../data/campusData';
+import { CameraInteriorHint, GamePhase, GameSettings } from '../../types/campus';
+
+interface ThirdPersonCameraProps {
+  gamePhase: GamePhase;
+  settings: GameSettings;
+  isFlying: boolean;
+  cameraInteriorHintRef: MutableRefObject<CameraInteriorHint>;
+  playerPosRef: MutableRefObject<THREE.Vector3>;
+  cameraYawRef: MutableRefObject<number>;
+  isSprintingRef: MutableRefObject<boolean>;
+  touchLookDeltaRef: MutableRefObject<{ dx: number; dy: number }>;
+}
+
+const _desiredPos = new THREE.Vector3();
+const _lookTarget = new THREE.Vector3();
+
+export function ThirdPersonCamera({
+  gamePhase,
+  settings,
+  isFlying,
+  cameraInteriorHintRef,
+  playerPosRef,
+  cameraYawRef,
+  isSprintingRef,
+  touchLookDeltaRef,
+}: ThirdPersonCameraProps) {
+  const { camera, gl } = useThree();
+  const pitchRef = useRef(0.36);
+  const distanceRef = useRef(8.0);
+  const isDraggingRef = useRef(false);
+  const lastMouseRef = useRef({ x: 0, y: 0 });
+  const currentTargetRef = useRef(
+    new THREE.Vector3(PLAYER_SPAWN[0], 1.55, PLAYER_SPAWN[2])
+  );
+  const previewAngleRef = useRef(0.45);
+
+  useEffect(() => {
+    const dom = gl.domElement;
+
+    const handleMouseDown = (e: MouseEvent) => {
+      if (gamePhase !== 'playing') return;
+      if (settings.cameraMode === 'pointerlock') {
+        if (document.pointerLockElement !== dom) {
+          try {
+            const promise = dom.requestPointerLock?.() as unknown as Promise<void> | undefined;
+            if (promise && typeof promise.catch === 'function') {
+              promise.catch(() => {
+                isDraggingRef.current = true;
+                lastMouseRef.current = { x: e.clientX, y: e.clientY };
+              });
+            }
+          } catch {
+            isDraggingRef.current = true;
+            lastMouseRef.current = { x: e.clientX, y: e.clientY };
+          }
+        }
+      } else {
+        isDraggingRef.current = true;
+        lastMouseRef.current = { x: e.clientX, y: e.clientY };
+      }
+    };
+
+    const handleMouseUp = () => {
+      isDraggingRef.current = false;
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (gamePhase !== 'playing') return;
+      const sens = 0.0052 * settings.sensitivity;
+      const ySign = settings.invertY ? -1 : 1;
+      const minPitch = isFlying ? -0.22 : 0.08;
+      const maxPitch = isFlying ? 1.24 : 1.12;
+
+      if (document.pointerLockElement === dom) {
+        cameraYawRef.current -= e.movementX * sens;
+        pitchRef.current = THREE.MathUtils.clamp(
+          pitchRef.current + e.movementY * sens * ySign,
+          minPitch,
+          maxPitch
+        );
+      } else if (isDraggingRef.current) {
+        const dx = e.clientX - lastMouseRef.current.x;
+        const dy = e.clientY - lastMouseRef.current.y;
+        lastMouseRef.current = { x: e.clientX, y: e.clientY };
+
+        cameraYawRef.current -= dx * sens;
+        pitchRef.current = THREE.MathUtils.clamp(
+          pitchRef.current + dy * sens * ySign,
+          minPitch,
+          maxPitch
+        );
+      }
+    };
+
+    const handleWheel = (e: WheelEvent) => {
+      if (gamePhase !== 'playing') return;
+      distanceRef.current = THREE.MathUtils.clamp(
+        distanceRef.current + e.deltaY * 0.006,
+        2.8,
+        22.0
+      );
+    };
+
+    const handleContextMenu = (e: MouseEvent) => {
+      if (gamePhase === 'playing') e.preventDefault();
+    };
+
+    dom.addEventListener('mousedown', handleMouseDown);
+    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('mousemove', handleMouseMove);
+    dom.addEventListener('wheel', handleWheel, { passive: true });
+    dom.addEventListener('contextmenu', handleContextMenu);
+
+    return () => {
+      dom.removeEventListener('mousedown', handleMouseDown);
+      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('mousemove', handleMouseMove);
+      dom.removeEventListener('wheel', handleWheel);
+      dom.removeEventListener('contextmenu', handleContextMenu);
+    };
+  }, [gamePhase, gl.domElement, isFlying, settings.cameraMode, settings.invertY, settings.sensitivity, cameraYawRef]);
+
+  useEffect(() => {
+    if (gamePhase !== 'playing' && document.pointerLockElement) {
+      document.exitPointerLock?.();
+    }
+  }, [gamePhase]);
+
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    const perspCam = camera as THREE.PerspectiveCamera;
+
+    if (gamePhase === 'start') {
+      previewAngleRef.current += dt * 0.1;
+      const radius = 112;
+      camera.position.set(
+        Math.sin(previewAngleRef.current) * radius,
+        54,
+        10 + Math.cos(previewAngleRef.current) * radius
+      );
+      camera.lookAt(0, 3, 4);
+      return;
+    }
+
+    if (gamePhase === 'playing') {
+      const td = touchLookDeltaRef.current;
+      if (td.dx !== 0 || td.dy !== 0) {
+        const sens = 0.0062 * settings.sensitivity;
+        const ySign = settings.invertY ? -1 : 1;
+        const minPitch = isFlying ? -0.22 : 0.08;
+        const maxPitch = isFlying ? 1.24 : 1.12;
+        cameraYawRef.current -= td.dx * sens;
+        pitchRef.current = THREE.MathUtils.clamp(
+          pitchRef.current + td.dy * sens * ySign,
+          minPitch,
+          maxPitch
+        );
+        td.dx = 0;
+        td.dy = 0;
+      }
+    }
+
+    const hint = cameraInteriorHintRef.current;
+
+    _lookTarget.set(
+      playerPosRef.current.x,
+      playerPosRef.current.y + (hint.inClosedRoom ? 1.45 : 1.52),
+      playerPosRef.current.z
+    );
+    currentTargetRef.current.lerp(_lookTarget, 1 - Math.exp(-16 * dt));
+
+    const dist =
+      !isFlying && hint.inClosedRoom
+        ? THREE.MathUtils.clamp(distanceRef.current, 2.3, 4.2)
+        : !isFlying && hint.insideBuilding
+        ? THREE.MathUtils.clamp(distanceRef.current, 3.0, 6.8)
+        : distanceRef.current;
+    const pitch =
+      !isFlying && hint.inClosedRoom
+        ? THREE.MathUtils.clamp(pitchRef.current, 0.08, 0.34)
+        : !isFlying && hint.insideBuilding
+        ? THREE.MathUtils.clamp(pitchRef.current, 0.08, 0.45)
+        : isFlying
+        ? pitchRef.current
+        : THREE.MathUtils.clamp(pitchRef.current, 0.08, 1.12);
+    const yaw = cameraYawRef.current;
+
+    const horizDist = dist * Math.cos(pitch);
+    const vertOffset = dist * Math.sin(pitch);
+
+    const minFloorCamY = isFlying
+      ? 0.9
+      : Math.max(1.0, playerPosRef.current.y + 0.55);
+
+    _desiredPos.set(
+      currentTargetRef.current.x + Math.sin(yaw) * horizDist,
+      Math.max(minFloorCamY, currentTargetRef.current.y + vertOffset),
+      currentTargetRef.current.z + Math.cos(yaw) * horizDist
+    );
+
+    if (!isFlying && hint.insideBuilding && hint.ceilingY !== null) {
+      _desiredPos.y = Math.min(_desiredPos.y, hint.ceilingY);
+      _desiredPos.y = Math.max(_desiredPos.y, playerPosRef.current.y + 0.5);
+    }
+
+    camera.position.lerp(_desiredPos, 1 - Math.exp(-14 * dt));
+    camera.lookAt(currentTargetRef.current);
+
+    const targetFov = isFlying && isSprintingRef.current
+      ? 58
+      : isSprintingRef.current
+      ? 55
+      : 50;
+    if (Math.abs(perspCam.fov - targetFov) > 0.05) {
+      perspCam.fov = THREE.MathUtils.damp(perspCam.fov, targetFov, 8, dt);
+      perspCam.updateProjectionMatrix();
+    }
+  });
+
+  return null;
+}

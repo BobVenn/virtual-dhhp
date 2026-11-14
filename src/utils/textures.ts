@@ -1,0 +1,987 @@
+import * as THREE from 'three';
+import { QualityPreset } from '../types/campus';
+
+export interface PBRMapSet {
+  map: THREE.CanvasTexture;
+  bumpMap?: THREE.CanvasTexture;
+  roughnessMap?: THREE.CanvasTexture;
+}
+
+const mapSetCache = new Map<string, PBRMapSet>();
+const singleTexCache = new Map<string, THREE.CanvasTexture>();
+let currentMaxAnisotropy = 8;
+
+export function configureRendererAnisotropy(maxAniso: number) {
+  currentMaxAnisotropy = Math.max(1, maxAniso);
+  const apply = (tex?: THREE.Texture) => {
+    if (!tex) return;
+    tex.anisotropy = currentMaxAnisotropy;
+    tex.needsUpdate = true;
+  };
+  mapSetCache.forEach((set) => {
+    apply(set.map);
+    apply(set.bumpMap);
+    apply(set.roughnessMap);
+  });
+  singleTexCache.forEach((tex) => apply(tex));
+}
+
+function getAnisoForQuality(quality: QualityPreset): number {
+  if (quality === 'low') return Math.min(2, currentMaxAnisotropy);
+  if (quality === 'high') return Math.min(4, currentMaxAnisotropy);
+  return Math.min(8, currentMaxAnisotropy);
+}
+
+function getResForQuality(quality: QualityPreset, hero = false): number {
+  if (quality === 'low') return hero ? 512 : 256;
+  if (quality === 'high') return hero ? 1024 : 512;
+  return hero ? 2048 : 1024;
+}
+
+function seededRand(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  return [canvas, ctx];
+}
+
+function finalizeTexture(
+  canvas: HTMLCanvasElement,
+  isColor: boolean,
+  quality: QualityPreset,
+  repeatX = 1,
+  repeatY = 1
+): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.anisotropy = getAnisoForQuality(quality);
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// Fast tileable 256x256 mineral noise pattern for crisp 2K/4K architectural textures
+function createNoiseTile(
+  seed: number,
+  baseRgb: [number, number, number],
+  variance: number
+): HTMLCanvasElement {
+  const size = 256;
+  const [canvas, ctx] = makeCanvas(size, size);
+  const img = ctx.createImageData(size, size);
+  const rand = seededRand(seed);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const n = (rand() - 0.5) * variance;
+    img.data[i] = Math.max(0, Math.min(255, baseRgb[0] + n));
+    img.data[i + 1] = Math.max(0, Math.min(255, baseRgb[1] + n));
+    img.data[i + 2] = Math.max(0, Math.min(255, baseRgb[2] + n));
+    img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+export function getPBRAsphaltMaps(quality: QualityPreset): PBRMapSet {
+  const key = `asphalt-${quality}`;
+  const cached = mapSetCache.get(key);
+  if (cached) return cached;
+
+  const size = getResForQuality(quality, true);
+  const [cColor, ctxC] = makeCanvas(size, size);
+  const [cBump, ctxB] = makeCanvas(size, size);
+  const [cRough, ctxR] = makeCanvas(size, size);
+
+  const grain = createNoiseTile(101, [74, 80, 88], 30);
+  const pat = ctxC.createPattern(grain, 'repeat')!;
+  ctxC.fillStyle = pat;
+  ctxC.fillRect(0, 0, size, size);
+
+  // Subtle asphalt aggregate speckles & wear streaks
+  const rand = seededRand(202);
+  const count = quality === 'low' ? 1200 : quality === 'high' ? 4500 : 8000;
+  for (let i = 0; i < count; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const r = 1 + rand() * (size / 512);
+    const bright = rand() > 0.5;
+    ctxC.fillStyle = bright ? 'rgba(210,215,222,0.12)' : 'rgba(20,24,28,0.18)';
+    ctxC.fillRect(x, y, r, r);
+  }
+
+  // Subtle longitudinal tire wear gradient
+  const wear = ctxC.createLinearGradient(0, 0, size, 0);
+  wear.addColorStop(0, 'rgba(0,0,0,0.08)');
+  wear.addColorStop(0.25, 'rgba(255,255,255,0.03)');
+  wear.addColorStop(0.5, 'rgba(0,0,0,0.04)');
+  wear.addColorStop(0.75, 'rgba(255,255,255,0.03)');
+  wear.addColorStop(1, 'rgba(0,0,0,0.08)');
+  ctxC.fillStyle = wear;
+  ctxC.fillRect(0, 0, size, size);
+
+  const bumpTile = createNoiseTile(103, [128, 128, 128], 65);
+  ctxB.fillStyle = ctxB.createPattern(bumpTile, 'repeat')!;
+  ctxB.fillRect(0, 0, size, size);
+
+  const roughTile = createNoiseTile(104, [218, 218, 218], 24);
+  ctxR.fillStyle = ctxR.createPattern(roughTile, 'repeat')!;
+  ctxR.fillRect(0, 0, size, size);
+
+  const set: PBRMapSet = {
+    map: finalizeTexture(cColor, true, quality, 4, 24),
+    bumpMap: finalizeTexture(cBump, false, quality, 4, 24),
+    roughnessMap: finalizeTexture(cRough, false, quality, 4, 24),
+  };
+  mapSetCache.set(key, set);
+  return set;
+}
+
+export function getPBRPavingMaps(quality: QualityPreset): PBRMapSet {
+  const key = `paving-${quality}`;
+  const cached = mapSetCache.get(key);
+  if (cached) return cached;
+
+  const size = getResForQuality(quality, true);
+  const [cColor, ctxC] = makeCanvas(size, size);
+  const [cBump, ctxB] = makeCanvas(size, size);
+  const [cRough, ctxR] = makeCanvas(size, size);
+
+  const tileNoise = createNoiseTile(301, [196, 189, 176], 18);
+  ctxC.fillStyle = ctxC.createPattern(tileNoise, 'repeat')!;
+  ctxC.fillRect(0, 0, size, size);
+
+  ctxB.fillStyle = '#c8c8c8';
+  ctxB.fillRect(0, 0, size, size);
+  ctxR.fillStyle = '#d8d8d8';
+  ctxR.fillRect(0, 0, size, size);
+
+  const grid = 8;
+  const cell = size / grid;
+  const rand = seededRand(309);
+  for (let row = 0; row < grid; row++) {
+    for (let col = 0; col < grid; col++) {
+      const offset = (row % 2) * (cell * 0.5);
+      const x = (col * cell + offset) % size;
+      const y = row * cell;
+      const shade = Math.floor((rand() - 0.5) * 18);
+      ctxC.fillStyle = `rgba(${198 + shade}, ${190 + shade}, ${176 + shade}, 0.42)`;
+      ctxC.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+
+      ctxC.strokeStyle = 'rgba(72, 68, 60, 0.55)';
+      ctxC.lineWidth = Math.max(2, size / 256);
+      ctxC.strokeRect(x, y, cell, cell);
+
+      ctxB.strokeStyle = '#383838';
+      ctxB.lineWidth = Math.max(2, size / 220);
+      ctxB.strokeRect(x, y, cell, cell);
+
+      const rVal = 195 + Math.floor(rand() * 35);
+      ctxR.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+      ctxR.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+    }
+  }
+
+  const set: PBRMapSet = {
+    map: finalizeTexture(cColor, true, quality, 6, 6),
+    bumpMap: finalizeTexture(cBump, false, quality, 6, 6),
+    roughnessMap: finalizeTexture(cRough, false, quality, 6, 6),
+  };
+  mapSetCache.set(key, set);
+  return set;
+}
+
+export function getPBRLawnMaps(quality: QualityPreset): PBRMapSet {
+  const key = `lawn-${quality}`;
+  const cached = mapSetCache.get(key);
+  if (cached) return cached;
+
+  const size = getResForQuality(quality, false);
+  const [cColor, ctxC] = makeCanvas(size, size);
+  const [cBump, ctxB] = makeCanvas(size, size);
+
+  const baseNoise = createNoiseTile(401, [79, 114, 58], 24);
+  ctxC.fillStyle = ctxC.createPattern(baseNoise, 'repeat')!;
+  ctxC.fillRect(0, 0, size, size);
+
+  // Organic dry/lush botanical variation (natural Vietnamese campus grass, avoiding cartoon neon green)
+  const rand = seededRand(405);
+  const patches = quality === 'low' ? 180 : 600;
+  for (let i = 0; i < patches; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const rad = (size / 32) * (0.4 + rand() * 1.1);
+    const g = ctxC.createRadialGradient(x, y, 0, x, y, rad);
+    if (rand() > 0.38) {
+      g.addColorStop(0, 'rgba(64, 98, 45, 0.22)');
+    } else {
+      g.addColorStop(0, 'rgba(116, 122, 68, 0.18)');
+    }
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctxC.fillStyle = g;
+    ctxC.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+
+  // Fine blade strokes
+  const blades = quality === 'low' ? 900 : 3600;
+  ctxC.lineWidth = Math.max(1, size / 512);
+  for (let i = 0; i < blades; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const h = (size / 96) * (0.6 + rand());
+    ctxC.strokeStyle =
+      rand() > 0.5 ? 'rgba(48, 78, 34, 0.3)' : 'rgba(128, 152, 76, 0.24)';
+    ctxC.beginPath();
+    ctxC.moveTo(x, y);
+    ctxC.lineTo(x + (rand() - 0.5) * 4, y - h);
+    ctxC.stroke();
+  }
+
+  const bumpTile = createNoiseTile(409, [128, 128, 128], 70);
+  ctxB.fillStyle = ctxB.createPattern(bumpTile, 'repeat')!;
+  ctxB.fillRect(0, 0, size, size);
+
+  const set: PBRMapSet = {
+    map: finalizeTexture(cColor, true, quality, 38, 48),
+    bumpMap: finalizeTexture(cBump, false, quality, 38, 48),
+  };
+  mapSetCache.set(key, set);
+  return set;
+}
+
+export function getPBRRoofTileMaps(quality: QualityPreset, tintHex: string): PBRMapSet {
+  const key = `rooftile-${quality}-${tintHex}`;
+  const cached = mapSetCache.get(key);
+  if (cached) return cached;
+
+  const size = getResForQuality(quality, true);
+  const [cColor, ctxC] = makeCanvas(size, size);
+  const [cBump, ctxB] = makeCanvas(size, size);
+  const [cRough, ctxR] = makeCanvas(size, size);
+
+  const col = new THREE.Color(tintHex);
+  const rBase = Math.round(col.r * 255);
+  const gBase = Math.round(col.g * 255);
+  const bBase = Math.round(col.b * 255);
+
+  const grain = createNoiseTile(501, [rBase, gBase, bBase], 18);
+  ctxC.fillStyle = ctxC.createPattern(grain, 'repeat')!;
+  ctxC.fillRect(0, 0, size, size);
+
+  ctxB.fillStyle = '#909090';
+  ctxB.fillRect(0, 0, size, size);
+  ctxR.fillStyle = '#a0a0a0';
+  ctxR.fillRect(0, 0, size, size);
+
+  const rows = 16;
+  const cols = 20;
+  const rowH = size / rows;
+  const colW = size / cols;
+  const rand = seededRand(507);
+
+  for (let r = 0; r < rows; r++) {
+    const y = r * rowH;
+    // Horizontal tile overlap shadow
+    const grad = ctxC.createLinearGradient(0, y, 0, y + rowH);
+    grad.addColorStop(0, 'rgba(0,0,0,0.34)');
+    grad.addColorStop(0.18, 'rgba(0,0,0,0.04)');
+    grad.addColorStop(0.85, 'rgba(255,255,255,0.06)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.28)');
+    ctxC.fillStyle = grad;
+    ctxC.fillRect(0, y, size, rowH);
+
+    const bGrad = ctxB.createLinearGradient(0, y, 0, y + rowH);
+    bGrad.addColorStop(0, '#303030');
+    bGrad.addColorStop(0.25, '#d8d8d8');
+    bGrad.addColorStop(1, '#707070');
+    ctxB.fillStyle = bGrad;
+    ctxB.fillRect(0, y, size, rowH);
+
+    for (let c = 0; c < cols; c++) {
+      const x = c * colW;
+      // Subtle kiln color variation per clay tile
+      const v = Math.floor((rand() - 0.5) * 24);
+      ctxC.fillStyle =
+        v >= 0 ? `rgba(255,225,205,${v / 260})` : `rgba(20,8,6,${-v / 210})`;
+      ctxC.fillRect(x, y, colW, rowH);
+
+      // Vertical fluted rib highlight & groove
+      ctxC.fillStyle = 'rgba(255,255,255,0.08)';
+      ctxC.fillRect(x + colW * 0.42, y, colW * 0.16, rowH);
+      ctxC.fillStyle = 'rgba(0,0,0,0.18)';
+      ctxC.fillRect(x, y, Math.max(1.5, colW * 0.08), rowH);
+
+      ctxB.fillStyle = '#efefef';
+      ctxB.fillRect(x + colW * 0.35, y, colW * 0.3, rowH);
+      ctxB.fillStyle = '#404040';
+      ctxB.fillRect(x, y, Math.max(1.5, colW * 0.1), rowH);
+
+      const rough = 125 + Math.floor(rand() * 55);
+      ctxR.fillStyle = `rgb(${rough},${rough},${rough})`;
+      ctxR.fillRect(x, y, colW, rowH);
+    }
+  }
+
+  const set: PBRMapSet = {
+    map: finalizeTexture(cColor, true, quality, 3, 2),
+    bumpMap: finalizeTexture(cBump, false, quality, 3, 2),
+    roughnessMap: finalizeTexture(cRough, false, quality, 3, 2),
+  };
+  mapSetCache.set(key, set);
+  return set;
+}
+
+export function getPBRStuccoMaps(quality: QualityPreset, tintHex: string): PBRMapSet {
+  const key = `stucco-${quality}-${tintHex}`;
+  const cached = mapSetCache.get(key);
+  if (cached) return cached;
+
+  const size = getResForQuality(quality, false);
+  const [cColor, ctxC] = makeCanvas(size, size);
+  const [cBump, ctxB] = makeCanvas(size, size);
+
+  const col = new THREE.Color(tintHex);
+  const baseRgb: [number, number, number] = [
+    Math.round(col.r * 255),
+    Math.round(col.g * 255),
+    Math.round(col.b * 255),
+  ];
+
+  const tile = createNoiseTile(601, baseRgb, 12);
+  ctxC.fillStyle = ctxC.createPattern(tile, 'repeat')!;
+  ctxC.fillRect(0, 0, size, size);
+
+  // Subtle architectural panel joints & weather streak
+  ctxC.strokeStyle = 'rgba(40,36,30,0.08)';
+  ctxC.lineWidth = Math.max(1, size / 256);
+  for (let i = 1; i < 4; i++) {
+    const p = (size / 4) * i;
+    ctxC.beginPath();
+    ctxC.moveTo(0, p);
+    ctxC.lineTo(size, p);
+    ctxC.stroke();
+  }
+
+  const bTile = createNoiseTile(602, [128, 128, 128], 32);
+  ctxB.fillStyle = ctxB.createPattern(bTile, 'repeat')!;
+  ctxB.fillRect(0, 0, size, size);
+
+  const set: PBRMapSet = {
+    map: finalizeTexture(cColor, true, quality, 2, 2),
+    bumpMap: finalizeTexture(cBump, false, quality, 2, 2),
+  };
+  mapSetCache.set(key, set);
+  return set;
+}
+
+export function getPBRBrickMaps(quality: QualityPreset): PBRMapSet {
+  const key = `brick-${quality}`;
+  const cached = mapSetCache.get(key);
+  if (cached) return cached;
+
+  const size = getResForQuality(quality, false);
+  const [cColor, ctxC] = makeCanvas(size, size);
+  const [cBump, ctxB] = makeCanvas(size, size);
+
+  ctxC.fillStyle = '#c8c0b4'; // mortar
+  ctxC.fillRect(0, 0, size, size);
+  ctxB.fillStyle = '#404040';
+  ctxB.fillRect(0, 0, size, size);
+
+  const rows = 16;
+  const cols = 8;
+  const rowH = size / rows;
+  const colW = size / cols;
+  const mortar = Math.max(2, size / 180);
+  const rand = seededRand(703);
+
+  for (let r = 0; r < rows; r++) {
+    const offset = (r % 2) * (colW * 0.5);
+    for (let c = -1; c <= cols; c++) {
+      const x = c * colW + offset;
+      const y = r * rowH;
+      const v = Math.floor((rand() - 0.5) * 28);
+      ctxC.fillStyle = `rgb(${164 + v}, ${62 + Math.floor(v * 0.5)}, ${46 + Math.floor(v * 0.4)})`;
+      ctxC.fillRect(x + mortar, y + mortar, colW - mortar * 2, rowH - mortar * 2);
+
+      ctxB.fillStyle = '#d2d2d2';
+      ctxB.fillRect(x + mortar, y + mortar, colW - mortar * 2, rowH - mortar * 2);
+    }
+  }
+
+  const set: PBRMapSet = {
+    map: finalizeTexture(cColor, true, quality, 2, 3),
+    bumpMap: finalizeTexture(cBump, false, quality, 2, 3),
+  };
+  mapSetCache.set(key, set);
+  return set;
+}
+
+export function getTrackTexture(quality: QualityPreset): THREE.CanvasTexture {
+  const key = `track-${quality}`;
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const size = getResForQuality(quality, false);
+  const [canvas, ctx] = makeCanvas(size, size);
+  const tile = createNoiseTile(801, [196, 90, 66], 18);
+  ctx.fillStyle = ctx.createPattern(tile, 'repeat')!;
+  ctx.fillRect(0, 0, size, size);
+
+  // Crisp lane markings
+  ctx.strokeStyle = 'rgba(248, 250, 252, 0.85)';
+  ctx.lineWidth = Math.max(2, size / 240);
+  const lanes = 6;
+  for (let i = 1; i < lanes; i++) {
+    const y = (size / lanes) * i;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size, y);
+    ctx.stroke();
+  }
+
+  const tex = finalizeTexture(canvas, true, quality, 12, 1);
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getPitchTexture(quality: QualityPreset): THREE.CanvasTexture {
+  const key = `pitch-${quality}`;
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const size = getResForQuality(quality, true);
+  const [canvas, ctx] = makeCanvas(size, size);
+  const stripes = 14;
+  const sw = size / stripes;
+  for (let i = 0; i < stripes; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#2b6639' : '#357844';
+    ctx.fillRect(i * sw, 0, sw, size);
+  }
+
+  // Subtle turf grain overlay
+  const grain = createNoiseTile(811, [128, 128, 128], 16);
+  ctx.globalAlpha = 0.14;
+  ctx.fillStyle = ctx.createPattern(grain, 'repeat')!;
+  ctx.fillRect(0, 0, size, size);
+  ctx.globalAlpha = 1;
+
+  const pad = size * 0.045;
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = Math.max(3, size / 260);
+  ctx.strokeRect(pad, pad, size - pad * 2, size - pad * 2);
+
+  // Halfway line & center circle
+  ctx.beginPath();
+  ctx.moveTo(size / 2, pad);
+  ctx.lineTo(size / 2, size - pad);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, size * 0.11, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Penalty boxes (left & right ends)
+  const penW = size * 0.14;
+  const penH = size * 0.44;
+  ctx.strokeRect(pad, (size - penH) / 2, penW, penH);
+  ctx.strokeRect(size - pad - penW, (size - penH) / 2, penW, penH);
+
+  const tex = finalizeTexture(canvas, true, quality, 1, 1);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getBarkMaps(quality: QualityPreset): PBRMapSet {
+  const key = `bark-${quality}`;
+  const cached = mapSetCache.get(key);
+  if (cached) return cached;
+
+  const size = quality === 'low' ? 256 : 512;
+  const [cColor, ctxC] = makeCanvas(size, size);
+  const [cBump, ctxB] = makeCanvas(size, size);
+
+  ctxC.fillStyle = '#5c4636';
+  ctxC.fillRect(0, 0, size, size);
+  ctxB.fillStyle = '#808080';
+  ctxB.fillRect(0, 0, size, size);
+
+  const rand = seededRand(901);
+  for (let i = 0; i < 240; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const w = 2 + rand() * (size / 36);
+    const h = (size / 8) * (0.5 + rand() * 1.4);
+    ctxC.fillStyle =
+      rand() > 0.45 ? 'rgba(34,24,18,0.45)' : 'rgba(116,94,74,0.3)';
+    ctxC.fillRect(x, y, w, h);
+
+    ctxB.fillStyle = rand() > 0.5 ? '#353535' : '#c8c8c8';
+    ctxB.fillRect(x, y, w, h);
+  }
+
+  const set: PBRMapSet = {
+    map: finalizeTexture(cColor, true, quality, 2, 3),
+    bumpMap: finalizeTexture(cBump, false, quality, 2, 3),
+  };
+  mapSetCache.set(key, set);
+  return set;
+}
+
+export function getFoliageTexture(quality: QualityPreset): THREE.CanvasTexture {
+  const key = `foliage-${quality}`;
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const size = quality === 'low' ? 256 : 512;
+  const [canvas, ctx] = makeCanvas(size, size);
+  ctx.clearRect(0, 0, size, size);
+
+  const rand = seededRand(951);
+  // Paint dense overlapping natural leaf blades inside organic botanical silhouette
+  for (let i = 0; i < 420; i++) {
+    const angle = rand() * Math.PI * 2;
+    const rad = Math.pow(rand(), 0.65) * (size * 0.44);
+    const cx = size / 2 + Math.cos(angle) * rad;
+    const cy = size / 2 + Math.sin(angle) * rad;
+    const lw = (size / 22) * (0.7 + rand() * 0.8);
+    const lh = lw * (1.4 + rand() * 0.7);
+    const rot = rand() * Math.PI;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    const tone = rand();
+    ctx.fillStyle =
+      tone < 0.3
+        ? '#2e5124'
+        : tone < 0.7
+        ? '#3f6831'
+        : '#55813f';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, lw, lh, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = getAnisoForQuality(quality);
+  tex.needsUpdate = true;
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getContactShadowTexture(): THREE.CanvasTexture {
+  const key = 'contact-shadow';
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const [canvas, ctx] = makeCanvas(128, 128);
+  const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+  grad.addColorStop(0, 'rgba(10, 18, 12, 0.46)');
+  grad.addColorStop(0.55, 'rgba(10, 18, 12, 0.18)');
+  grad.addColorStop(1, 'rgba(10, 18, 12, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getSignTexture(
+  text: string,
+  bgColor: string,
+  textColor: string,
+  subtext?: string
+): THREE.CanvasTexture {
+  const key = `sign|${text}|${bgColor}|${textColor}|${subtext ?? ''}`;
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const [canvas, ctx] = makeCanvas(1024, 256);
+
+  // Subtle architectural metallic/painted gradient
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, 256);
+  bgGrad.addColorStop(0, bgColor);
+  bgGrad.addColorStop(1, bgColor);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1024, 256);
+
+  // Crisp subtle top/bottom trim line
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.fillRect(0, 0, 1024, 6);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(0, 250, 1024, 6);
+
+  ctx.fillStyle = textColor;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,0.4)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 3;
+  ctx.font = subtext
+    ? '800 68px "Plus Jakarta Sans", sans-serif'
+    : '800 72px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(text, 512, subtext ? 96 : 128, 940);
+
+  if (subtext) {
+    ctx.font = '700 40px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(subtext, 512, 184, 920);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = currentMaxAnisotropy;
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getBuildingBadgeTexture(
+  code: string,
+  sublabel?: string,
+  bgColor = '#163d73',
+  textColor = '#ffffff'
+): THREE.CanvasTexture {
+  const key = `badge|${code}|${sublabel ?? ''}|${bgColor}|${textColor}`;
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const isWide = code.length > 4 || Boolean(sublabel);
+  const w = isWide ? 768 : 512;
+  const h = 256;
+  const [canvas, ctx] = makeCanvas(w, h);
+
+  // Clean royal/navy architectural enamel plate
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle top highlight & bottom bevel
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, 'rgba(255,255,255,0.12)');
+  grad.addColorStop(0.5, 'rgba(255,255,255,0)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.22)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Crisp inner white border frame (matching ĐHHP blue-and-white signage)
+  const pad = 14;
+  ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+
+  ctx.fillStyle = textColor;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 3;
+
+  if (sublabel) {
+    const mainSize = code.length <= 4 ? 116 : 74;
+    ctx.font = `900 ${mainSize}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillText(code, w / 2, h * 0.4, w - 64);
+
+    ctx.shadowBlur = 4;
+    ctx.font = '700 34px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText(sublabel, w / 2, h * 0.77, w - 64);
+  } else {
+    const mainSize =
+      code.length <= 2 ? 156 : code.length <= 3 ? 136 : code.length <= 5 ? 104 : 76;
+    ctx.font = `900 ${mainSize}px "Plus Jakarta Sans", sans-serif`;
+    ctx.fillText(code, w / 2, h / 2 + 4, w - 56);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = currentMaxAnisotropy;
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getChalkboardTexture(subject: string, lines: string[]): THREE.CanvasTexture {
+  const key = `chalk|${subject}|${lines.join('|')}`;
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const [canvas, ctx] = makeCanvas(1024, 512);
+  const grad = ctx.createLinearGradient(0, 0, 1024, 512);
+  grad.addColorStop(0, '#183f2e');
+  grad.addColorStop(0.5, '#1d4935');
+  grad.addColorStop(1, '#153728');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1024, 512);
+
+  const rand = seededRand(991);
+  for (let i = 0; i < 24; i++) {
+    const x = rand() * 1024;
+    const y = rand() * 512;
+    const r = 60 + rand() * 120;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(235, 245, 240, 0.045)');
+    g.addColorStop(1, 'rgba(235, 245, 240, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  ctx.fillStyle = 'rgba(253, 224, 71, 0.92)';
+  ctx.font = '700 40px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText(subject, 54, 42, 916);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(54, 100);
+  ctx.lineTo(970, 100);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
+  ctx.font = '500 32px "Plus Jakarta Sans", sans-serif';
+  lines.slice(0, 5).forEach((line, idx) => {
+    ctx.fillText(line, 62, 128 + idx * 66, 900);
+  });
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = currentMaxAnisotropy;
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getInteriorFloorTexture(quality: QualityPreset, warm = false): THREE.CanvasTexture {
+  const key = `intfloor|${quality}|${warm ? 'warm' : 'cool'}`;
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const size = quality === 'low' ? 256 : 512;
+  const [canvas, ctx] = makeCanvas(size, size);
+  ctx.fillStyle = warm ? '#e7dfd3' : '#e2e6ea';
+  ctx.fillRect(0, 0, size, size);
+
+  const grid = 4;
+  const cell = size / grid;
+  const rand = seededRand(warm ? 712 : 719);
+  for (let r = 0; r < grid; r++) {
+    for (let c = 0; c < grid; c++) {
+      const delta = Math.floor((rand() - 0.5) * 10);
+      ctx.fillStyle = warm
+        ? `rgb(${232 + delta}, ${223 + delta}, ${210 + delta})`
+        : `rgb(${226 + delta}, ${230 + delta}, ${234 + delta})`;
+      ctx.fillRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
+      ctx.strokeStyle = 'rgba(120, 126, 134, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(c * cell, r * cell, cell, cell);
+    }
+  }
+
+  const tex = finalizeTexture(canvas, true, quality, 6, 4);
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getMarbleFloorTexture(quality: QualityPreset): THREE.CanvasTexture {
+  const key = `marble|${quality}`;
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const size = quality === 'low' ? 256 : 512;
+  const [canvas, ctx] = makeCanvas(size, size);
+  ctx.fillStyle = '#f6f8fa';
+  ctx.fillRect(0, 0, size, size);
+
+  const grid = 4;
+  const cell = size / grid;
+  const rand = seededRand(884);
+  for (let r = 0; r < grid; r++) {
+    for (let c = 0; c < grid; c++) {
+      const v = Math.floor((rand() - 0.5) * 8);
+      ctx.fillStyle = `rgb(${245 + v}, ${247 + v}, ${250 + v})`;
+      ctx.fillRect(c * cell + 1, r * cell + 1, cell - 2, cell - 2);
+
+      // Subtle pale-gray marble vein inside each tile
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+      ctx.lineWidth = Math.max(1, size / 280);
+      ctx.beginPath();
+      const sx = c * cell + rand() * cell * 0.4;
+      const sy = r * cell + rand() * cell * 0.4;
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(
+        c * cell + cell * 0.55,
+        r * cell + cell * (0.3 + rand() * 0.4),
+        c * cell + cell * (0.7 + rand() * 0.25),
+        r * cell + cell * (0.6 + rand() * 0.35)
+      );
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(180, 190, 202, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(c * cell, r * cell, cell, cell);
+    }
+  }
+
+  const tex = finalizeTexture(canvas, true, quality, 6, 4);
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getLibraryPosterTexture(
+  variant: 'info' | 'startbig' | 'landscape'
+): THREE.CanvasTexture {
+  const key = `libposter|${variant}`;
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const [canvas, ctx] = makeCanvas(512, 256);
+
+  if (variant === 'info') {
+    ctx.fillStyle = '#9a4f25';
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 196, 512, 60);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 44px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('INFORMATION DESK', 256, 102);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('THƯ VIỆN TRUNG TÂM · C4', 256, 226);
+  } else if (variant === 'startbig') {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 212, 512, 44);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.font = '800 32px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('START SMALL', 256, 72);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '900 58px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('THINK BIG!', 256, 148);
+  } else {
+    // Framed landscape wall art for Manager Office (per image_ecb37cdc.png)
+    const sky = ctx.createLinearGradient(0, 0, 0, 150);
+    sky.addColorStop(0, '#38bdf8');
+    sky.addColorStop(1, '#bae6fd');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, 512, 160);
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath();
+    ctx.moveTo(0, 160);
+    ctx.lineTo(130, 88);
+    ctx.lineTo(270, 140);
+    ctx.lineTo(410, 76);
+    ctx.lineTo(512, 130);
+    ctx.lineTo(512, 160);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#0369a1';
+    ctx.fillRect(0, 160, 512, 96);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = currentMaxAnisotropy;
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getGdqpPlaqueTexture(): THREE.CanvasTexture {
+  const key = 'gdqp|plaque';
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const [canvas, ctx] = makeCanvas(1024, 512);
+  // Deep maroon-brown enameled metal plaque matching image_8afc8791.png
+  const grad = ctx.createLinearGradient(0, 0, 1024, 512);
+  grad.addColorStop(0, '#5a1f1a');
+  grad.addColorStop(0.5, '#68241e');
+  grad.addColorStop(1, '#4c1814');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1024, 512);
+
+  ctx.strokeStyle = '#d4af37';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(14, 14, 996, 484);
+
+  ctx.fillStyle = '#f3d879';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  ctx.font = '800 44px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 512, 86, 940);
+
+  ctx.font = '900 54px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('TRUNG TÂM', 512, 166, 940);
+
+  ctx.font = '900 64px "Plus Jakarta Sans", sans-serif';
+  ctx.fillStyle = '#fde68a';
+  ctx.fillText('GIÁO DỤC QUỐC PHÒNG - AN NINH', 512, 260, 950);
+
+  ctx.fillStyle = '#f3d879';
+  ctx.font = '700 28px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('ĐỊA CHỈ: 171 ĐƯỜNG PHAN ĐĂNG LƯU - KIẾN AN - HẢI PHÒNG', 512, 362, 940);
+
+  ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('ĐIỆN THOẠI: 031 3.591721 · 069 813 263', 512, 424, 940);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = currentMaxAnisotropy;
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getGdqpBannerTexture(): THREE.CanvasTexture {
+  const key = 'gdqp|banner';
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const [canvas, ctx] = makeCanvas(1024, 192);
+  ctx.fillStyle = '#c81e1e';
+  ctx.fillRect(0, 0, 1024, 192);
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, 1008, 176);
+
+  ctx.fillStyle = '#fef08a';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 40px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('NHIỆT LIỆT CHÀO MỪNG TÂN SINH VIÊN ĐHHP', 512, 68, 960);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('TRUNG TÂM GIÁO DỤC QUỐC PHÒNG - AN NINH', 512, 128, 960);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = currentMaxAnisotropy;
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+
+
+

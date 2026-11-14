@@ -1,0 +1,204 @@
+export type GamePhase =
+  | 'start'
+  | 'playing'
+  | 'paused'
+  | 'inspecting'
+  | 'chatting'
+  | 'canteen_menu'
+  | 'quiz'
+  | 'quest_complete';
+
+export type QuestStep = 1 | 2 | 3 | 4 | 5;
+
+export type InteractableKind =
+  | 'canteen_vendor'
+  | 'tv'
+  | 'seat'
+  | 'bookshelf'
+  | 'librarian'
+  | 'chalkboard'
+  | 'fitness_equipment';
+
+export type ExerciseEquipmentType =
+  | 'air_walker'
+  | 'exercise_bike'
+  | 'waist_twister'
+  | 'chest_press';
+
+export type HeldItemType = 'banh_mi' | 'tra_cuc' | 'com_suat' | 'nuoc_mia';
+
+export interface WorldInteractable {
+  id: string;
+  kind: InteractableKind;
+  title: string;
+  promptLabel: string;
+  buildingId: string;
+  floorIdx: number;
+  x: number;
+  y: number;
+  z: number;
+  seatPos?: [number, number, number];
+  seatYaw?: number;
+  tvId?: string;
+  quizIndex?: number;
+  exerciseType?: ExerciseEquipmentType;
+}
+
+export type QualityPreset = 'low' | 'high' | 'ultra';
+
+export type CameraMode = 'drag' | 'pointerlock';
+
+export type TouchControlsMode = 'auto' | 'on' | 'off';
+
+export interface TouchInputState {
+  moveX: number;
+  moveY: number;
+  sprint: boolean;
+  jump: boolean;
+  flyUp: boolean;
+  flyDown: boolean;
+}
+
+export type CampusZoneId =
+  | 'south_gates'
+  | 'zone_c_west'
+  | 'zone_b_east'
+  | 'north_sports';
+
+export interface GameSettings {
+  quality: QualityPreset;
+  sensitivity: number;
+  invertY: boolean;
+  cameraMode: CameraMode;
+  soundEnabled: boolean;
+  showControls: boolean;
+  touchControlsMode: TouchControlsMode;
+}
+
+export interface AABBCollider {
+  id: string;
+  type: 'box';
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface CircleCollider {
+  id: string;
+  type: 'circle';
+  x: number;
+  z: number;
+  radius: number;
+}
+
+export type CampusCollider = AABBCollider | CircleCollider;
+
+export interface CampusMemory {
+  id: string;
+  author: string;
+  classYear: string;
+  quote: string;
+  isUserAdded?: boolean;
+}
+
+export interface LandmarkFootprint {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  rotation?: number;
+  color: string;
+  shortLabel: string;
+}
+
+export interface LandmarkData {
+  id: string;
+  code: string;
+  name: string;
+  subtitle: string;
+  departments: string[];
+  zone: CampusZoneId;
+  category: string;
+  position: [number, number, number];
+  interactPosition: [number, number, number];
+  interactRadius: number;
+  spawnFocusPosition: [number, number, number];
+  footprint: LandmarkFootprint;
+  summary: string;
+  architectureNote: string;
+  photoUrl?: string;
+  photoCropTop?: boolean;
+  photoCaption?: string;
+  needsRealPhoto: boolean;
+  photoStatusNote: string;
+  memories: CampusMemory[];
+}
+
+export interface TreePlacement {
+  id: string;
+  x: number;
+  z: number;
+  scale: number;
+  variant: 'oak' | 'maple' | 'pine';
+  zone: CampusZoneId;
+}
+
+export type BuildingInteriorType =
+  | 'classroom'
+  | 'admin'
+  | 'library'
+  | 'canteen'
+  | 'dorm'
+  | 'hall';
+
+export type BuildingStyle =
+  | 'white_modern'
+  | 'warm_terracotta'
+  | 'cream_terracotta'
+  | 'b_red_band'
+  | 'gdqp_gold'
+  | 'c3_pink'
+  | 'c5_foreign'
+  | 'library_c4';
+
+export interface WalkableBuildingDef {
+  id: string;
+  code: string;
+  name: string;
+  sublabel?: string;
+  center: [number, number];
+  width: number;
+  depth: number;
+  floors: number;
+  rotationY: number;
+  style: BuildingStyle;
+  interiorType: BuildingInteriorType;
+  roomPrefix: string;
+  stairSide: 'center' | 'right' | 'none';
+  roofType: 'hipped' | 'flat_pergola' | 'flat_slate' | 'canteen_pitched';
+  hasFrontPortico?: boolean;
+  hasRooftopCupola?: boolean;
+  hasGdqpEmblem?: boolean;
+  hasBanners?: boolean;
+  signSides?: ('front' | 'back' | 'left' | 'right')[];
+  boardSubject: string;
+  boardLines: string[];
+}
+
+export interface CameraInteriorHint {
+  insideBuilding: boolean;
+  ceilingY: number | null;
+  inClosedRoom: boolean;
+}
+
+export interface InteriorLocationState {
+  buildingId: string | null;
+  buildingCode: string | null;
+  buildingName: string | null;
+  floors: number;
+  floor: number;
+  roomName: string | null;
+  nearExit: boolean;
+}
+
