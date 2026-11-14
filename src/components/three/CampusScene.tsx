@@ -8,6 +8,7 @@ import {
   EmoteType,
   GamePhase,
   GameSettings,
+  GenderType,
   HeldItemType,
   InteriorLocationState,
   OutfitType,
@@ -32,6 +33,7 @@ interface CampusSceneProps {
   gamePhase: GamePhase;
   settings: GameSettings;
   outfit: OutfitType;
+  gender: GenderType;
   localChatBubble: string | null;
   localEmote?: EmoteType | null;
   photoMode: boolean;
@@ -381,6 +383,7 @@ export function CampusScene({
   gamePhase,
   settings,
   outfit,
+  gender,
   localChatBubble,
   localEmote,
   photoMode,
@@ -581,6 +584,7 @@ export function CampusScene({
             gamePhase={gamePhase}
             settings={settings}
             outfit={outfit}
+            gender={gender}
             localChatBubble={localChatBubble}
             localEmote={localEmote}
             startPreviewFocus={startPreviewFocus}

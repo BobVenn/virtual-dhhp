@@ -184,11 +184,221 @@ export interface StadiumMoveResult {
   x: number;
   y: number;
   z: number;
+  surfaceY: number;
   grounded: boolean;
   ceilingY: number | null;
   inClosedRoom: boolean;
   insideBuilding: boolean;
   location: InteriorLocationState;
+}
+
+export function evalStadiumRoofY(
+  stand: StadiumStandSpec,
+  lx: number,
+  ld: number
+): number | null {
+  if (ld < 1.42 || ld > 6.88) return null;
+  let bestY: number | null = null;
+  for (let i = 0; i < stand.archXs.length; i++) {
+    const dx = Math.abs(lx - stand.archXs[i]);
+    if (dx <= 2.18) {
+      const u = Math.min(1, dx / 2.15);
+      const ay = stand.roofY + 2.15 * 0.46 * Math.sqrt(Math.max(0, 1 - u * u));
+      if (bestY === null || ay > bestY) {
+        bestY = ay;
+      }
+    }
+  }
+  return bestY;
+}
+
+export function getStadiumRoofAt(
+  wx: number,
+  wz: number,
+  prevY: number
+): { y: number; stand: StadiumStandSpec } | null {
+  for (let i = 0; i < STADIUM_STANDS.length; i++) {
+    const stand = STADIUM_STANDS[i];
+    const lx = wx - STADIUM_CENTER_X;
+    const frontW = STADIUM_CENTER_Z + stand.frontLocalZ;
+    const ld = (wz - frontW) * stand.dirZ;
+    const ry = evalStadiumRoofY(stand, lx, ld);
+    if (ry !== null && prevY >= stand.roofY - 0.42) {
+      return { y: ry, stand };
+    }
+  }
+  return null;
+}
+
+export function getStadiumOverheadCeilingAt(
+  wx: number,
+  wz: number,
+  prevY: number
+): number | null {
+  let minCeil = Infinity;
+  for (let i = 0; i < STADIUM_STANDS.length; i++) {
+    const stand = STADIUM_STANDS[i];
+    const lx = wx - STADIUM_CENTER_X;
+    const frontW = STADIUM_CENTER_Z + stand.frontLocalZ;
+    const ld = (wz - frontW) * stand.dirZ;
+    if (
+      Math.abs(lx) <= STAND_TUNNEL_HALF_W + 0.15 &&
+      ld >= 0 &&
+      ld <= STAND_TOTAL_DEPTH &&
+      prevY + 1.5 <= STAND_TUNNEL_CEILING_Y - 0.1
+    ) {
+      minCeil = Math.min(minCeil, STAND_TUNNEL_CEILING_Y - 0.25);
+    }
+    if (evalStadiumRoofY(stand, lx, ld) !== null && prevY + 1.5 <= stand.roofY - 0.05) {
+      minCeil = Math.min(minCeil, stand.roofY - 0.2);
+    }
+  }
+  return minCeil < Infinity ? minCeil : null;
+}
+
+let cachedStadiumWorldColliders: CampusCollider[] | null = null;
+
+export function getStadiumWorldColliders(): CampusCollider[] {
+  if (cachedStadiumWorldColliders) return cachedStadiumWorldColliders;
+  const cols: CampusCollider[] = [];
+
+  for (let si = 0; si < STADIUM_STANDS.length; si++) {
+    const stand = STADIUM_STANDS[si];
+    const frontW = STADIUM_CENTER_Z + stand.frontLocalZ;
+    const toWorldZBox = (ld0: number, ld1: number) => {
+      const z0 = frontW + stand.dirZ * ld0;
+      const z1 = frontW + stand.dirZ * ld1;
+      return { minZ: Math.min(z0, z1), maxZ: Math.max(z0, z1) };
+    };
+
+    const fullDepthZ = toWorldZBox(0, STAND_TOTAL_DEPTH);
+    cols.push(
+      {
+        id: `svd-w-${stand.id}-side-l`,
+        type: 'box',
+        minX: STADIUM_CENTER_X - stand.halfW - 0.18,
+        maxX: STADIUM_CENTER_X - stand.halfW + 0.18,
+        ...fullDepthZ,
+        minY: 0,
+        maxY: STAND_TOP_PARAPET_Y,
+      },
+      {
+        id: `svd-w-${stand.id}-side-r`,
+        type: 'box',
+        minX: STADIUM_CENTER_X + stand.halfW - 0.18,
+        maxX: STADIUM_CENTER_X + stand.halfW + 0.18,
+        ...fullDepthZ,
+        minY: 0,
+        maxY: STAND_TOP_PARAPET_Y,
+      }
+    );
+
+    const backZ = toWorldZBox(STAND_TOTAL_DEPTH - 0.35, STAND_TOTAL_DEPTH + 0.18);
+    cols.push(
+      {
+        id: `svd-w-${stand.id}-back-l`,
+        type: 'box',
+        minX: STADIUM_CENTER_X - stand.halfW,
+        maxX: STADIUM_CENTER_X - STAND_TUNNEL_HALF_W,
+        ...backZ,
+        minY: 0,
+        maxY: 2.85,
+      },
+      {
+        id: `svd-w-${stand.id}-back-r`,
+        type: 'box',
+        minX: STADIUM_CENTER_X + STAND_TUNNEL_HALF_W,
+        maxX: STADIUM_CENTER_X + stand.halfW,
+        ...backZ,
+        minY: 0,
+        maxY: 2.85,
+      },
+      {
+        id: `svd-w-${stand.id}-back-top`,
+        type: 'box',
+        minX: STADIUM_CENTER_X - stand.halfW,
+        maxX: STADIUM_CENTER_X + stand.halfW,
+        ...backZ,
+        minY: 2.85,
+        maxY: STAND_TOP_PARAPET_Y,
+      }
+    );
+
+    cols.push(
+      {
+        id: `svd-w-${stand.id}-tun-l`,
+        type: 'box',
+        minX: STADIUM_CENTER_X - STAND_TUNNEL_HALF_W - 0.18,
+        maxX: STADIUM_CENTER_X - STAND_TUNNEL_HALF_W + 0.1,
+        ...fullDepthZ,
+        minY: 0,
+        maxY: 2.85,
+      },
+      {
+        id: `svd-w-${stand.id}-tun-r`,
+        type: 'box',
+        minX: STADIUM_CENTER_X + STAND_TUNNEL_HALF_W - 0.1,
+        maxX: STADIUM_CENTER_X + STAND_TUNNEL_HALF_W + 0.18,
+        ...fullDepthZ,
+        minY: 0,
+        maxY: 2.85,
+      }
+    );
+
+    const frontZ = toWorldZBox(-0.14, 0.24);
+    const openings: [number, number][] = [
+      [-11.0 - STAND_STAIR_HALF_W, -11.0 + STAND_STAIR_HALF_W],
+      [-2.75 - STAND_STAIR_HALF_W, -2.75 + STAND_STAIR_HALF_W],
+      [-STAND_TUNNEL_HALF_W, STAND_TUNNEL_HALF_W],
+      [2.75 - STAND_STAIR_HALF_W, 2.75 + STAND_STAIR_HALF_W],
+      [11.0 - STAND_STAIR_HALF_W, 11.0 + STAND_STAIR_HALF_W],
+    ];
+    let cursor = -stand.halfW;
+    for (let oi = 0; oi < openings.length; oi++) {
+      const [opMin, opMax] = openings[oi];
+      if (opMin - cursor > 0.2) {
+        cols.push({
+          id: `svd-w-${stand.id}-front-${oi}`,
+          type: 'box',
+          minX: STADIUM_CENTER_X + cursor,
+          maxX: STADIUM_CENTER_X + opMin,
+          ...frontZ,
+          minY: 0,
+          maxY: STAND_FIRST_TIER_Y + 0.45,
+        });
+      }
+      cursor = Math.max(cursor, opMax);
+    }
+    if (stand.halfW - cursor > 0.2) {
+      cols.push({
+        id: `svd-w-${stand.id}-front-end`,
+        type: 'box',
+        minX: STADIUM_CENTER_X + cursor,
+        maxX: STADIUM_CENTER_X + stand.halfW,
+        ...frontZ,
+        minY: 0,
+        maxY: STAND_FIRST_TIER_Y + 0.45,
+      });
+    }
+
+    // Back canopy support columns above Tier 5
+    const tier5Y = getTierFloorY(5);
+    const colZ = toWorldZBox(5.75, 6.11);
+    for (let ai = 0; ai < stand.archXs.length; ai++) {
+      cols.push({
+        id: `svd-w-${stand.id}-acol-${ai}`,
+        type: 'box',
+        minX: STADIUM_CENTER_X + stand.archXs[ai] - 0.18,
+        maxX: STADIUM_CENTER_X + stand.archXs[ai] + 0.18,
+        ...colZ,
+        minY: tier5Y,
+        maxY: stand.roofY,
+      });
+    }
+  }
+
+  cachedStadiumWorldColliders = cols;
+  return cols;
 }
 
 export function resolveStadiumGrandstandMovement(
@@ -212,13 +422,45 @@ export function resolveStadiumGrandstandMovement(
     const prevNear =
       Math.abs(prevLx) <= stand.halfW + margin &&
       prevLd >= -0.75 &&
-      prevLd <= STAND_TOTAL_DEPTH + margin;
+      prevLd <= STAND_TOTAL_DEPTH + margin + 0.8;
     const nextNear =
       Math.abs(nextLx) <= stand.halfW + margin &&
       nextLd >= -0.75 &&
-      nextLd <= STAND_TOTAL_DEPTH + margin;
+      nextLd <= STAND_TOTAL_DEPTH + margin + 0.8;
 
     if (!prevNear && !nextNear) continue;
+
+    // Rooftop canopy arch walking/landing mode
+    if (prevY >= stand.roofY - 0.42) {
+      const roofY = evalStadiumRoofY(stand, nextLx, nextLd);
+      if (roofY !== null) {
+        let y = nextY;
+        let grounded = false;
+        if (y <= roofY + 0.045) {
+          y = roofY;
+          grounded = true;
+        }
+        return {
+          x: targetX,
+          y,
+          z: targetZ,
+          surfaceY: roofY,
+          grounded,
+          ceilingY: null,
+          inClosedRoom: false,
+          insideBuilding: false,
+          location: {
+            buildingId: `svd-${stand.id}`,
+            buildingCode: 'SVĐ',
+            buildingName: `Sân vận động ĐHHP · ${stand.label}`,
+            floors: STAND_TIERS,
+            floor: STAND_TIERS,
+            roomName: `Mái vòm ${stand.label}`,
+            nearExit: false,
+          },
+        };
+      }
+    }
 
     // Determine whether player is down in the ground-level central tunnel or up on tiered bleachers
     const inTunnelPrev =
@@ -227,128 +469,141 @@ export function resolveStadiumGrandstandMovement(
       prevLd >= -0.3 &&
       prevLd <= STAND_TOTAL_DEPTH + 0.3;
 
-    const colliders: CampusCollider[] = [];
-
-    // 1. Exterior Left/Right Side Walls (all elevations below top deck parapet)
-    if (prevY < STAND_TOP_PARAPET_Y) {
-      colliders.push(
-        {
-          id: `${stand.id}-side-l`,
-          type: 'box',
-          minX: -stand.halfW - 0.18,
-          maxX: -stand.halfW + 0.18,
-          minZ: 0,
-          maxZ: STAND_TOTAL_DEPTH,
-        },
-        {
-          id: `${stand.id}-side-r`,
-          type: 'box',
-          minX: stand.halfW - 0.18,
-          maxX: stand.halfW + 0.18,
-          minZ: 0,
-          maxZ: STAND_TOTAL_DEPTH,
-        }
-      );
-    }
-
-    // 2. Rear Exterior Wall (split left & right around Central Tunnel gap [-1.85, +1.85])
-    //    Above tunnel (prevY >= 2.85), top parapet spans across the full rear width.
-    if (prevY < 2.85) {
-      colliders.push(
-        {
-          id: `${stand.id}-back-l`,
-          type: 'box',
-          minX: -stand.halfW,
-          maxX: -STAND_TUNNEL_HALF_W,
-          minZ: STAND_TOTAL_DEPTH - 0.35,
-          maxZ: STAND_TOTAL_DEPTH + 0.18,
-        },
-        {
-          id: `${stand.id}-back-r`,
-          type: 'box',
-          minX: STAND_TUNNEL_HALF_W,
-          maxX: stand.halfW,
-          minZ: STAND_TOTAL_DEPTH - 0.35,
-          maxZ: STAND_TOTAL_DEPTH + 0.18,
-        }
-      );
-    } else if (prevY < STAND_TOP_PARAPET_Y) {
-      colliders.push({
+    const colliders: CampusCollider[] = [
+      // 1. Exterior Left/Right Side Walls
+      {
+        id: `${stand.id}-side-l`,
+        type: 'box',
+        minX: -stand.halfW - 0.18,
+        maxX: -stand.halfW + 0.18,
+        minZ: 0,
+        maxZ: STAND_TOTAL_DEPTH,
+        minY: 0,
+        maxY: STAND_TOP_PARAPET_Y,
+      },
+      {
+        id: `${stand.id}-side-r`,
+        type: 'box',
+        minX: stand.halfW - 0.18,
+        maxX: stand.halfW + 0.18,
+        minZ: 0,
+        maxZ: STAND_TOTAL_DEPTH,
+        minY: 0,
+        maxY: STAND_TOP_PARAPET_Y,
+      },
+      // 2. Rear Exterior Wall (below 2.85m splits around tunnel, above 2.85m spans full width)
+      {
+        id: `${stand.id}-back-l`,
+        type: 'box',
+        minX: -stand.halfW,
+        maxX: -STAND_TUNNEL_HALF_W,
+        minZ: STAND_TOTAL_DEPTH - 0.35,
+        maxZ: STAND_TOTAL_DEPTH + 0.18,
+        minY: 0,
+        maxY: 2.85,
+      },
+      {
+        id: `${stand.id}-back-r`,
+        type: 'box',
+        minX: STAND_TUNNEL_HALF_W,
+        maxX: stand.halfW,
+        minZ: STAND_TOTAL_DEPTH - 0.35,
+        maxZ: STAND_TOTAL_DEPTH + 0.18,
+        minY: 0,
+        maxY: 2.85,
+      },
+      {
         id: `${stand.id}-back-top`,
         type: 'box',
         minX: -stand.halfW,
         maxX: stand.halfW,
         minZ: STAND_TOTAL_DEPTH - 0.22,
         maxZ: STAND_TOTAL_DEPTH + 0.18,
+        minY: 2.85,
+        maxY: STAND_TOP_PARAPET_Y,
+      },
+      // 3. Central Tunnel Side Walls (ground & lower tiers 0..2)
+      {
+        id: `${stand.id}-tun-l`,
+        type: 'box',
+        minX: -STAND_TUNNEL_HALF_W - 0.18,
+        maxX: -STAND_TUNNEL_HALF_W + 0.1,
+        minZ: 0,
+        maxZ: STAND_TOTAL_DEPTH,
+        minY: 0,
+        maxY: 2.85,
+      },
+      {
+        id: `${stand.id}-tun-r`,
+        type: 'box',
+        minX: STAND_TUNNEL_HALF_W - 0.1,
+        maxX: STAND_TUNNEL_HALF_W + 0.18,
+        minZ: 0,
+        maxZ: STAND_TOTAL_DEPTH,
+        minY: 0,
+        maxY: 2.85,
+      },
+    ];
+
+    // 4. Front Guardrail & Retaining Wall along ld = 0 (open at Central Tunnel & all 4 Stairway Aisles!)
+    const openings: [number, number][] = [
+      [-11.0 - STAND_STAIR_HALF_W, -11.0 + STAND_STAIR_HALF_W],
+      [-2.75 - STAND_STAIR_HALF_W, -2.75 + STAND_STAIR_HALF_W],
+      [-STAND_TUNNEL_HALF_W, STAND_TUNNEL_HALF_W],
+      [2.75 - STAND_STAIR_HALF_W, 2.75 + STAND_STAIR_HALF_W],
+      [11.0 - STAND_STAIR_HALF_W, 11.0 + STAND_STAIR_HALF_W],
+    ];
+    let cursor = -stand.halfW;
+    for (let oi = 0; oi < openings.length; oi++) {
+      const [opMin, opMax] = openings[oi];
+      if (opMin - cursor > 0.2) {
+        colliders.push({
+          id: `${stand.id}-front-${oi}`,
+          type: 'box',
+          minX: cursor,
+          maxX: opMin,
+          minZ: -0.14,
+          maxZ: 0.24,
+          minY: 0,
+          maxY: STAND_FIRST_TIER_Y + 0.45,
+        });
+      }
+      cursor = Math.max(cursor, opMax);
+    }
+    if (stand.halfW - cursor > 0.2) {
+      colliders.push({
+        id: `${stand.id}-front-end`,
+        type: 'box',
+        minX: cursor,
+        maxX: stand.halfW,
+        minZ: -0.14,
+        maxZ: 0.24,
+        minY: 0,
+        maxY: STAND_FIRST_TIER_Y + 0.45,
       });
     }
 
-    // 3. Central Tunnel Side Walls (ld in [0, STAND_TOTAL_DEPTH], for ground & lower tiers 0..2)
-    if (prevY < 2.85) {
-      colliders.push(
-        {
-          id: `${stand.id}-tun-l`,
-          type: 'box',
-          minX: -STAND_TUNNEL_HALF_W - 0.18,
-          maxX: -STAND_TUNNEL_HALF_W + 0.1,
-          minZ: 0,
-          maxZ: STAND_TOTAL_DEPTH,
-        },
-        {
-          id: `${stand.id}-tun-r`,
-          type: 'box',
-          minX: STAND_TUNNEL_HALF_W - 0.1,
-          maxX: STAND_TUNNEL_HALF_W + 0.18,
-          minZ: 0,
-          maxZ: STAND_TOTAL_DEPTH,
-        }
-      );
+    // Back canopy support columns above Tier 5
+    const tier5Y = getTierFloorY(5);
+    for (let ai = 0; ai < stand.archXs.length; ai++) {
+      colliders.push({
+        id: `${stand.id}-acol-${ai}`,
+        type: 'box',
+        minX: stand.archXs[ai] - 0.18,
+        maxX: stand.archXs[ai] + 0.18,
+        minZ: 5.75,
+        maxZ: 6.11,
+        minY: tier5Y,
+        maxY: stand.roofY,
+      });
     }
 
-    // 4. Front Guardrail & Retaining Wall along ld = 0 (open at Central Tunnel & all 4 Stairway Aisles!)
-    if (prevY < STAND_FIRST_TIER_Y + 0.45) {
-      const openings: [number, number][] = [
-        [-11.0 - STAND_STAIR_HALF_W, -11.0 + STAND_STAIR_HALF_W],
-        [-2.75 - STAND_STAIR_HALF_W, -2.75 + STAND_STAIR_HALF_W],
-        [-STAND_TUNNEL_HALF_W, STAND_TUNNEL_HALF_W],
-        [2.75 - STAND_STAIR_HALF_W, 2.75 + STAND_STAIR_HALF_W],
-        [11.0 - STAND_STAIR_HALF_W, 11.0 + STAND_STAIR_HALF_W],
-      ];
-      // Check if on ground/low level vs already on Tier 0 trying not to walk off front railing
-      let cursor = -stand.halfW;
-      for (let oi = 0; oi < openings.length; oi++) {
-        const [opMin, opMax] = openings[oi];
-        if (opMin - cursor > 0.2) {
-          colliders.push({
-            id: `${stand.id}-front-${oi}`,
-            type: 'box',
-            minX: cursor,
-            maxX: opMin,
-            minZ: -0.14,
-            maxZ: 0.24,
-          });
-        }
-        cursor = Math.max(cursor, opMax);
-      }
-      if (stand.halfW - cursor > 0.2) {
-        colliders.push({
-          id: `${stand.id}-front-end`,
-          type: 'box',
-          minX: cursor,
-          maxX: stand.halfW,
-          minZ: -0.14,
-          maxZ: 0.24,
-        });
-      }
-    }
-
-    // 5. If outside tunnel and walking along Tiers 0..5, add front-of-tier seat row colliders & high-riser blocks
+    // 5. If outside tunnel and walking along Tiers 0..5, add front-of-tier seat row colliders
     const onStairsNext = isInStairAisle(nextLx, 0.05);
     if (!inTunnelPrev && prevY >= STAND_FIRST_TIER_Y - 0.35 && !onStairsNext) {
       for (let t = 0; t < STAND_TIERS; t++) {
         const tY = getTierFloorY(t);
         const dStart = STAND_FRONT_APRON + t * STAND_TIER_DEPTH;
-        // Seat backrest/pan strip in back half of current tier so player slides cleanly in front walkway
         if (Math.abs(prevY - tY) < 0.42) {
           const seatMinZ = dStart + 0.5;
           const seatMaxZ = dStart + STAND_TIER_DEPTH - 0.04;
@@ -379,6 +634,8 @@ export function resolveStadiumGrandstandMovement(
                 maxX: sx1,
                 minZ: seatMinZ,
                 maxZ: seatMaxZ,
+                minY: tY,
+                maxY: tY + 0.9,
               });
             }
           });
@@ -386,12 +643,21 @@ export function resolveStadiumGrandstandMovement(
       }
     }
 
-    const resolved = resolvePlayerCollision(nextLx, nextLd, playerRadius, colliders, {
-      minX: -stand.halfW - 3,
-      maxX: stand.halfW + 3,
-      minZ: -3,
-      maxZ: STAND_TOTAL_DEPTH + 3,
-    });
+    const resolved = resolvePlayerCollision(
+      nextLx,
+      nextLd,
+      playerRadius,
+      colliders,
+      {
+        minX: -stand.halfW - 3,
+        maxX: stand.halfW + 3,
+        minZ: -3,
+        maxZ: STAND_TOTAL_DEPTH + 3,
+      },
+      prevY,
+      prevLx,
+      prevLd
+    );
 
     const lx = resolved.x;
     const ld = resolved.z;
@@ -458,6 +724,7 @@ export function resolveStadiumGrandstandMovement(
       x: wx,
       y,
       z: wz,
+      surfaceY,
       grounded,
       ceilingY: insideTunnelChamber ? STAND_TUNNEL_CEILING_Y - 0.25 : null,
       inClosedRoom: insideTunnelChamber,

@@ -1,6 +1,29 @@
 import { CampusCollider, InteriorLocationState, WalkableBuildingDef } from '../types/campus';
-import { resolvePlayerCollision } from '../utils/collision';
-import { resolveStadiumGrandstandMovement } from './stadium';
+import { PLAYER_COLLISION_HEIGHT, resolvePlayerCollision } from '../utils/collision';
+import {
+  evalPitchedHippedRoofY,
+  getBestStaticRoofAt,
+  getStaticOverheadCeilingAt,
+} from './campusRoofs';
+import {
+  evalStadiumRoofY,
+  getStadiumOverheadCeilingAt,
+  getStadiumRoofAt,
+  getStadiumWorldColliders,
+  getStairRampY,
+  getTierFloorY,
+  isInStairAisle,
+  resolveStadiumGrandstandMovement,
+  STADIUM_CENTER_X,
+  STADIUM_CENTER_Z,
+  STADIUM_STANDS,
+  STAND_FIRST_TIER_Y,
+  STAND_FRONT_APRON,
+  STAND_TIERS,
+  STAND_TIER_DEPTH,
+  STAND_TOTAL_DEPTH,
+  STAND_TUNNEL_HALF_W,
+} from './stadium';
 
 export const WORLD_FLOOR_H = 3.6;
 export const WORLD_PLINTH_H = 0.24;
@@ -1235,35 +1258,136 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
     };
   });
 
+  const totalHeight = def.floors * WORLD_FLOOR_H;
+  const topY = WORLD_PLINTH_H + totalHeight;
+  const hasCenterGlassBay =
+    def.stairSide === 'center' &&
+    def.floors >= 2 &&
+    (def.hasGdqpEmblem || def.style === 'c5_foreign' || def.style === 'white_modern');
+  const stairW = stairMaxX - stairMinX;
+
   const floorColliders: CampusCollider[] = [];
 
   // Rear exterior wall (lz = -halfD)
   floorColliders.push({
     id: `${def.id}-back`,
     type: 'box',
-    minX: -halfW,
-    maxX: halfW,
-    minZ: -halfD - 0.14,
-    maxZ: -halfD + 0.14,
+    minX: -halfW - 0.04,
+    maxX: halfW + 0.04,
+    minZ: -halfD - 0.16,
+    maxZ: -halfD + 0.16,
+    minY: 0,
+    maxY: topY,
   });
 
   // Left & Right exterior gable walls
   floorColliders.push({
     id: `${def.id}-left`,
     type: 'box',
-    minX: -halfW - 0.14,
-    maxX: -halfW + 0.14,
-    minZ: -halfD,
-    maxZ: corridorZMin + 0.14,
+    minX: -halfW - 0.16,
+    maxX: -halfW + 0.16,
+    minZ: -halfD - 0.04,
+    maxZ: corridorZMin + 0.16,
+    minY: 0,
+    maxY: topY,
   });
   floorColliders.push({
     id: `${def.id}-right`,
     type: 'box',
-    minX: halfW - 0.14,
-    maxX: halfW + 0.14,
-    minZ: -halfD,
-    maxZ: corridorZMin + 0.14,
+    minX: halfW - 0.16,
+    maxX: halfW + 0.16,
+    minZ: -halfD - 0.04,
+    maxZ: corridorZMin + 0.16,
+    minY: 0,
+    maxY: topY,
   });
+
+  // Front Colonnade Pillars along corridor edge (lz = halfD - 0.15)
+  const colCount = Math.max(3, Math.floor(def.width / 4.2) + 1);
+  for (let ci = 0; ci < colCount; ci++) {
+    const cx = -halfW + 0.22 + ((def.width - 0.44) * ci) / Math.max(1, colCount - 1);
+    floorColliders.push({
+      id: `${def.id}-fcol-${ci}`,
+      type: 'box',
+      minX: cx - 0.16,
+      maxX: cx + 0.16,
+      minZ: halfD - 0.3,
+      maxZ: halfD,
+      minY: 0,
+      maxY: topY,
+    });
+  }
+
+  // Front Entrance Portico Columns ([±2.2, halfD + 1.80])
+  if (def.hasFrontPortico) {
+    [-2.2, 2.2].forEach((px, pi) => {
+      floorColliders.push({
+        id: `${def.id}-portcol-${pi}`,
+        type: 'box',
+        minX: px - 0.17,
+        maxX: px + 0.17,
+        minZ: halfD + 1.63,
+        maxZ: halfD + 1.97,
+        minY: 0,
+        maxY: WORLD_PLINTH_H + WORLD_FLOOR_H,
+      });
+    });
+  }
+
+  // Central Stairwell Front Framing Pillars & Upper Glass Curtain Bay (Floors 2..N)
+  if (hasCenterGlassBay) {
+    [-stairW / 2 - 0.16, stairW / 2 + 0.16].forEach((fx, fi) => {
+      floorColliders.push({
+        id: `${def.id}-st-frame-${fi}`,
+        type: 'box',
+        minX: fx - 0.17,
+        maxX: fx + 0.17,
+        minZ: halfD - 0.11,
+        maxZ: halfD + 0.23,
+        minY: 0,
+        maxY: topY + 0.2,
+      });
+    });
+    floorColliders.push({
+      id: `${def.id}-st-glass`,
+      type: 'box',
+      minX: -stairW / 2,
+      maxX: stairW / 2,
+      minZ: halfD + 0.01,
+      maxZ: halfD + 0.11,
+      minY: WORLD_PLINTH_H + WORLD_FLOOR_H,
+      maxY: topY,
+    });
+  }
+
+  // Upper Floors Front Balcony Railings (Floors 2..N)
+  for (let fIdx = 1; fIdx < def.floors; fIdx++) {
+    const fY = WORLD_PLINTH_H + fIdx * WORLD_FLOOR_H;
+    floorColliders.push({
+      id: `${def.id}-rail-f${fIdx}`,
+      type: 'box',
+      minX: -halfW,
+      maxX: halfW,
+      minZ: halfD - 0.18,
+      maxZ: halfD - 0.02,
+      minY: fY,
+      maxY: fY + 0.94,
+    });
+  }
+
+  // Optional Rooftop Cupola Room Box (B3, C2)
+  if (def.hasRooftopCupola) {
+    floorColliders.push({
+      id: `${def.id}-cupola`,
+      type: 'box',
+      minX: -1.82,
+      maxX: 1.82,
+      minZ: -1.82,
+      maxZ: 1.82,
+      minY: topY + 0.35,
+      maxY: topY + 2.15,
+    });
+  }
 
   // Classroom front corridor wall segments with open doorway gaps + side partition walls
   rooms.forEach((r, idx) => {
@@ -1273,8 +1397,10 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
         type: 'box',
         minX: r.minX,
         maxX: r.doorMinX,
-        minZ: corridorZMin - 0.12,
-        maxZ: corridorZMin + 0.12,
+        minZ: corridorZMin - 0.14,
+        maxZ: corridorZMin + 0.14,
+        minY: 0,
+        maxY: topY,
       });
     }
     if (r.maxX - r.doorMaxX > 0.2) {
@@ -1283,18 +1409,22 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
         type: 'box',
         minX: r.doorMaxX,
         maxX: r.maxX,
-        minZ: corridorZMin - 0.12,
-        maxZ: corridorZMin + 0.12,
+        minZ: corridorZMin - 0.14,
+        maxZ: corridorZMin + 0.14,
+        minY: 0,
+        maxY: topY,
       });
     }
     if (idx > 0 && Math.abs(r.minX - rooms[idx - 1].maxX) < 0.05) {
       floorColliders.push({
         id: `${def.id}-part-${idx}`,
         type: 'box',
-        minX: r.minX - 0.1,
-        maxX: r.minX + 0.1,
-        minZ: -halfD + 0.1,
+        minX: r.minX - 0.12,
+        maxX: r.minX + 0.12,
+        minZ: -halfD + 0.08,
         maxZ: corridorZMin,
+        minY: 0,
+        maxY: topY,
       });
     }
   });
@@ -1304,18 +1434,22 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
     floorColliders.push({
       id: `${def.id}-st-wl`,
       type: 'box',
-      minX: stairMinX - 0.12,
-      maxX: stairMinX + 0.12,
+      minX: stairMinX - 0.14,
+      maxX: stairMinX + 0.14,
       minZ: -halfD,
       maxZ: corridorZMin,
+      minY: 0,
+      maxY: topY,
     });
     floorColliders.push({
       id: `${def.id}-st-wr`,
       type: 'box',
-      minX: stairMaxX - 0.12,
-      maxX: stairMaxX + 0.12,
+      minX: stairMaxX - 0.14,
+      maxX: stairMaxX + 0.14,
       minZ: -halfD,
       maxZ: corridorZMin,
+      minY: 0,
+      maxY: topY,
     });
     floorColliders.push({
       id: `${def.id}-st-mid`,
@@ -1324,6 +1458,8 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
       maxX: stairMidX + 0.12,
       minZ: stairTurnZ,
       maxZ: corridorZMin - 0.08,
+      minY: 0,
+      maxY: topY,
     });
   }
 
@@ -1336,6 +1472,8 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
       maxX: canteenMetrics.counterX + canteenMetrics.counterDepth / 2,
       minZ: canteenMetrics.counterZ - canteenMetrics.counterLength / 2,
       maxZ: canteenMetrics.counterZ + canteenMetrics.counterLength / 2,
+      minY: 0,
+      maxY: WORLD_PLINTH_H + 1.5,
     });
     canteenMetrics.tables.forEach((tbl, tIdx) => {
       floorColliders.push({
@@ -1345,6 +1483,8 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
         maxX: tbl.x + tbl.length / 2,
         minZ: tbl.z - 0.33,
         maxZ: tbl.z + 0.33,
+        minY: 0,
+        maxY: topY,
       });
     });
   }
@@ -1359,6 +1499,8 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
       maxX: tdx + tdW / 2,
       minZ: tdz - tdL / 2,
       maxZ: tdz + tdL / 2,
+      minY: 0,
+      maxY: WORLD_PLINTH_H + 1.6,
     });
     MODEL_CLASSROOM_A1.rowXs.forEach((rx, rIdx) => {
       MODEL_CLASSROOM_A1.colZs.forEach((cz, cIdx) => {
@@ -1369,6 +1511,8 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
           maxX: rx + MODEL_CLASSROOM_A1.deskWidth / 2 + 0.08,
           minZ: cz - MODEL_CLASSROOM_A1.deskLength / 2,
           maxZ: cz + MODEL_CLASSROOM_A1.deskLength / 2,
+          minY: 0,
+          maxY: WORLD_PLINTH_H + 1.6,
         });
       });
     });
@@ -1422,11 +1566,20 @@ export interface WorldMoveResult {
   x: number;
   y: number;
   z: number;
+  surfaceY: number;
   grounded: boolean;
   ceilingY: number | null;
   inClosedRoom: boolean;
   insideBuilding: boolean;
   location: InteriorLocationState;
+}
+
+export interface WorldFlyMoveResult {
+  x: number;
+  y: number;
+  z: number;
+  supportY: number;
+  grounded: boolean;
 }
 
 const EMPTY_LOCATION: InteriorLocationState = {
@@ -1451,6 +1604,305 @@ function toWorld(lx: number, lz: number, cx: number, cz: number, ry: number): [n
   const c = Math.cos(ry);
   const s = Math.sin(ry);
   return [cx + lx * c + lz * s, cz - lx * s + lz * c];
+}
+
+export function getWalkableBuildingPorticoRoofY(
+  def: WalkableBuildingDef,
+  lx: number,
+  lz: number
+): number | null {
+  if (!def.hasFrontPortico) return null;
+  const halfD = def.depth / 2;
+  const pz = lz - (halfD + 1.15);
+
+  if (def.roofType === 'canteen_pitched') {
+    const halfW = def.width / 2;
+    if (Math.abs(lx) > halfW + 0.24 || Math.abs(pz + 0.15) > 1.28) return null;
+    return (
+      WORLD_PLINTH_H +
+      WORLD_FLOOR_H -
+      0.25 +
+      0.07 / Math.cos(0.14) -
+      (pz + 0.15) * Math.tan(0.14)
+    );
+  }
+
+  if (def.style === 'gdqp_gold' || def.style === 'b_red_band') {
+    const pw = def.style === 'b_red_band' ? 5.8 : 5.6;
+    const pd = def.style === 'b_red_band' ? 2.5 : 2.2;
+    return evalPitchedHippedRoofY(
+      lx,
+      pz,
+      pw,
+      pd,
+      WORLD_PLINTH_H + WORLD_FLOOR_H,
+      1.15,
+      0.28,
+      0.48,
+      0.82
+    );
+  }
+
+  if (Math.abs(lx) <= 2.74 && pz >= -1.42 && pz <= 0.92) {
+    return WORLD_PLINTH_H + WORLD_FLOOR_H + 0.33;
+  }
+  return null;
+}
+
+export function getWalkableBuildingMainRoofY(
+  def: WalkableBuildingDef,
+  lx: number,
+  lz: number,
+  prevY: number
+): number | null {
+  const halfW = def.width / 2;
+  const halfD = def.depth / 2;
+  const roofBaseY = WORLD_PLINTH_H + def.floors * WORLD_FLOOR_H;
+
+  if (def.hasRooftopCupola) {
+    const cupolaYBase = roofBaseY + 2.15;
+    if (prevY >= cupolaYBase - 0.35) {
+      const cupY = evalPitchedHippedRoofY(
+        lx,
+        lz,
+        3.8,
+        3.8,
+        cupolaYBase,
+        1.25,
+        0.28,
+        0.48,
+        0.82
+      );
+      if (cupY !== null) return cupY;
+    }
+  }
+
+  if (prevY < roofBaseY - 0.42) return null;
+
+  if (def.roofType === 'flat_pergola') {
+    if (Math.abs(lx) <= halfW + 0.4 && Math.abs(lz) <= halfD + 0.4) {
+      return roofBaseY + 0.43;
+    }
+    return null;
+  }
+
+  if (def.roofType === 'flat_slate') {
+    if (Math.abs(lx) <= halfW + 0.18 && Math.abs(lz) <= halfD + 0.18) {
+      return roofBaseY + 0.79;
+    }
+    if (Math.abs(lx) <= halfW + 0.35 && Math.abs(lz) <= halfD + 0.35) {
+      return roofBaseY + 0.4;
+    }
+    return null;
+  }
+
+  return evalPitchedHippedRoofY(
+    lx,
+    lz,
+    def.width,
+    def.depth,
+    roofBaseY,
+    Math.min(2.15, Math.min(def.width, def.depth) * 0.26),
+    0.28,
+    0.48,
+    0.82
+  );
+}
+
+export function getLibraryC4RoofY(
+  wx: number,
+  wz: number,
+  prevY: number
+): number | null {
+  const cx = LIBRARY_C4_CENTER[0];
+  const cz = LIBRARY_C4_CENTER[1];
+  const R = LIBRARY_C4_RADIUS;
+  const dCup = Math.hypot(wx - (cx - 1.2), wz - (cz - 1.0));
+  if (prevY >= 14.2 && dCup <= 3.25) {
+    return 14.515 + 1.65 * Math.max(0, 1 - dCup / 3.2);
+  }
+  const dMain = Math.hypot(wx - cx, wz - cz);
+  if (prevY >= 10.65 && dMain <= R + 0.9) {
+    return 11.015 + 2.15 * Math.max(0, 1 - dMain / (R + 0.85));
+  }
+  return null;
+}
+
+export function getCampusSupportSurfaceAt(
+  wx: number,
+  wz: number,
+  prevY: number
+): { y: number; label: string | null } {
+  let bestY = 0;
+  let bestLabel: string | null = null;
+
+  const staticRoof = getBestStaticRoofAt(wx, wz, prevY);
+  if (staticRoof && staticRoof.y > bestY) {
+    bestY = staticRoof.y;
+    bestLabel = staticRoof.label;
+  }
+
+  const stRoof = getStadiumRoofAt(wx, wz, prevY);
+  if (stRoof && stRoof.y > bestY) {
+    bestY = stRoof.y;
+    bestLabel = `Mái vòm ${stRoof.stand.label}`;
+  }
+
+  const c4RoofY = getLibraryC4RoofY(wx, wz, prevY);
+  if (c4RoofY !== null && c4RoofY > bestY) {
+    bestY = c4RoofY;
+    bestLabel = 'Mái vòm Thư viện C4';
+  }
+
+  for (let i = 0; i < WALKABLE_BUILDINGS.length; i++) {
+    const def = WALKABLE_BUILDINGS[i];
+    const [lx, lz] = toLocal(wx, wz, def.center[0], def.center[1], def.rotationY);
+    const maxReach = Math.max(def.width, def.depth) + 3.5;
+    if (Math.abs(lx) > maxReach || Math.abs(lz) > maxReach) continue;
+
+    const mainY = getWalkableBuildingMainRoofY(def, lx, lz, prevY);
+    if (mainY !== null && mainY > bestY) {
+      bestY = mainY;
+      bestLabel = `Mái ${def.code}`;
+    }
+
+    const porticoY = getWalkableBuildingPorticoRoofY(def, lx, lz);
+    if (porticoY !== null && prevY >= porticoY - 0.42 && porticoY > bestY) {
+      bestY = porticoY;
+      bestLabel = `Mái sảnh ${def.code}`;
+    }
+  }
+
+  return { y: bestY, label: bestLabel };
+}
+
+function getCampusFlySupportSurfaceAt(wx: number, wz: number, prevY: number): number {
+  let bestY = getCampusSupportSurfaceAt(wx, wz, prevY).y;
+
+  // Stadium tiers & stairs
+  for (let si = 0; si < STADIUM_STANDS.length; si++) {
+    const stand = STADIUM_STANDS[si];
+    const lx = wx - STADIUM_CENTER_X;
+    const frontW = STADIUM_CENTER_Z + stand.frontLocalZ;
+    const ld = (wz - frontW) * stand.dirZ;
+    if (Math.abs(lx) <= stand.halfW && ld >= 0 && ld <= STAND_TOTAL_DEPTH) {
+      let sy = 0;
+      if (isInStairAisle(lx, 0.08)) {
+        sy = getStairRampY(ld);
+      } else if (ld >= STAND_FRONT_APRON) {
+        const tier = Math.max(
+          0,
+          Math.min(STAND_TIERS - 1, Math.floor((ld - STAND_FRONT_APRON) / STAND_TIER_DEPTH))
+        );
+        sy = getTierFloorY(tier);
+      }
+      if (prevY >= sy - 0.35 && sy > bestY) {
+        bestY = sy;
+      }
+    }
+  }
+
+  // Library C4 interior floor slabs
+  const c4x = LIBRARY_C4_CENTER[0];
+  const c4z = LIBRARY_C4_CENTER[1];
+  if (Math.hypot(wx - c4x, wz - c4z) <= LIBRARY_C4_RADIUS - 0.1) {
+    for (let f = 0; f < 3; f++) {
+      const sy = WORLD_PLINTH_H + f * WORLD_FLOOR_H;
+      if (f > 0 && wx >= c4x - 5.2 && wx <= c4x - 2.4 && wz >= c4z - 3.7 && wz <= c4z + 1.05) {
+        continue;
+      }
+      if (prevY >= sy - 0.35 && sy > bestY) {
+        bestY = sy;
+      }
+    }
+  }
+
+  // Walkable building floor slabs
+  for (let i = 0; i < WALKABLE_BUILDINGS.length; i++) {
+    const def = WALKABLE_BUILDINGS[i];
+    const [lx, lz] = toLocal(wx, wz, def.center[0], def.center[1], def.rotationY);
+    const layout = getBuildingLayout(def);
+    if (Math.abs(lx) <= layout.halfW && Math.abs(lz) <= layout.halfD) {
+      const hasStairs = def.stairSide !== 'none' && def.floors > 1;
+      for (let f = 0; f < def.floors; f++) {
+        if (
+          f > 0 &&
+          hasStairs &&
+          lx >= layout.stairMinX &&
+          lx <= layout.stairMaxX &&
+          lz < layout.corridorZMin - 0.05
+        ) {
+          continue;
+        }
+        const sy = WORLD_PLINTH_H + f * WORLD_FLOOR_H;
+        if (prevY >= sy - 0.35 && sy > bestY) {
+          bestY = sy;
+        }
+      }
+    }
+  }
+
+  return bestY;
+}
+
+function getCampusFlyOverheadCeilingAt(wx: number, wz: number, prevY: number): number | null {
+  let minCeil = Infinity;
+
+  const staticCeil = getStaticOverheadCeilingAt(wx, wz, prevY);
+  if (staticCeil !== null) minCeil = Math.min(minCeil, staticCeil);
+
+  const stCeil = getStadiumOverheadCeilingAt(wx, wz, prevY);
+  if (stCeil !== null) minCeil = Math.min(minCeil, stCeil);
+
+  // Library C4 slabs & cone roof
+  const c4x = LIBRARY_C4_CENTER[0];
+  const c4z = LIBRARY_C4_CENTER[1];
+  const dC4 = Math.hypot(wx - c4x, wz - c4z);
+  if (dC4 <= LIBRARY_C4_RADIUS + 0.85) {
+    const inStairHole =
+      wx >= c4x - 5.2 && wx <= c4x - 2.4 && wz >= c4z - 3.7 && wz <= c4z + 1.05;
+    for (let k = 1; k <= 3; k++) {
+      if (k < 3 && (inStairHole || dC4 > LIBRARY_C4_RADIUS)) continue;
+      const slabY = WORLD_PLINTH_H + k * WORLD_FLOOR_H - 0.12;
+      if (prevY + PLAYER_COLLISION_HEIGHT <= slabY + 0.12) {
+        minCeil = Math.min(minCeil, slabY);
+      }
+    }
+  }
+
+  // Walkable buildings floor slabs & roofs
+  for (let i = 0; i < WALKABLE_BUILDINGS.length; i++) {
+    const def = WALKABLE_BUILDINGS[i];
+    const [lx, lz] = toLocal(wx, wz, def.center[0], def.center[1], def.rotationY);
+    const layout = getBuildingLayout(def);
+    if (Math.abs(lx) <= layout.halfW + 0.35 && Math.abs(lz) <= layout.halfD + 0.35) {
+      const hasStairs = def.stairSide !== 'none' && def.floors > 1;
+      const inStairHole =
+        hasStairs &&
+        lx >= layout.stairMinX &&
+        lx <= layout.stairMaxX &&
+        lz < layout.corridorZMin - 0.05;
+
+      for (let k = 1; k <= def.floors; k++) {
+        if (k < def.floors && inStairHole) continue;
+        const slabY = WORLD_PLINTH_H + k * WORLD_FLOOR_H - 0.14;
+        if (prevY + PLAYER_COLLISION_HEIGHT <= slabY + 0.12) {
+          minCeil = Math.min(minCeil, slabY);
+        }
+      }
+    }
+    if (def.hasFrontPortico) {
+      const porticoY = getWalkableBuildingPorticoRoofY(def, lx, lz);
+      if (porticoY !== null) {
+        const under = porticoY - 0.35;
+        if (prevY + PLAYER_COLLISION_HEIGHT <= under + 0.12) {
+          minCeil = Math.min(minCeil, under);
+        }
+      }
+    }
+  }
+
+  return minCeil < Infinity ? minCeil : null;
 }
 
 const c4FloorCollidersCache = new Map<number, CampusCollider[]>();
@@ -1516,7 +1968,7 @@ function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
     }
   );
 
-  // 3. Curved perimeter bookshelves (smooth circular chain, ignoring small books)
+  // 3. Curved perimeter bookshelves (smooth circular chain)
   const shelfR = R - 0.82;
   for (let i = 0; i < 16; i++) {
     const ang = (i / 16) * Math.PI * 2;
@@ -1541,7 +1993,6 @@ function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
   }
 
   if (floorIdx === 0) {
-    // 4. Open East doorway jambs leaving 2.84m (>= 2.5m) completely clear
     cols.push(
       { id: 'c4-door-jamb-n', type: 'circle', x: cx + R - 0.15, z: cz - 1.68, radius: 0.24 },
       { id: 'c4-door-jamb-s', type: 'circle', x: cx + R - 0.15, z: cz + 1.68, radius: 0.24 },
@@ -1549,7 +2000,6 @@ function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
       { id: 'c4-door-leaf-s', type: 'circle', x: cx + R - 0.58, z: cz + 1.62, radius: 0.18 }
     );
 
-    // 5. Lab 1 (North) & Lab 2 (South) computer desks (no collision for monitors on top)
     [-4.3, 4.3].forEach((lz, labIdx) => {
       [-1.6, 0.8].forEach((dx, di) => {
         const deskCx = cx + 0.4 + dx;
@@ -1565,7 +2015,6 @@ function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
       });
     });
 
-    // 6. Librarian NPC at Information Desk
     cols.push({
       id: 'c4-librarian',
       type: 'circle',
@@ -1574,7 +2023,6 @@ function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
       radius: 0.32,
     });
   } else {
-    // 7. Floors 2 & 3 Reading Tables & tucked Chairs (no collision for desk lamps)
     cols.push(
       {
         id: `c4-f${floorIdx}-rtbl-0`,
@@ -1615,7 +2063,19 @@ function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
   return cols;
 }
 
-// Resolves Thư viện C4 (curved 3-story library centered at [-34, 31], East glass doorway >= 2.8m)
+const C4_CUPOLA_COLLIDER: CampusCollider[] = [
+  {
+    id: 'c4-roof-cupola-drum',
+    type: 'circle',
+    x: LIBRARY_C4_CENTER[0] - 1.2,
+    z: LIBRARY_C4_CENTER[1] - 1.0,
+    radius: 2.68,
+    minY: 11.4,
+    maxY: 14.55,
+  },
+];
+
+// Resolves Thư viện C4 (curved 3-story library centered at [-34, 31], East glass doorway >= 2.8m, plus cone roof!)
 function resolveLibraryC4Movement(
   prevX: number,
   prevY: number,
@@ -1632,23 +2092,73 @@ function resolveLibraryC4Movement(
   const nextDist = Math.hypot(targetX - cx, targetZ - cz);
   const maxR = LIBRARY_C4_RADIUS;
 
-  if (prevDist > maxR + 1.4 && nextDist > maxR + 0.8) {
+  if (prevDist > maxR + 1.6 && nextDist > maxR + 1.0) {
+    return null;
+  }
+
+  // Rooftop Cone & Cupola Mode
+  if (prevY >= 10.65) {
+    const resolvedRoof = resolvePlayerCollision(
+      targetX,
+      targetZ,
+      playerRadius,
+      C4_CUPOLA_COLLIDER,
+      {
+        minX: cx - maxR - 5,
+        maxX: cx + maxR + 5,
+        minZ: cz - maxR - 5,
+        maxZ: cz + maxR + 5,
+      },
+      prevY,
+      prevX,
+      prevZ
+    );
+    const c4RoofY = getLibraryC4RoofY(resolvedRoof.x, resolvedRoof.z, prevY);
+    if (c4RoofY !== null) {
+      let y = nextY;
+      let grounded = false;
+      if (y <= c4RoofY + 0.045) {
+        y = c4RoofY;
+        grounded = true;
+      }
+      return {
+        x: resolvedRoof.x,
+        y,
+        z: resolvedRoof.z,
+        surfaceY: c4RoofY,
+        grounded,
+        ceilingY: null,
+        inClosedRoom: false,
+        insideBuilding: false,
+        location: {
+          buildingId: 'bld-c4',
+          buildingCode: 'C4',
+          buildingName: 'Thư viện Trung tâm — Nhà C4 (3 tầng)',
+          floors: 3,
+          floor: 3,
+          roomName: 'Mái vòm Thư viện C4',
+          nearExit: false,
+        },
+      };
+    }
     return null;
   }
 
   // Real physical East doorway gap (z in [cz - 1.42, cz + 1.42] -> 2.84m wide) on Ground Floor
-  const inDoorGapNext = Math.abs(targetZ - cz) <= 1.42 && targetX > cx + 5.2;
-  const inDoorGapPrev = Math.abs(prevZ - cz) <= 1.42 && prevX > cx + 5.2;
-  const isInside = prevDist <= maxR + 0.02 || nextDist <= maxR - 0.05 || prevY > 0.35;
+  const inDoorGapNext = Math.abs(targetZ - cz) <= 1.42 && targetX > cx + 5.2 && prevY < 2.6;
+  const inDoorGapPrev = Math.abs(prevZ - cz) <= 1.42 && prevX > cx + 5.2 && prevY < 2.6;
+  const wasInside = prevDist <= maxR - 0.02 || (inDoorGapPrev && prevDist <= maxR + 0.45);
+  const canEnter = wasInside || inDoorGapNext;
 
-  if (!isInside && !inDoorGapNext && !inDoorGapPrev) {
-    if (nextDist < maxR + playerRadius) {
+  if (!canEnter) {
+    const outerPushR = maxR + playerRadius;
+    if (nextDist < outerPushR) {
       const len = Math.max(0.001, nextDist);
-      const pushR = maxR + playerRadius;
       return {
-        x: cx + ((targetX - cx) / len) * pushR,
+        x: cx + ((targetX - cx) / len) * outerPushR,
         y: Math.max(0, nextY),
-        z: cz + ((targetZ - cz) / len) * pushR,
+        z: cz + ((targetZ - cz) / len) * outerPushR,
+        surfaceY: 0,
         grounded: nextY <= 0.02,
         ceilingY: null,
         inClosedRoom: false,
@@ -1665,14 +2175,23 @@ function resolveLibraryC4Movement(
     Math.min(maxFloor, Math.floor((prevY - WORLD_PLINTH_H + 0.45) / WORLD_FLOOR_H))
   );
 
-  // Resolve interior furniture, columns, manager walls, shelves & door jambs with sliding
+  // Resolve interior furniture, columns, manager walls, shelves & door jambs with sub-stepping
   const floorCols = getLibraryC4FloorColliders(floorEst);
-  const resolved = resolvePlayerCollision(targetX, targetZ, playerRadius, floorCols, {
-    minX: cx - maxR - 3,
-    maxX: cx + maxR + 3,
-    minZ: cz - maxR - 3,
-    maxZ: cz + maxR + 3,
-  });
+  const resolved = resolvePlayerCollision(
+    targetX,
+    targetZ,
+    playerRadius,
+    floorCols,
+    {
+      minX: cx - maxR - 3,
+      maxX: cx + maxR + 3,
+      minZ: cz - maxR - 3,
+      maxZ: cz + maxR + 3,
+    },
+    prevY,
+    prevX,
+    prevZ
+  );
   let x = resolved.x;
   let z = resolved.z;
 
@@ -1694,7 +2213,7 @@ function resolveLibraryC4Movement(
   const dist = Math.hypot(x - cx, z - cz);
 
   if (!inEastDoorwayCorridor) {
-    if (prevDist <= maxR + 0.05 || prevY >= 0.35) {
+    if (wasInside) {
       const innerClampR = maxR - playerRadius - 0.14;
       if (dist > innerClampR && dist > 0.001) {
         x = cx + ((x - cx) / dist) * innerClampR;
@@ -1808,6 +2327,7 @@ function resolveLibraryC4Movement(
     x,
     y,
     z,
+    surfaceY,
     grounded,
     ceilingY: stillInside ? WORLD_PLINTH_H + (c4CeilingFloorIdx + 1) * WORLD_FLOOR_H - 0.35 : null,
     inClosedRoom: stillInside,
@@ -1824,6 +2344,116 @@ function resolveLibraryC4Movement(
         }
       : EMPTY_LOCATION,
   };
+}
+
+function enforceOtherBuildingsAndStaticColliders(
+  prevX: number,
+  prevY: number,
+  prevZ: number,
+  x: number,
+  z: number,
+  playerRadius: number,
+  staticColliders: CampusCollider[],
+  campusBounds: { minX: number; maxX: number; minZ: number; maxZ: number },
+  skipBuildingId?: string
+): { x: number; z: number } {
+  let rx = x;
+  let rz = z;
+
+  // 1. All static campus colliders (height-filtered & sub-stepped)
+  const statRes = resolvePlayerCollision(
+    rx,
+    rz,
+    playerRadius,
+    staticColliders,
+    campusBounds,
+    prevY,
+    prevX,
+    prevZ
+  );
+  rx = statRes.x;
+  rz = statRes.z;
+
+  // 2. Stadium stand solid exterior/tunnel/tier walls (when outside stadium solver)
+  if (skipBuildingId !== 'svd-all') {
+    const stCols = getStadiumWorldColliders();
+    const stRes = resolvePlayerCollision(
+      rx,
+      rz,
+      playerRadius,
+      stCols,
+      campusBounds,
+      prevY,
+      prevX,
+      prevZ
+    );
+    rx = stRes.x;
+    rz = stRes.z;
+  }
+
+  // 3. Library C4 round exterior wall / cupola (when not inside C4 solver)
+  if (skipBuildingId !== 'bld-c4') {
+    const cx = LIBRARY_C4_CENTER[0];
+    const cz = LIBRARY_C4_CENTER[1];
+    const dist = Math.hypot(rx - cx, rz - cz);
+    if (prevY < 11.04) {
+      const inDoorGap = Math.abs(rz - cz) <= 1.38 && rx > cx + 5.2 && prevY < 2.4;
+      if (!inDoorGap && dist < LIBRARY_C4_RADIUS + playerRadius && dist > 0.001) {
+        const push = LIBRARY_C4_RADIUS + playerRadius;
+        rx = cx + ((rx - cx) / dist) * push;
+        rz = cz + ((rz - cz) / dist) * push;
+      }
+    } else {
+      const cupRes = resolvePlayerCollision(
+        rx,
+        rz,
+        playerRadius,
+        C4_CUPOLA_COLLIDER,
+        campusBounds,
+        prevY,
+        prevX,
+        prevZ
+      );
+      rx = cupRes.x;
+      rz = cupRes.z;
+    }
+  }
+
+  // 4. Nearby Walkable Buildings (protects against clipping from adjacent/overlapping footprints)
+  for (let i = 0; i < WALKABLE_BUILDINGS.length; i++) {
+    const def = WALKABLE_BUILDINGS[i];
+    if (def.id === skipBuildingId) continue;
+    const reach = Math.hypot(def.width / 2, def.depth / 2) + playerRadius + 3.0;
+    if (Math.hypot(rx - def.center[0], rz - def.center[1]) > reach) continue;
+
+    const layout = getBuildingLayout(def);
+    const [plx, plz] = toLocal(prevX, prevZ, def.center[0], def.center[1], def.rotationY);
+    const [nlx, nlz] = toLocal(rx, rz, def.center[0], def.center[1], def.rotationY);
+    const cols =
+      prevY < WORLD_PLINTH_H + 1.8 && layout.floor1Colliders.length > 0
+        ? [...layout.floorColliders, ...layout.floor1Colliders]
+        : layout.floorColliders;
+    const localRes = resolvePlayerCollision(
+      nlx,
+      nlz,
+      playerRadius,
+      cols,
+      {
+        minX: -layout.halfW - 10,
+        maxX: layout.halfW + 10,
+        minZ: -layout.halfD - 10,
+        maxZ: layout.halfD + 10,
+      },
+      prevY,
+      plx,
+      plz
+    );
+    const [wx, wz] = toWorld(localRes.x, localRes.z, def.center[0], def.center[1], def.rotationY);
+    rx = wx;
+    rz = wz;
+  }
+
+  return { x: rx, z: rz };
 }
 
 export function resolveWorldBuildingMovement(
@@ -1849,11 +2479,34 @@ export function resolveWorldBuildingMovement(
     playerRadius,
     activeStairRef
   );
-  if (c4Res && c4Res.insideBuilding) {
-    return c4Res;
+  if (c4Res) {
+    const guarded = enforceOtherBuildingsAndStaticColliders(
+      prevX,
+      prevY,
+      prevZ,
+      c4Res.x,
+      c4Res.z,
+      playerRadius,
+      staticColliders,
+      campusBounds,
+      'bld-c4'
+    );
+    const roofSupport = c4Res.insideBuilding
+      ? c4Res.surfaceY
+      : getCampusSupportSurfaceAt(guarded.x, guarded.z, prevY).y;
+    const finalGroundY = Math.max(c4Res.surfaceY, roofSupport);
+    const y = nextY <= finalGroundY + 0.045 ? finalGroundY : c4Res.y;
+    return {
+      ...c4Res,
+      x: guarded.x,
+      z: guarded.z,
+      y,
+      surfaceY: finalGroundY,
+      grounded: nextY <= finalGroundY + 0.045,
+    };
   }
 
-  // 1b. Check Sân vận động ĐHHP South & North Grandstands (central tunnels, stairs, 6 seating tiers)
+  // 1b. Check Sân vận động ĐHHP South & North Grandstands (tunnels, stairs, 6 tiers, vaulted canopy roofs)
   const stadiumRes = resolveStadiumGrandstandMovement(
     prevX,
     prevY,
@@ -1864,10 +2517,31 @@ export function resolveWorldBuildingMovement(
     playerRadius
   );
   if (stadiumRes) {
-    return stadiumRes;
+    const guarded = enforceOtherBuildingsAndStaticColliders(
+      prevX,
+      prevY,
+      prevZ,
+      stadiumRes.x,
+      stadiumRes.z,
+      playerRadius,
+      staticColliders,
+      campusBounds,
+      'svd-all'
+    );
+    const support = getCampusSupportSurfaceAt(guarded.x, guarded.z, prevY).y;
+    const finalGroundY = Math.max(stadiumRes.surfaceY, support);
+    const y = nextY <= finalGroundY + 0.045 ? finalGroundY : stadiumRes.y;
+    return {
+      ...stadiumRes,
+      x: guarded.x,
+      z: guarded.z,
+      y,
+      surfaceY: finalGroundY,
+      grounded: nextY <= finalGroundY + 0.045,
+    };
   }
 
-  // 2. Find overlapping walkable building using separated wall & doorway colliders (NO monolithic outer box)
+  // 2. Find best matching walkable building (prefer already inside or directly on roof/portico)
   let matchedDef: WalkableBuildingDef | null = null;
   let matchedPrevLx = 0;
   let matchedPrevLz = 0;
@@ -1881,19 +2555,22 @@ export function resolveWorldBuildingMovement(
     const [plx, plz] = toLocal(prevX, prevZ, def.center[0], def.center[1], def.rotationY);
     const [nlx, nlz] = toLocal(targetX, targetZ, def.center[0], def.center[1], def.rotationY);
 
-    const margin = playerRadius + 0.45;
+    const margin = playerRadius + 0.6;
+    const frontMargin = def.hasFrontPortico ? 2.85 : 1.05;
     const prevIn =
-      Math.abs(plx) <= halfW + margin && plz >= -halfD - margin && plz <= halfD + 1.05;
+      Math.abs(plx) <= halfW + margin && plz >= -halfD - margin && plz <= halfD + frontMargin;
     const nextIn =
-      Math.abs(nlx) <= halfW + margin && nlz >= -halfD - margin && nlz <= halfD + 1.05;
+      Math.abs(nlx) <= halfW + margin && nlz >= -halfD - margin && nlz <= halfD + frontMargin;
 
     if (prevIn || nextIn) {
-      matchedDef = def;
-      matchedPrevLx = plx;
-      matchedPrevLz = plz;
-      matchedNextLx = nlx;
-      matchedNextLz = nlz;
-      break;
+      if (!matchedDef || (prevIn && Math.abs(plx) <= halfW && Math.abs(plz) <= halfD)) {
+        matchedDef = def;
+        matchedPrevLx = plx;
+        matchedPrevLz = plz;
+        matchedNextLx = nlx;
+        matchedNextLz = nlz;
+        if (prevIn && Math.abs(plx) <= halfW && plz <= halfD) break;
+      }
     }
   }
 
@@ -1901,9 +2578,89 @@ export function resolveWorldBuildingMovement(
     const layout = getBuildingLayout(matchedDef);
     const { halfW, halfD, corridorZMin, stairMinX, stairMaxX, stairMidX, stairTurnZ } =
       layout;
+    const roofBaseY = WORLD_PLINTH_H + matchedDef.floors * WORLD_FLOOR_H;
+
+    // 2a. Rooftop Perching & Walking Mode (Main roof, Cupola, or Front Portico Canopy!)
+    const prePorticoY = getWalkableBuildingPorticoRoofY(matchedDef, matchedNextLx, matchedNextLz);
+    const onMainRoof = prevY >= roofBaseY - 0.42;
+    const onPorticoRoof =
+      !onMainRoof &&
+      prePorticoY !== null &&
+      prevY >= prePorticoY - 0.42 &&
+      matchedPrevLz > halfD - 0.35;
+
+    if (onMainRoof || onPorticoRoof) {
+      const resolvedRoofLocal = resolvePlayerCollision(
+        matchedNextLx,
+        matchedNextLz,
+        playerRadius,
+        layout.floorColliders,
+        {
+          minX: -halfW - 6,
+          maxX: halfW + 6,
+          minZ: -halfD - 6,
+          maxZ: halfD + 6,
+        },
+        prevY,
+        matchedPrevLx,
+        matchedPrevLz
+      );
+      const lx = resolvedRoofLocal.x;
+      const lz = resolvedRoofLocal.z;
+      const [wxRaw, wzRaw] = toWorld(
+        lx,
+        lz,
+        matchedDef.center[0],
+        matchedDef.center[1],
+        matchedDef.rotationY
+      );
+      const guarded = enforceOtherBuildingsAndStaticColliders(
+        prevX,
+        prevY,
+        prevZ,
+        wxRaw,
+        wzRaw,
+        playerRadius,
+        staticColliders,
+        campusBounds,
+        matchedDef.id
+      );
+
+      const support = getCampusSupportSurfaceAt(guarded.x, guarded.z, prevY);
+      let y = nextY;
+      let grounded = false;
+      if (y <= support.y + 0.045) {
+        y = support.y;
+        grounded = true;
+      }
+
+      return {
+        x: guarded.x,
+        y,
+        z: guarded.z,
+        surfaceY: support.y,
+        grounded,
+        ceilingY: null,
+        inClosedRoom: false,
+        insideBuilding: false,
+        location:
+          support.label !== null
+            ? {
+                buildingId: matchedDef.id,
+                buildingCode: matchedDef.code,
+                buildingName: matchedDef.name,
+                floors: matchedDef.floors,
+                floor: onMainRoof ? matchedDef.floors : 1,
+                roomName: support.label,
+                nearExit: false,
+              }
+            : EMPTY_LOCATION,
+      };
+    }
+
+    // 2b. Interior & Courtyard Walking Mode
     const hasStairs = matchedDef.stairSide !== 'none' && matchedDef.floors > 1;
     const maxFloor = Math.max(0, matchedDef.floors - 1);
-
     const floorEst = Math.max(
       0,
       Math.min(maxFloor, Math.floor((prevY - WORLD_PLINTH_H + 0.45) / WORLD_FLOOR_H))
@@ -1911,11 +2668,11 @@ export function resolveWorldBuildingMovement(
     const floorBaseY = WORLD_PLINTH_H + floorEst * WORLD_FLOOR_H;
     const heightAboveFloor = prevY - floorBaseY;
 
-    // Detect if player is already past front balcony edge mid-air (jumping down to courtyard!)
-    const alreadyOffFrontBalcony = matchedPrevLz > halfD + 0.15 && prevY > 0.35;
+    // Only treat as vaulted-off upper balcony when genuinely at Floor 2+ elevation!
+    const alreadyOffFrontBalcony =
+      matchedPrevLz > halfD + 0.15 && prevY >= WORLD_PLINTH_H + WORLD_FLOOR_H - 0.45;
 
     if (!alreadyOffFrontBalcony) {
-      // Stairwell tracking & lane enforcement
       let clLx = matchedNextLx;
       let clLz = matchedNextLz;
 
@@ -1947,19 +2704,21 @@ export function resolveWorldBuildingMovement(
         }
       }
 
-      // Upper Floors (floorEst >= 1): front balcony railing blocks walking off unless player jumped (>= 0.45m)!
+      // Upper Floors (floorEst >= 1): front balcony railing blocks walking off unless jumped/vaulted
       const canVaultBalcony =
         floorEst >= 1 && (heightAboveFloor >= 0.45 || matchedPrevLz > halfD - 0.38);
       const frontLimitZ =
         floorEst === 0
-          ? halfD + 1.35
+          ? halfD + 3.2
           : canVaultBalcony
-          ? halfD + 1.8
-          : halfD - 0.14 - playerRadius;
+          ? halfD + 3.2
+          : halfD - 0.16 - playerRadius;
 
-      // Keep inside stairwell bounds cleanly if inside stairwell
       if (prevInStair || enteringStair) {
-        clLx = Math.max(stairMinX + playerRadius + 0.1, Math.min(stairMaxX - playerRadius - 0.1, clLx));
+        clLx = Math.max(
+          stairMinX + playerRadius + 0.1,
+          Math.min(stairMaxX - playerRadius - 0.1, clLx)
+        );
       }
 
       const activeColliders =
@@ -1973,18 +2732,26 @@ export function resolveWorldBuildingMovement(
         playerRadius,
         activeColliders,
         {
-          minX: -halfW - 2.5,
-          maxX: halfW + 2.5,
-          minZ: -halfD - 2.5,
+          minX: -halfW - 3.2,
+          maxX: halfW + 3.2,
+          minZ: -halfD - 3.2,
           maxZ: frontLimitZ,
-        }
+        },
+        prevY,
+        matchedPrevLx,
+        matchedPrevLz
       );
 
       let lx = resolvedLocal.x;
       const lz = resolvedLocal.z;
 
-      // Upper floors stay inside slab width; ground floor front corridor ends remain open for smooth corner walking
-      if (floorEst >= 1 && lz <= halfD) {
+      if (
+        floorEst >= 1 &&
+        lz <= halfD &&
+        Math.abs(matchedPrevLx) <= halfW &&
+        matchedPrevLz >= -halfD &&
+        matchedPrevLz <= halfD
+      ) {
         lx = Math.max(-halfW + playerRadius + 0.14, Math.min(halfW - playerRadius - 0.14, lx));
       }
 
@@ -1996,10 +2763,9 @@ export function resolveWorldBuildingMovement(
       let surfaceY = 0;
       let floorIdx = floorEst;
 
-      if (!onPlinthFootprint && floorEst === 0) {
+      if (!onPlinthFootprint) {
         surfaceY = 0;
       } else if (lz > halfD) {
-        // Front steps apron (0.24 -> 0.0 over 0.9m) or jumped over upper balcony (surfaceY = 0)
         if (floorEst === 0) {
           const stepT = Math.max(0, Math.min(1, (lz - halfD) / 0.9));
           surfaceY = WORLD_PLINTH_H * (1 - stepT);
@@ -2042,7 +2808,6 @@ export function resolveWorldBuildingMovement(
           );
         }
         surfaceY = WORLD_PLINTH_H + floorIdx * WORLD_FLOOR_H;
-        // Raise player feet naturally on Nhà A1 sample classroom wooden lecture podium
         if (
           matchedDef.id === 'bld-a1' &&
           floorIdx === 0 &&
@@ -2055,16 +2820,38 @@ export function resolveWorldBuildingMovement(
         }
       }
 
-      let y = nextY;
-      let grounded = false;
-      if (y <= surfaceY + 0.045) {
-        y = surfaceY;
-        grounded = true;
-      }
+      const [wxRaw, wzRaw] = toWorld(
+        lx,
+        lz,
+        matchedDef.center[0],
+        matchedDef.center[1],
+        matchedDef.rotationY
+      );
+      const guarded = enforceOtherBuildingsAndStaticColliders(
+        prevX,
+        prevY,
+        prevZ,
+        wxRaw,
+        wzRaw,
+        playerRadius,
+        staticColliders,
+        campusBounds,
+        matchedDef.id
+      );
 
-      const [wx, wz] = toWorld(lx, lz, matchedDef.center[0], matchedDef.center[1], matchedDef.rotationY);
       const insideNow =
         lz <= halfD + 0.05 && lz >= -halfD - 0.05 && Math.abs(lx) <= halfW + 0.05;
+      const staticRoofY = !insideNow
+        ? getCampusSupportSurfaceAt(guarded.x, guarded.z, prevY).y
+        : 0;
+      const finalSurfaceY = Math.max(surfaceY, staticRoofY);
+
+      let y = nextY;
+      let grounded = false;
+      if (y <= finalSurfaceY + 0.045) {
+        y = finalSurfaceY;
+        grounded = true;
+      }
 
       let roomName: string | null = null;
       if (insideNow) {
@@ -2093,9 +2880,10 @@ export function resolveWorldBuildingMovement(
       const ceilingFloorIdx = inStairNow ? Math.min(maxFloor, stairFlightIdx + 1) : floorIdx;
 
       return {
-        x: wx,
+        x: guarded.x,
         y,
-        z: wz,
+        z: guarded.z,
+        surfaceY: finalSurfaceY,
         grounded,
         ceilingY: insideNow
           ? WORLD_PLINTH_H + (ceilingFloorIdx + 1) * WORLD_FLOOR_H - 0.35
@@ -2115,10 +2903,52 @@ export function resolveWorldBuildingMovement(
           : EMPTY_LOCATION,
       };
     }
+
+    // Falling down outside upper front balcony: keep outward from lower facade!
+    const fallLz = Math.max(halfD + playerRadius, matchedNextLz);
+    const [fxRaw, fzRaw] = toWorld(
+      matchedNextLx,
+      fallLz,
+      matchedDef.center[0],
+      matchedDef.center[1],
+      matchedDef.rotationY
+    );
+    const guardedFall = enforceOtherBuildingsAndStaticColliders(
+      prevX,
+      prevY,
+      prevZ,
+      fxRaw,
+      fzRaw,
+      playerRadius,
+      staticColliders,
+      campusBounds,
+      matchedDef.id
+    );
+    const fallSupport = getCampusSupportSurfaceAt(guardedFall.x, guardedFall.z, prevY).y;
+    let fallY = nextY;
+    let fallGrounded = false;
+    if (fallY <= fallSupport + 0.045) {
+      fallY = fallSupport;
+      fallGrounded = true;
+    }
+    return {
+      x: guardedFall.x,
+      y: fallY,
+      z: guardedFall.z,
+      surfaceY: fallSupport,
+      grounded: fallGrounded,
+      ceilingY: null,
+      inClosedRoom: false,
+      insideBuilding: false,
+      location: EMPTY_LOCATION,
+    };
   }
 
-  // 3. Outside all walkable buildings (ground plaza or mid-air falling off balcony):
-  const resolvedOut = resolvePlayerCollision(
+  // 3. Outside all walkable buildings (plaza courtyard, static roofs, stadium domes, etc.):
+  const guardedOut = enforceOtherBuildingsAndStaticColliders(
+    prevX,
+    prevY,
+    prevZ,
     targetX,
     targetZ,
     playerRadius,
@@ -2126,21 +2956,77 @@ export function resolveWorldBuildingMovement(
     campusBounds
   );
 
+  const support = getCampusSupportSurfaceAt(guardedOut.x, guardedOut.z, prevY);
   let y = nextY;
   let grounded = false;
-  if (y <= 0) {
-    y = 0;
+  if (y <= support.y + 0.045) {
+    y = support.y;
     grounded = true;
   }
 
   return {
-    x: resolvedOut.x,
+    x: guardedOut.x,
     y,
-    z: resolvedOut.z,
+    z: guardedOut.z,
+    surfaceY: support.y,
     grounded,
     ceilingY: null,
     inClosedRoom: false,
     insideBuilding: false,
     location: EMPTY_LOCATION,
+  };
+}
+
+export function resolveWorldFlyMovement(
+  prevX: number,
+  prevY: number,
+  prevZ: number,
+  targetX: number,
+  nextY: number,
+  targetZ: number,
+  playerRadius: number,
+  staticColliders: CampusCollider[],
+  campusBounds: { minX: number; maxX: number; minZ: number; maxZ: number }
+): WorldFlyMoveResult {
+  const expandedBounds = {
+    minX: campusBounds.minX - 6,
+    maxX: campusBounds.maxX + 6,
+    minZ: campusBounds.minZ - 6,
+    maxZ: campusBounds.maxZ + 6,
+  };
+
+  const guarded = enforceOtherBuildingsAndStaticColliders(
+    prevX,
+    prevY,
+    prevZ,
+    targetX,
+    targetZ,
+    playerRadius,
+    staticColliders,
+    expandedBounds
+  );
+
+  let y = Math.min(68, Math.max(0, nextY));
+
+  // Prevent flying upward straight through ceilings, floor slabs, or roofs
+  const ceilY = getCampusFlyOverheadCeilingAt(guarded.x, guarded.z, prevY);
+  if (ceilY !== null && y + PLAYER_COLLISION_HEIGHT > ceilY) {
+    y = Math.max(prevY, ceilY - PLAYER_COLLISION_HEIGHT);
+  }
+
+  // Allow landing/perching smoothly onto roofs, canopies, stadium domes, or floor slabs below
+  const supportY = getCampusFlySupportSurfaceAt(guarded.x, guarded.z, prevY);
+  let grounded = false;
+  if (y <= supportY + 0.02) {
+    y = supportY;
+    grounded = true;
+  }
+
+  return {
+    x: guarded.x,
+    y,
+    z: guarded.z,
+    supportY,
+    grounded,
   };
 }

@@ -662,63 +662,177 @@ export const TREE_PLACEMENTS: TreePlacement[] = [
 
 export const CAMPUS_COLLIDERS: CampusCollider[] = [
   // South Perimeter Fence along Đường Phan Đăng Lưu (z = 114)
-  { id: 'fence-s-1', type: 'box', minX: -76, maxX: -67.8, minZ: 113.3, maxZ: 114.7 },
-  { id: 'fence-s-2', type: 'box', minX: -59.2, maxX: -29.8, minZ: 113.3, maxZ: 114.7 },
-  { id: 'fence-s-3', type: 'box', minX: -7, maxX: 46, minZ: 113.3, maxZ: 114.7 },
-  { id: 'fence-s-4', type: 'box', minX: 56, maxX: 82, minZ: 113.3, maxZ: 114.7 },
+  { id: 'fence-s-1', type: 'box', minX: -76, maxX: -67.8, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
+  { id: 'fence-s-2', type: 'box', minX: -59.2, maxX: -29.8, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
+  { id: 'fence-s-3', type: 'box', minX: -7, maxX: 46, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
+  { id: 'fence-s-4', type: 'box', minX: 56, maxX: 82, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
 
-  // Cổng C Pillars, Guardhouse & Smart Ticket Booth (x = -63.5)
-  { id: 'gate-c-l', type: 'box', minX: -68.1, maxX: -66.9, minZ: 113.2, maxZ: 114.8 },
-  { id: 'gate-c-r', type: 'box', minX: -60.1, maxX: -58.9, minZ: 113.2, maxZ: 114.8 },
-  { id: 'gate-c-booth', type: 'box', minX: -70.6, maxX: -67.4, minZ: 109.2, maxZ: 112.4 },
-  { id: 'col-ticket-booth-c', type: 'box', minX: -64.2, maxX: -62.8, minZ: 105.6, maxZ: 108.0 },
+  // Cổng C Pillars, Leaves, Guardhouse & Smart Ticket Booth (x = -63.5)
+  { id: 'gate-c-l', type: 'box', minX: -68.1, maxX: -66.9, minZ: 113.2, maxZ: 114.8, minY: 0, maxY: 3.55 },
+  { id: 'gate-c-r', type: 'box', minX: -60.1, maxX: -58.9, minZ: 113.2, maxZ: 114.8, minY: 0, maxY: 3.55 },
+  { id: 'gate-c-leaf-l', type: 'box', minX: -66.9, maxX: -66.6, minZ: 112.1, maxZ: 113.9, minY: 0, maxY: 2.25 },
+  { id: 'gate-c-leaf-r', type: 'box', minX: -60.4, maxX: -60.1, minZ: 112.1, maxZ: 113.9, minY: 0, maxY: 2.25 },
+  { id: 'gate-c-booth', type: 'box', minX: -70.6, maxX: -67.4, minZ: 109.2, maxZ: 112.4, minY: 0, maxY: 3.85 },
+  { id: 'col-ticket-booth-c', type: 'box', minX: -64.2, maxX: -62.8, minZ: 105.6, maxZ: 108.0, minY: 0, maxY: 2.8 },
 
-  // Phòng Bảo vệ Cổng Chính, Trạm lấy vé xe (-28.2, 101.5) & xe trong Bãi đỗ xe nửa Phải (hàng rào đơn sơ có thể bước qua, không chặn collider)
-  { id: 'col-phong-baove', type: 'box', minX: -40.5, maxX: -29.8, minZ: 108.0, maxZ: 112.5 },
-  { id: 'col-ticket-booth', type: 'box', minX: -30.4, maxX: -26.0, minZ: 100.7, maxZ: 102.3 },
-  { id: 'col-c-car-inside', type: 'box', minX: -32.4, maxX: -28.6, minZ: 75.1, maxZ: 76.9 },
-  { id: 'col-bike-row-1', type: 'box', minX: -33.7, maxX: -27.1, minZ: 80.15, maxZ: 82.25 },
-  { id: 'col-bike-row-2', type: 'box', minX: -33.7, maxX: -27.1, minZ: 85.15, maxZ: 87.25 },
-  { id: 'col-bike-row-3', type: 'box', minX: -33.7, maxX: -27.1, minZ: 89.75, maxZ: 91.85 },
+  // Phòng Bảo vệ Cổng Chính (-33.6, 110.2), 4 trụ mái che xanh & Trạm lấy vé xe (-28.2, 101.5)
+  { id: 'col-phong-baove', type: 'box', minX: -36.8, maxX: -30.4, minZ: 108.3, maxZ: 112.1, minY: 0, maxY: 3.2 },
+  ...[-40.0, -37.0].flatMap((px, xi) =>
+    [108.7, 111.7].map((pz, zi) => ({
+      id: `col-baove-post-${xi}-${zi}`,
+      type: 'circle' as const,
+      x: px,
+      z: pz,
+      radius: 0.1,
+      minY: 0,
+      maxY: 2.55,
+    }))
+  ),
+  { id: 'col-ticket-booth', type: 'box', minX: -29.5, maxX: -26.9, minZ: 100.8, maxZ: 102.2, minY: 0, maxY: 2.78 },
+  { id: 'col-ticket-post-n', type: 'circle', x: -28.2, z: 97.55, radius: 0.14, minY: 0, maxY: 4.1 },
+  { id: 'col-ticket-post-s', type: 'circle', x: -28.2, z: 105.45, radius: 0.14, minY: 0, maxY: 4.1 },
+  { id: 'col-c-car-inside', type: 'box', minX: -32.4, maxX: -28.6, minZ: 75.1, maxZ: 76.9, minY: 0, maxY: 1.32 },
+  { id: 'col-c-car-outside', type: 'box', minX: -44.4, maxX: -40.6, minZ: 97.6, maxZ: 99.4, minY: 0, maxY: 1.32 },
+  { id: 'col-bike-row-1', type: 'box', minX: -33.7, maxX: -27.1, minZ: 80.15, maxZ: 82.25, minY: 0, maxY: 0.92 },
+  { id: 'col-bike-row-2', type: 'box', minX: -33.7, maxX: -27.1, minZ: 85.15, maxZ: 87.25, minY: 0, maxY: 0.92 },
+  { id: 'col-bike-row-3', type: 'box', minX: -33.7, maxX: -27.1, minZ: 89.75, maxZ: 91.85, minY: 0, maxY: 0.92 },
 
-  // Cổng Chính (Cổng B) Wide A-frame Arch Side Wing Booths & Center Blue Globe Planter (x = -18)
-  { id: 'gate-b-wing-l', type: 'box', minX: -29.8, maxX: -24.2, minZ: 112.2, maxZ: 115.4 },
-  { id: 'gate-b-wing-r', type: 'box', minX: -11.8, maxX: -6.2, minZ: 112.2, maxZ: 115.4 },
-  { id: 'gate-b-globe', type: 'circle', x: -18, z: 111.2, radius: 1.5 },
-  // Central boulevard median planter islands (x = -18)
-  { id: 'median-1', type: 'box', minX: -18.6, maxX: -17.4, minZ: 80.0, maxZ: 102.0 },
-  { id: 'median-2', type: 'box', minX: -18.6, maxX: -17.4, minZ: 46.0, maxZ: 68.0 },
-  { id: 'median-3', type: 'box', minX: -18.6, maxX: -17.4, minZ: 8.0, maxZ: 30.0 },
-  { id: 'median-4', type: 'box', minX: -18.6, maxX: -17.4, minZ: -20.0, maxZ: 2.0 },
+  // Cổng Chính (Cổng B) Wide A-frame Arch Side Wing Booths, Iron Gates & Center Blue Globe Planter (x = -18)
+  { id: 'gate-b-wing-l', type: 'box', minX: -29.8, maxX: -24.2, minZ: 112.4, maxZ: 115.6, minY: 0, maxY: 3.05 },
+  { id: 'gate-b-wing-r', type: 'box', minX: -11.8, maxX: -6.2, minZ: 112.4, maxZ: 115.6, minY: 0, maxY: 3.05 },
+  { id: 'gate-b-leaf-l', type: 'box', minX: -24.4, maxX: -21.2, minZ: 113.2, maxZ: 113.6, minY: 0, maxY: 1.92 },
+  { id: 'gate-b-leaf-r', type: 'box', minX: -14.8, maxX: -11.6, minZ: 113.2, maxZ: 113.6, minY: 0, maxY: 1.92 },
+  { id: 'gate-b-arch-beam', type: 'box', minX: -23.7, maxX: -12.3, minZ: 113.5, maxZ: 114.5, minY: 4.6, maxY: 5.9 },
+  { id: 'gate-b-globe', type: 'circle', x: -18, z: 111.2, radius: 1.65, minY: 0, maxY: 2.25 },
+
+  // Central boulevard median planter islands (x = -18, low curbs can be jumped over)
+  { id: 'median-1', type: 'box', minX: -18.6, maxX: -17.4, minZ: 80.0, maxZ: 102.0, minY: 0, maxY: 0.32 },
+  { id: 'median-2', type: 'box', minX: -18.6, maxX: -17.4, minZ: 46.0, maxZ: 68.0, minY: 0, maxY: 0.32 },
+  { id: 'median-3', type: 'box', minX: -18.6, maxX: -17.4, minZ: 8.0, maxZ: 30.0, minY: 0, maxY: 0.32 },
+  { id: 'median-4', type: 'box', minX: -18.6, maxX: -17.4, minZ: -20.0, maxZ: 2.0, minY: 0, maxY: 0.32 },
 
   // Cổng A 4 Pillars, Guardhouse & Flanking Buildings (x = 51)
-  { id: 'gate-a-l', type: 'box', minX: 45.6, maxX: 46.8, minZ: 113.2, maxZ: 114.8 },
-  { id: 'gate-a-r', type: 'box', minX: 55.2, maxX: 56.4, minZ: 113.2, maxZ: 114.8 },
-  { id: 'gate-a-booth', type: 'box', minX: 56.2, maxX: 60.5, minZ: 108.5, maxZ: 112.5 },
-  { id: 'gate-a-nhaxe', type: 'box', minX: 65.0, maxX: 75.0, minZ: 107.5, maxZ: 113.0 },
+  { id: 'gate-a-l', type: 'box', minX: 45.7, maxX: 46.7, minZ: 113.4, maxZ: 114.6, minY: 0, maxY: 3.75 },
+  { id: 'gate-a-in-l', type: 'box', minX: 47.0, maxX: 48.0, minZ: 113.4, maxZ: 114.6, minY: 0, maxY: 3.75 },
+  { id: 'gate-a-in-r', type: 'box', minX: 54.0, maxX: 55.0, minZ: 113.4, maxZ: 114.6, minY: 0, maxY: 3.75 },
+  { id: 'gate-a-r', type: 'box', minX: 55.3, maxX: 56.3, minZ: 113.4, maxZ: 114.6, minY: 0, maxY: 3.75 },
+  { id: 'gate-a-booth', type: 'box', minX: 56.2, maxX: 60.2, minZ: 108.6, maxZ: 112.4, minY: 0, maxY: 3.9 },
+  { id: 'gate-a-nhaxe', type: 'box', minX: 65.1, maxX: 74.9, minZ: 107.6, maxZ: 112.8, minY: 0, maxY: 3.35 },
 
-  // Nhà xe ngoài trời & Biểu tượng sân (Walkable buildings handled dynamically in inWorldBuildings.ts)
-  { id: 'col-nhaxe-c1', type: 'box', minX: -73.0, maxX: -68.0, minZ: 85.5, maxZ: 104.5 },
-  { id: 'col-c3-fit', type: 'box', minX: -51.3, maxX: -49.7, minZ: 52.0, maxZ: 56.0 },
-  { id: 'col-nhaxe-c5', type: 'box', minX: -73.0, maxX: -68.0, minZ: -3.0, maxZ: 17.0 },
-  { id: 'col-c6-bay', type: 'circle', x: -22.4, z: 3, radius: 2.8 },
-  { id: 'col-c6-round', type: 'circle', x: -33.5, z: -9.5, radius: 2.1 },
-  { id: 'col-a-nhaxe', type: 'box', minX: 66.0, maxX: 75.0, minZ: 71.0, maxZ: 76.0 },
+  // Nhà xe ngoài trời & Biểu tượng sân
+  { id: 'col-nhaxe-c1', type: 'box', minX: -72.9, maxX: -68.1, minZ: 85.5, maxZ: 104.5, minY: 0, maxY: 2.82 },
+  { id: 'col-c3-fit', type: 'box', minX: -51.1, maxX: -49.9, minZ: 52.1, maxZ: 55.9, minY: 0, maxY: 1.75 },
+  { id: 'col-nhaxe-c5', type: 'box', minX: -72.9, maxX: -68.1, minZ: -3.0, maxZ: 17.0, minY: 0, maxY: 2.82 },
+  { id: 'col-c6-bay', type: 'box', minX: -22.45, maxX: -19.6, minZ: 0.2, maxZ: 5.8, minY: 0, maxY: 11.1 },
+  { id: 'col-c6-round', type: 'circle', x: -33.5, z: -9.5, radius: 2.1, minY: 0, maxY: 4.3 },
+  { id: 'col-a-nhaxe', type: 'box', minX: 66.2, maxX: 74.8, minZ: 71.1, maxZ: 75.9, minY: 0, maxY: 2.82 },
 
-  // Trung tâm GDQP-AN: Hàng rào bao quanh (chừa Cổng Phụ Nhà ăn z=-77.5..-72.5, Cổng Chính Tây z=-37.0..-29.5, Cổng Nam x=42.5..49.5, Cổng Bắc x=38.5..43.5)
-  { id: 'col-gdqp-fence-w-top', type: 'box', minX: 33.1, maxX: 33.9, minZ: -84.0, maxZ: -77.5 },
-  { id: 'col-gdqp-fence-wn', type: 'box', minX: 33.1, maxX: 33.9, minZ: -72.5, maxZ: -37.0 },
-  { id: 'col-gdqp-fence-ws', type: 'box', minX: 33.1, maxX: 33.9, minZ: -29.5, maxZ: -4.0 },
-  { id: 'col-gdqp-fence-e', type: 'box', minX: 77.6, maxX: 78.4, minZ: -84.0, maxZ: -4.0 },
-  { id: 'col-gdqp-fence-sw', type: 'box', minX: 33.5, maxX: 42.5, minZ: -4.4, maxZ: -3.6 },
-  { id: 'col-gdqp-fence-se', type: 'box', minX: 49.5, maxX: 78.0, minZ: -4.4, maxZ: -3.6 },
-  { id: 'col-gdqp-fence-nw', type: 'box', minX: 33.5, maxX: 38.5, minZ: -84.4, maxZ: -83.6 },
-  { id: 'col-gdqp-fence-ne', type: 'box', minX: 43.5, maxX: 78.0, minZ: -84.4, maxZ: -83.6 },
+  // Hành lang nối C5-C9-C8-C6 (trụ cột tại 3 cầu nối) & Ô cafe ngoài trời Căng tin Khu C
+  ...[
+    { wx: -52.3, span: 4.2 },
+    { wx: -41.7, span: 3.6 },
+    { wx: -31.6, span: 3.8 },
+  ].flatMap((b, bi) =>
+    [-b.span * 0.36, b.span * 0.36].flatMap((px, pi) =>
+      [-1.0, 1.0].map((pz, zi) => ({
+        id: `col-cbridge-${bi}-${pi}-${zi}`,
+        type: 'box' as const,
+        minX: b.wx + px - 0.12,
+        maxX: b.wx + px + 0.12,
+        minZ: 2.0 + pz - 0.12,
+        maxZ: 2.0 + pz + 0.12,
+        minY: 0,
+        maxY: 3.0,
+      }))
+    )
+  ),
+  ...[-2.8, 2.8].map((tz, i) => ({
+    id: `col-ctc-umb-${i}`,
+    type: 'circle' as const,
+    x: -48.6,
+    z: 32.5 + tz,
+    radius: 0.65,
+    minY: 0,
+    maxY: 2.32,
+  })),
 
-  // Các hạng mục sân GDQP (Kỳ đài thảm đỏ, Đội hình SV, Giàn phơi xà đơn, Bồn cau vua)
-  { id: 'col-gdqp-kydai', type: 'box', minX: 62.4, maxX: 65.2, minZ: -25.6, maxZ: -21.4 },
-  { id: 'col-gdqp-squad', type: 'box', minX: 52.6, maxX: 56.4, minZ: -25.4, maxZ: -21.6 },
-  { id: 'col-gdqp-rack', type: 'box', minX: 40.8, maxX: 42.6, minZ: -62.5, maxZ: -49.5 },
+  // Cây cảnh hình nón trước Nhà B3 (ZoneBEast)
+  ...[-2.2, 0.6, 10.4, 13.2].map((sx, idx) => ({
+    id: `col-b3-shrub-${idx}`,
+    type: 'circle' as const,
+    x: sx,
+    z: 100.3,
+    radius: 0.82,
+    minY: 0,
+    maxY: 1.95,
+  })),
+
+  // Trung tâm GDQP-AN: Hàng rào bao quanh (có maxY = 2.2m để bay/nhảy qua thoải mái)
+  { id: 'col-gdqp-fence-w-top', type: 'box', minX: 33.2, maxX: 33.8, minZ: -84.0, maxZ: -77.5, minY: 0, maxY: 2.2 },
+  { id: 'col-gdqp-fence-wn', type: 'box', minX: 33.2, maxX: 33.8, minZ: -72.5, maxZ: -37.0, minY: 0, maxY: 2.2 },
+  { id: 'col-gdqp-fence-ws', type: 'box', minX: 33.2, maxX: 33.8, minZ: -29.5, maxZ: -4.0, minY: 0, maxY: 2.2 },
+  { id: 'col-gdqp-fence-e', type: 'box', minX: 77.7, maxX: 78.3, minZ: -84.0, maxZ: -4.0, minY: 0, maxY: 2.2 },
+  { id: 'col-gdqp-fence-sw', type: 'box', minX: 33.5, maxX: 42.5, minZ: -4.3, maxZ: -3.7, minY: 0, maxY: 2.2 },
+  { id: 'col-gdqp-fence-se', type: 'box', minX: 49.5, maxX: 78.0, minZ: -4.3, maxZ: -3.7, minY: 0, maxY: 2.2 },
+  { id: 'col-gdqp-fence-nw', type: 'box', minX: 33.5, maxX: 38.5, minZ: -84.3, maxZ: -83.7, minY: 0, maxY: 2.2 },
+  { id: 'col-gdqp-fence-ne', type: 'box', minX: 43.5, maxX: 78.0, minZ: -84.3, maxZ: -83.7, minY: 0, maxY: 2.2 },
+
+  // Cổng Chính & Cổng Phụ GDQP, Hành lang mái đỏ & Nhà tập gấp nội vụ
+  { id: 'col-gdqp-plaque', type: 'box', minX: 33.25, maxX: 33.75, minZ: -43.0, maxZ: -38.0, minY: 0, maxY: 2.75 },
+  ...[-38.0, -31.8, -29.2].map((gz, i) => ({
+    id: `col-gdqp-gcol-${i}`,
+    type: 'box' as const,
+    minX: 33.2,
+    maxX: 33.8,
+    minZ: gz - 0.3,
+    maxZ: gz + 0.3,
+    minY: 0,
+    maxY: 3.85,
+  })),
+  { id: 'col-gdqp-gleaf', type: 'box', minX: 33.4, maxX: 33.6, minZ: -38.0, maxZ: -35.8, minY: 0, maxY: 2.0 },
+  ...[-77.4, -72.6].map((gz, i) => ({
+    id: `col-gdqp-sgcol-${i}`,
+    type: 'box' as const,
+    minX: 33.2,
+    maxX: 33.8,
+    minZ: gz - 0.3,
+    maxZ: gz + 0.3,
+    minY: 0,
+    maxY: 3.55,
+  })),
+  { id: 'col-gdqp-w1-l', type: 'box', minX: 44.3, maxX: 44.54, minZ: -52.32, maxZ: -52.08, minY: 0, maxY: 2.95 },
+  { id: 'col-gdqp-w1-r', type: 'box', minX: 45.86, maxX: 46.1, minZ: -52.32, maxZ: -52.08, minY: 0, maxY: 2.95 },
+  ...[-1.75, 1.75].flatMap((px, xi) =>
+    [-2.0, 2.0].map((pz, zi) => ({
+      id: `col-gdqp-wg-${xi}-${zi}`,
+      type: 'box' as const,
+      minX: 45.2 + px - 0.2,
+      maxX: 45.2 + px + 0.2,
+      minZ: -48.2 + pz - 0.2,
+      maxZ: -48.2 + pz + 0.2,
+      minY: 0,
+      maxY: 3.55,
+    }))
+  ),
+  { id: 'col-gdqp-w2-n', type: 'box', minX: 48.48, maxX: 48.72, minZ: -49.07, maxZ: -48.83, minY: 0, maxY: 2.95 },
+  { id: 'col-gdqp-w2-s', type: 'box', minX: 48.48, maxX: 48.72, minZ: -47.57, maxZ: -47.33, minY: 0, maxY: 2.95 },
+  ...[-2.6, 2.6].flatMap((px, xi) =>
+    [-2.6, 2.6].map((pz, zi) => ({
+      id: `col-gdqp-nv-${xi}-${zi}`,
+      type: 'circle' as const,
+      x: 70.5 + px,
+      z: -48.5 + pz,
+      radius: 0.24,
+      minY: 0,
+      maxY: 4.0,
+    }))
+  ),
+
+  // Các hạng mục sân GDQP (Kỳ đài bước lên được, Cột cờ, Đội hình SV, Giàn phơi xà đơn, Bồn cau vua)
+  { id: 'col-gdqp-kydai', type: 'box', minX: 62.5, maxX: 65.1, minZ: -25.6, maxZ: -21.4, minY: 0, maxY: 0.56 },
+  { id: 'col-gdqp-flagpole', type: 'circle', x: 64.2, z: -23.5, radius: 0.14, minY: 0, maxY: 9.3 },
+  { id: 'col-gdqp-squad', type: 'box', minX: 52.6, maxX: 56.4, minZ: -25.4, maxZ: -21.6, minY: 0, maxY: 1.55 },
+  { id: 'col-gdqp-rack', type: 'box', minX: 40.8, maxX: 42.6, minZ: -62.5, maxZ: -49.5, minY: 0, maxY: 2.8 },
   ...[-44.5, -27.5, -20.5, -13.5].map((pz, idx) => ({
     id: `col-gdqp-palm-${idx}`,
     type: 'box' as const,
@@ -726,21 +840,44 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
     maxX: 43.0,
     minZ: pz - 0.8,
     maxZ: pz + 0.8,
+    minY: 0,
+    maxY: 8.5,
   })),
 
-  // 2 Non-interior Sports Facilities (Stadium Grandstands handled dynamically in stadium.ts)
-  { id: 'col-be-boi', type: 'box', minX: -39.5, maxX: -26.5, minZ: -51.0, maxZ: -35.0 },
-  { id: 'col-nha-thidau', type: 'box', minX: 4.5, maxX: 19.5, minZ: -51.5, maxZ: -36.5 },
+  // Bể bơi ĐHHP (-33, -43), Nhà thi đấu Đa năng (12, -44) & Khu Sân Tennis (15, -73)
+  { id: 'col-be-boi', type: 'box', minX: -38.8, maxX: -27.2, minZ: -50.5, maxZ: -35.5, minY: 0, maxY: 2.5 },
+  { id: 'col-be-boi-stand', type: 'box', minX: -30.3, maxX: -27.5, minZ: -49.9, maxZ: -36.1, minY: 0, maxY: 3.7 },
+  { id: 'col-be-boi-t1', type: 'box', minX: -39.15, maxX: -37.55, minZ: -43.8, maxZ: -42.2, minY: 0, maxY: 4.9 },
+  { id: 'col-be-boi-t2', type: 'box', minX: -33.8, maxX: -32.2, minZ: -36.75, maxZ: -35.15, minY: 0, maxY: 4.9 },
+
+  { id: 'col-nha-thidau', type: 'box', minX: 5.5, maxX: 18.5, minZ: -50.8, maxZ: -37.2, minY: 0, maxY: 7.4 },
+  { id: 'col-nha-thidau-t1', type: 'circle', x: 6.4, z: -50.2, radius: 2.42, minY: 0, maxY: 7.83 },
+  { id: 'col-nha-thidau-t2', type: 'circle', x: 6.4, z: -37.8, radius: 2.42, minY: 0, maxY: 7.83 },
+
+  { id: 'col-tennis-net', type: 'box', minX: 7.2, maxX: 12.4, minZ: -73.12, maxZ: -72.88, minY: 0, maxY: 0.9 },
+  ...[-4.4, -1.5, 1.5, 4.4].flatMap((cx, xi) =>
+    [-6.1, 0, 6.1].map((cz, zi) => ({
+      id: `col-tennis-post-${xi}-${zi}`,
+      type: 'circle' as const,
+      x: 18.2 + cx,
+      z: -73.0 + cz,
+      radius: 0.11,
+      minY: 0,
+      maxY: 4.45,
+    }))
+  ),
 
   // Outdoor Fitness Stations on B8 courtyard
   ...OUTDOOR_FITNESS_COLLIDERS,
 
-  // Tree trunk colliders
+  // Tree trunk colliders (height-bounded so you can fly cleanly above treetops)
   ...TREE_PLACEMENTS.map((t) => ({
     id: `col-${t.id}`,
     type: 'circle' as const,
     x: t.x,
     z: t.z,
     radius: 0.48 * t.scale,
+    minY: 0,
+    maxY: 3.6 * t.scale,
   })),
 ];

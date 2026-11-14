@@ -23,6 +23,7 @@ import {
 } from '../../data/studentProfile';
 import {
   FacultyId,
+  GenderType,
   HeldItemType,
   OutfitType,
   QuestStep,
@@ -39,7 +40,12 @@ interface StudentCardModalProps {
   workoutsCompleted: number;
   unlockedBadges: string[];
   onChangeOutfit: (outfit: OutfitType) => void;
-  onUpdateProfileInfo: (name: string, classGroup: string, facultyId: FacultyId) => void;
+  onUpdateProfileInfo: (
+    name: string,
+    classGroup: string,
+    facultyId: FacultyId,
+    gender: GenderType
+  ) => void;
   onResetAll: () => void;
   onClose: () => void;
 }
@@ -70,6 +76,7 @@ export function StudentCardModal({
   const [draftName, setDraftName] = useState(profile.name);
   const [draftClassGroup, setDraftClassGroup] = useState(profile.classGroup ?? '');
   const [draftFaculty, setDraftFaculty] = useState<FacultyId>(profile.facultyId);
+  const [draftGender, setDraftGender] = useState<GenderType>(profile.gender);
   const [confirmReset, setConfirmReset] = useState(false);
 
   const faculty =
@@ -85,7 +92,7 @@ export function StudentCardModal({
   const handleSaveEdit = () => {
     const clean = draftName.trim();
     if (!clean) return;
-    onUpdateProfileInfo(clean, draftClassGroup.trim(), draftFaculty);
+    onUpdateProfileInfo(clean, draftClassGroup.trim(), draftFaculty, draftGender);
     setEditing(false);
   };
 
@@ -153,9 +160,22 @@ export function StudentCardModal({
               {/* Student Portrait Avatar Reflecting Current Outfit */}
               <div className="w-28 sm:w-32 shrink-0 flex flex-col items-center justify-center rounded-xl bg-gradient-to-b from-sky-50 to-stone-100 border border-stone-200 p-3">
                 <div className="relative w-16 h-20 flex flex-col items-center">
+                  {/* Long back hair for female portrait */}
+                  {profile.gender === 'female' && (
+                    <>
+                      <div className="absolute top-1.5 w-11 h-9 bg-[#1c1612] rounded-t-full rounded-b-md" />
+                      <div className="absolute top-0 right-3 w-2.5 h-2.5 rounded-full bg-rose-600 border border-white/60" />
+                    </>
+                  )}
                   {/* Head */}
-                  <div className="w-8 h-8 rounded-full bg-[#ecc09e] border-2 border-slate-900/15 relative overflow-hidden">
+                  <div className="w-8 h-8 rounded-full bg-[#ecc09e] border-2 border-slate-900/15 relative overflow-hidden z-[1]">
                     <div className="absolute top-0 inset-x-0 h-3.5 bg-[#1c1612] rounded-b-md" />
+                    {profile.gender === 'female' && (
+                      <>
+                        <div className="absolute bottom-1.5 left-1 w-1.5 h-1 rounded-full bg-rose-400/70" />
+                        <div className="absolute bottom-1.5 right-1 w-1.5 h-1 rounded-full bg-rose-400/70" />
+                      </>
+                    )}
                   </div>
                   {/* Dynamic Shirt Preview */}
                   <div
@@ -230,21 +250,51 @@ export function StudentCardModal({
                         />
                       </div>
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        Khoa chuyên ngành
-                      </label>
-                      <select
-                        value={draftFaculty}
-                        onChange={(e) => setDraftFaculty(e.target.value as FacultyId)}
-                        className="w-full px-3 py-1.5 rounded-lg border border-stone-300 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"
-                      >
-                        {FACULTIES.map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.fullName}
-                          </option>
-                        ))}
-                      </select>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          Khoa chuyên ngành
+                        </label>
+                        <select
+                          value={draftFaculty}
+                          onChange={(e) => setDraftFaculty(e.target.value as FacultyId)}
+                          className="w-full px-3 py-1.5 rounded-lg border border-stone-300 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        >
+                          {FACULTIES.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.fullName}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          Giới tính nhân vật
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {(
+                            [
+                              { id: 'male' as const, label: 'Nam' },
+                              { id: 'female' as const, label: 'Nữ' },
+                            ] as const
+                          ).map((g) => (
+                            <button
+                              key={g.id}
+                              type="button"
+                              onClick={() => setDraftGender(g.id)}
+                              className={`py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                                draftGender === g.id
+                                  ? g.id === 'female'
+                                    ? 'bg-rose-600 text-white border-rose-600'
+                                    : 'bg-sky-600 text-white border-sky-600'
+                                  : 'bg-white text-slate-700 border-stone-300 hover:bg-stone-100'
+                              }`}
+                            >
+                              {g.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                     <div className="flex items-center justify-end gap-2">
                       <button
@@ -253,6 +303,7 @@ export function StudentCardModal({
                           setDraftName(profile.name);
                           setDraftClassGroup(profile.classGroup ?? '');
                           setDraftFaculty(profile.facultyId);
+                          setDraftGender(profile.gender);
                           setEditing(false);
                         }}
                         className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-stone-200 cursor-pointer"
@@ -285,6 +336,7 @@ export function StudentCardModal({
                           setDraftName(profile.name);
                           setDraftClassGroup(profile.classGroup ?? '');
                           setDraftFaculty(profile.facultyId);
+                          setDraftGender(profile.gender);
                           setEditing(true);
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-slate-700 text-[11px] font-medium transition-colors cursor-pointer shrink-0"
@@ -295,6 +347,15 @@ export function StudentCardModal({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold border ${
+                          profile.gender === 'female'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-sky-50 text-sky-700 border-sky-200'
+                        }`}
+                      >
+                        {profile.gender === 'female' ? 'Nữ' : 'Nam'}
+                      </span>
                       {profile.classGroup && (
                         <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-300">
                           {profile.classGroup}

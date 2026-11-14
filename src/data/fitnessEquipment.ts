@@ -106,11 +106,14 @@ export const FITNESS_STATION_BY_ID = new Map<string, OutdoorFitnessStationDef>(
 export const OUTDOOR_FITNESS_COLLIDERS: CampusCollider[] =
   OUTDOOR_FITNESS_STATIONS.map((s) => ({
     id: `col-${s.id}`,
-    type: 'box',
-    minX: s.x - s.colliderHalfW,
-    maxX: s.x + s.colliderHalfW,
-    minZ: s.z - s.colliderHalfD,
-    maxZ: s.z + s.colliderHalfD,
+    type: 'obox',
+    x: s.x,
+    z: s.z,
+    halfW: s.colliderHalfW,
+    halfD: s.colliderHalfD,
+    rotationY: s.rotationY,
+    minY: 0,
+    maxY: 1.9,
   }));
 
 export const OUTDOOR_FITNESS_INTERACTABLES: WorldInteractable[] =

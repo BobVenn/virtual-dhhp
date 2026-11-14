@@ -43,9 +43,14 @@ interface RemoteSharedResources {
   eyeGeo: THREE.SphereGeometry;
   hairCapGeo: THREE.SphereGeometry;
   hairBackGeo: THREE.BoxGeometry;
+  femaleHairBackGeo: THREE.BoxGeometry;
+  femaleSideGeo: THREE.CapsuleGeometry;
+  ponytailGeo: THREE.CapsuleGeometry;
+  hairTieGeo: THREE.CylinderGeometry;
   shadowGeo: THREE.CircleGeometry;
   skinMat: THREE.MeshStandardMaterial;
   hairMat: THREE.MeshStandardMaterial;
+  hairTieMat: THREE.MeshStandardMaterial;
   shoeMat: THREE.MeshStandardMaterial;
   eyeMat: THREE.MeshStandardMaterial;
   backpackMat: THREE.MeshStandardMaterial;
@@ -78,9 +83,14 @@ function createRemoteSharedResources(): RemoteSharedResources {
     eyeGeo: new THREE.SphereGeometry(0.02, 6, 6),
     hairCapGeo: new THREE.SphereGeometry(0.178, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6),
     hairBackGeo: new THREE.BoxGeometry(0.23, 0.15, 0.07),
+    femaleHairBackGeo: new THREE.BoxGeometry(0.27, 0.28, 0.075),
+    femaleSideGeo: new THREE.CapsuleGeometry(0.042, 0.17, 4, 8),
+    ponytailGeo: new THREE.CapsuleGeometry(0.048, 0.2, 4, 8),
+    hairTieGeo: new THREE.CylinderGeometry(0.046, 0.046, 0.032, 8),
     shadowGeo: new THREE.CircleGeometry(0.36, 16),
     skinMat: new THREE.MeshStandardMaterial({ color: '#ecc09e', roughness: 0.62 }),
     hairMat: new THREE.MeshStandardMaterial({ color: '#1c1612', roughness: 0.85 }),
+    hairTieMat: new THREE.MeshStandardMaterial({ color: '#e11d48', roughness: 0.5 }),
     shoeMat: new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.55 }),
     eyeMat: new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.3 }),
     backpackMat: new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.85 }),
@@ -585,11 +595,43 @@ function RemotePlayerActor({
           material={shared.hairMat}
           position={[0, 1.61, -0.01]}
         />
-        <mesh
-          geometry={shared.hairBackGeo}
-          material={shared.hairMat}
-          position={[0, 1.55, -0.15]}
-        />
+        {player.gender === 'female' ? (
+          <>
+            <mesh
+              geometry={shared.femaleSideGeo}
+              material={shared.hairMat}
+              position={[-0.145, 1.54, 0.03]}
+            />
+            <mesh
+              geometry={shared.femaleSideGeo}
+              material={shared.hairMat}
+              position={[0.145, 1.54, 0.03]}
+            />
+            <mesh
+              geometry={shared.femaleHairBackGeo}
+              material={shared.hairMat}
+              position={[0, 1.51, -0.14]}
+            />
+            <mesh
+              geometry={shared.hairTieGeo}
+              material={shared.hairTieMat}
+              position={[0, 1.62, -0.19]}
+              rotation={[Math.PI / 2 - 0.35, 0, 0]}
+            />
+            <mesh
+              geometry={shared.ponytailGeo}
+              material={shared.hairMat}
+              position={[0, 1.49, -0.24]}
+              rotation={[0.35, 0, 0]}
+            />
+          </>
+        ) : (
+          <mesh
+            geometry={shared.hairBackGeo}
+            material={shared.hairMat}
+            position={[0, 1.55, -0.15]}
+          />
+        )}
       </group>
     </group>
   );
@@ -617,9 +659,14 @@ export function RemotePlayers({ players, quality }: RemotePlayersProps) {
       shared.eyeGeo.dispose();
       shared.hairCapGeo.dispose();
       shared.hairBackGeo.dispose();
+      shared.femaleHairBackGeo.dispose();
+      shared.femaleSideGeo.dispose();
+      shared.ponytailGeo.dispose();
+      shared.hairTieGeo.dispose();
       shared.shadowGeo.dispose();
       shared.skinMat.dispose();
       shared.hairMat.dispose();
+      shared.hairTieMat.dispose();
       shared.shoeMat.dispose();
       shared.eyeMat.dispose();
       shared.backpackMat.dispose();

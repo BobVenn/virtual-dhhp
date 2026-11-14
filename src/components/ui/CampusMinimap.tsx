@@ -67,17 +67,26 @@ export function CampusMinimap({
 
   return (
     <div className="pointer-events-auto rounded-xl bg-slate-950/88 text-white border border-white/15 shadow-xl overflow-hidden w-[112px] sm:w-[144px] md:w-[206px]">
-      <div className="flex items-center justify-between px-2 py-1 md:px-2.5 md:py-1.5 border-b border-white/10">
-        <span className="text-[10px] md:text-[11px] font-semibold tracking-tight text-slate-100 truncate">
-          Radar ĐHHP
+      <div className="flex items-center justify-between px-2 py-1 md:px-2.5 md:py-1.5 border-b border-white/10 gap-1">
+        <span className="inline-flex items-center gap-1.5 text-[10px] md:text-[11px] font-semibold tracking-tight text-slate-100 truncate">
+          <span className="truncate">Radar ĐHHP</span>
+          {remotePlayers.length > 0 && (
+            <span
+              title={`${remotePlayers.length} người chơi khác đang online (chấm vàng)`}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-400/60 text-[9px] font-bold text-yellow-300 tabular-nums shrink-0"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse" />
+              {remotePlayers.length}
+            </span>
+          )}
         </span>
         <button
           onClick={onOpenReferenceMap}
-          title="Xem sơ đồ chi tiết"
+          title="Mở bản đồ lớn & xem chấm vàng vị trí người khác"
           className="inline-flex items-center gap-1 text-[9px] md:text-[10px] font-medium text-amber-300 hover:text-amber-200 cursor-pointer shrink-0"
         >
           <MapIcon className="w-3 h-3" />
-          <span className="hidden md:inline">Sơ đồ</span>
+          <span className="hidden md:inline">Bản đồ</span>
         </button>
       </div>
 
@@ -260,7 +269,7 @@ export function CampusMinimap({
             );
           })}
 
-          {/* Real-time Online Friends Dots */}
+          {/* Real-time Online Friends Yellow Dots */}
           {remotePlayers.map((rp) => {
             const rx = toSvgX(rp.x);
             const ry = toSvgY(rp.z);
@@ -275,18 +284,35 @@ export function CampusMinimap({
                 onMouseEnter={() =>
                   setHoveredTarget({
                     label: `[${tag}] ${rp.name}`,
-                    hint: 'Click để dịch chuyển tới bạn bè',
+                    hint: 'Chấm vàng · Click để tới cạnh bạn',
                   })
                 }
                 onMouseLeave={() => setHoveredTarget(null)}
               >
                 <title>{`[${tag}] ${rp.name} — Click để tới gặp`}</title>
-                <circle r={4.8} fill="rgba(245, 158, 11, 0.32)" />
+                <circle r={7.2} fill="rgba(250, 204, 21, 0.34)">
+                  <animate
+                    attributeName="r"
+                    values="5.2;8.6;5.2"
+                    dur="1.8s"
+                    repeatCount="indefinite"
+                  />
+                  <animate
+                    attributeName="opacity"
+                    values="0.55;0.15;0.55"
+                    dur="1.8s"
+                    repeatCount="indefinite"
+                  />
+                </circle>
                 <circle
-                  r={2.9}
-                  fill="#fbbf24"
+                  r={4.2}
+                  fill="#ffffff"
+                />
+                <circle
+                  r={3.5}
+                  fill="#facc15"
                   stroke="#0f172a"
-                  strokeWidth={0.9}
+                  strokeWidth={0.85}
                 />
               </g>
             );
@@ -304,9 +330,21 @@ export function CampusMinimap({
           </g>
         </svg>
 
-        <div className="hidden md:flex items-center justify-between text-[9px] text-slate-300 mt-1 px-0.5">
-          <span>Click khu vực để dịch chuyển</span>
-          <span>Bắc ↑</span>
+        {/* Clear Legend: Local Cyan Arrow vs Yellow Player Dots */}
+        <div className="flex items-center justify-between gap-1 text-[9px] text-slate-300 mt-1 px-0.5">
+          <span className="inline-flex items-center gap-1 truncate">
+            <span className="w-2 h-2 rounded-full bg-sky-400 border border-white shrink-0" />
+            <span className="truncate">Bạn</span>
+          </span>
+          <span className="inline-flex items-center gap-1 truncate">
+            <span
+              className={`w-2 h-2 rounded-full bg-yellow-400 border border-slate-900 ring-1 ring-yellow-300/70 shrink-0 ${
+                remotePlayers.length > 0 ? 'animate-pulse' : ''
+              }`}
+            />
+            <span className="truncate">Người khác ({remotePlayers.length})</span>
+          </span>
+          <span className="hidden md:inline text-slate-400 shrink-0">Bắc ↑</span>
         </div>
 
         {/* Online Friends List & One-Click Teleport */}
@@ -317,7 +355,7 @@ export function CampusMinimap({
             className="w-full flex items-center justify-between gap-1 px-1.5 py-1 rounded-md bg-white/6 hover:bg-white/12 text-[10px] font-semibold text-slate-200 transition-colors cursor-pointer"
           >
             <span className="inline-flex items-center gap-1 truncate">
-              <Users className="w-3 h-3 text-amber-400 shrink-0" />
+              <Users className="w-3 h-3 text-yellow-400 shrink-0" />
               <span className="truncate">
                 Bạn online ({remotePlayers.length})
               </span>

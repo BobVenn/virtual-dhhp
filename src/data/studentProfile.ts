@@ -2,6 +2,7 @@ import { LANDMARKS } from './campusData';
 import {
   AchievementBadgeDef,
   FacultyId,
+  GenderType,
   HeldItemType,
   OutfitType,
   QuestStep,
@@ -206,6 +207,7 @@ export function createDefaultProfile(
     studentId: overrides?.studentId ?? generateStudentId(),
     name: overrides?.name ?? '',
     classGroup: overrides?.classGroup ?? '',
+    gender: overrides?.gender === 'female' ? 'female' : 'male',
     facultyId: overrides?.facultyId ?? 'cntt',
     outfit: overrides?.outfit ?? 'windbreaker',
     createdAt: overrides?.createdAt ?? Date.now(),
@@ -284,6 +286,9 @@ export function loadSavedProgress(): SavedProgressData | null {
         ? (parsed.playerPos as [number, number, number])
         : undefined;
 
+    const validGender: GenderType =
+      parsed.profile.gender === 'female' ? 'female' : 'male';
+
     return {
       profile: {
         studentId: parsed.profile.studentId || generateStudentId(),
@@ -292,6 +297,7 @@ export function loadSavedProgress(): SavedProgressData | null {
           typeof parsed.profile.classGroup === 'string'
             ? parsed.profile.classGroup.trim().slice(0, 24)
             : '',
+        gender: validGender,
         facultyId: validFaculty,
         outfit: validOutfit,
         createdAt: parsed.profile.createdAt ?? Date.now(),

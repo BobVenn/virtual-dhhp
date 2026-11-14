@@ -10,7 +10,10 @@ import {
 } from '../../data/campusData';
 import { CAMPUS_INTERACTABLES } from '../../data/interactables';
 import { WORKOUT_RUNTIME } from '../../data/fitnessEquipment';
-import { resolveWorldBuildingMovement } from '../../data/inWorldBuildings';
+import {
+  resolveWorldBuildingMovement,
+  resolveWorldFlyMovement,
+} from '../../data/inWorldBuildings';
 import { GUESTBOOK_HOTSPOTS } from '../../data/guestbook';
 import { NPC_RUNTIME_POSITIONS } from '../../data/npcs';
 import {
@@ -18,6 +21,7 @@ import {
   EmoteType,
   GamePhase,
   GameSettings,
+  GenderType,
   HeldItemType,
   InteriorLocationState,
   OutfitType,
@@ -36,6 +40,7 @@ interface StudentCharacterProps {
   gamePhase: GamePhase;
   settings: GameSettings;
   outfit: OutfitType;
+  gender: GenderType;
   localChatBubble?: string | null;
   localEmote?: EmoteType | null;
   startPreviewFocus: boolean;
@@ -83,6 +88,7 @@ export function StudentCharacter({
   gamePhase,
   settings,
   outfit,
+  gender,
   localChatBubble,
   localEmote,
   startPreviewFocus,
@@ -146,6 +152,7 @@ export function StudentCharacter({
   });
   const lastInteriorLocRef = useRef<InteriorLocationState>(EMPTY_LOCATION);
   const interactCooldownRef = useRef(0);
+  const supportYRef = useRef(0);
 
   const shadowTex = useMemo(() => getContactShadowTexture(), []);
   const castShad = settings.quality !== 'low' && !isMobileGpuDevice();
@@ -259,6 +266,8 @@ export function StudentCharacter({
       WORKOUT_RUNTIME.activeId = null;
       WORKOUT_RUNTIME.phase = 0;
       workoutPhaseRef.current = 0;
+      const prevY = playerPosRef.current.y;
+      const ceil = cameraInteriorHintRef.current.ceilingY;
       activeStairRef.current = { buildingId: null, flight: 0 };
       cameraInteriorHintRef.current = {
         insideBuilding: false,
@@ -274,7 +283,11 @@ export function StudentCharacter({
       }
       vyRef.current = 0;
       isGroundedRef.current = false;
-      playerPosRef.current.y = Math.min(66, Math.max(playerPosRef.current.y + 0.45, 1.8));
+      const liftY = Math.max(prevY + 0.45, 1.8);
+      playerPosRef.current.y = Math.min(
+        66,
+        ceil !== null ? Math.min(liftY, Math.max(prevY, ceil - 1.45)) : liftY
+      );
     } else if (!isFlying) {
       wasFlyingRef.current = false;
     }
@@ -349,6 +362,7 @@ export function StudentCharacter({
       workoutPhaseRef.current = 0;
       vyRef.current = 0;
       isGroundedRef.current = !isFlying;
+      supportYRef.current = ty;
       activeStairRef.current = { buildingId: null, flight: 0 };
       cameraInteriorHintRef.current = {
         insideBuilding: false,
@@ -461,13 +475,22 @@ export function StudentCharacter({
           68
         );
 
-        playerPosRef.current.set(
-          THREE.MathUtils.clamp(nextX, CAMPUS_BOUNDS.minX - 6, CAMPUS_BOUNDS.maxX + 6),
+        const flyRes = resolveWorldFlyMovement(
+          playerPosRef.current.x,
+          playerPosRef.current.y,
+          playerPosRef.current.z,
+          nextX,
           nextY,
-          THREE.MathUtils.clamp(nextZ, CAMPUS_BOUNDS.minZ - 6, CAMPUS_BOUNDS.maxZ + 6)
+          nextZ,
+          PLAYER_RADIUS,
+          CAMPUS_COLLIDERS,
+          CAMPUS_BOUNDS
         );
+
+        playerPosRef.current.set(flyRes.x, flyRes.y, flyRes.z);
+        supportYRef.current = flyRes.supportY;
         vyRef.current = 0;
-        isGroundedRef.current = nextY <= 0.02;
+        isGroundedRef.current = flyRes.grounded;
         cameraInteriorHintRef.current = {
           insideBuilding: false,
           ceilingY: null,
@@ -485,6 +508,7 @@ export function StudentCharacter({
           playFootstep(settings.soundEnabled, true);
         }
 
+        const wasGroundedBefore = isGroundedRef.current;
         let targetX = playerPosRef.current.x;
         let targetZ = playerPosRef.current.z;
 
@@ -536,9 +560,24 @@ export function StudentCharacter({
           CAMPUS_BOUNDS
         );
 
-        playerPosRef.current.set(res.x, res.y, res.z);
+        // Smooth downhill slope hugging on pitched roofs, ramps & stairs
+        let finalY = res.y;
+        let finalGrounded = res.grounded;
+        if (
+          wasGroundedBefore &&
+          vyRef.current <= 0 &&
+          !finalGrounded &&
+          finalY > res.surfaceY &&
+          playerPosRef.current.y - res.surfaceY <= 0.28
+        ) {
+          finalY = res.surfaceY;
+          finalGrounded = true;
+        }
 
-        if (res.grounded) {
+        playerPosRef.current.set(res.x, finalY, res.z);
+        supportYRef.current = res.surfaceY;
+
+        if (finalGrounded) {
           if (!isGroundedRef.current && vyRef.current < -3.5) {
             playFootstep(settings.soundEnabled, true);
           }
@@ -575,7 +614,7 @@ export function StudentCharacter({
     }
 
     if (shadowMeshRef.current) {
-      const alt = Math.max(0, playerPosRef.current.y);
+      const alt = Math.max(0, playerPosRef.current.y - supportYRef.current);
       shadowMeshRef.current.position.y = -alt + 0.025;
       const mat = shadowMeshRef.current.material as THREE.MeshBasicMaterial;
       mat.opacity = Math.max(0.12, 0.78 - alt * 0.055);
@@ -843,10 +882,11 @@ export function StudentCharacter({
     const pz = playerPosRef.current.z;
 
     // Only show [E] interaction prompts when the player has landed (not in flight mode)
-    if (!isFlying && py < 4.5) {
+    if (!isFlying) {
       let closestDistSq = Infinity;
       for (let i = 0; i < LANDMARKS.length; i++) {
         const lm = LANDMARKS[i];
+        if (Math.abs(py - lm.interactPosition[1]) > 2.4) continue;
         const dx = px - lm.interactPosition[0];
         const dz = pz - lm.interactPosition[2];
         const dSq = dx * dx + dz * dz;
@@ -856,28 +896,30 @@ export function StudentCharacter({
         }
       }
 
-      const npcInteractRadiusSq = 3.25 * 3.25;
-      let closestNpcDistSq = Infinity;
-      for (let i = 0; i < NPC_RUNTIME_POSITIONS.length; i++) {
-        const npcPos = NPC_RUNTIME_POSITIONS[i];
-        const dx = px - npcPos.x;
-        const dz = pz - npcPos.z;
-        const dSq = dx * dx + dz * dz;
-        if (dSq <= npcInteractRadiusSq && dSq < closestNpcDistSq) {
-          closestNpcDistSq = dSq;
-          closestNpcId = npcPos.id;
+      if (py < 2.2) {
+        const npcInteractRadiusSq = 3.25 * 3.25;
+        let closestNpcDistSq = Infinity;
+        for (let i = 0; i < NPC_RUNTIME_POSITIONS.length; i++) {
+          const npcPos = NPC_RUNTIME_POSITIONS[i];
+          const dx = px - npcPos.x;
+          const dz = pz - npcPos.z;
+          const dSq = dx * dx + dz * dz;
+          if (dSq <= npcInteractRadiusSq && dSq < closestNpcDistSq) {
+            closestNpcDistSq = dSq;
+            closestNpcId = npcPos.id;
+          }
         }
-      }
 
-      let closestGbDistSq = Infinity;
-      for (let i = 0; i < GUESTBOOK_HOTSPOTS.length; i++) {
-        const spot = GUESTBOOK_HOTSPOTS[i];
-        const dx = px - spot.position[0];
-        const dz = pz - spot.position[2];
-        const dSq = dx * dx + dz * dz;
-        if (dSq <= spot.radius * spot.radius && dSq < closestGbDistSq) {
-          closestGbDistSq = dSq;
-          closestGuestbookId = spot.id;
+        let closestGbDistSq = Infinity;
+        for (let i = 0; i < GUESTBOOK_HOTSPOTS.length; i++) {
+          const spot = GUESTBOOK_HOTSPOTS[i];
+          const dx = px - spot.position[0];
+          const dz = pz - spot.position[2];
+          const dSq = dx * dx + dz * dz;
+          if (dSq <= spot.radius * spot.radius && dSq < closestGbDistSq) {
+            closestGbDistSq = dSq;
+            closestGuestbookId = spot.id;
+          }
         }
       }
     }
@@ -1356,13 +1398,50 @@ export function StudentCharacter({
             <sphereGeometry args={[0.178, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
             <meshStandardMaterial color="#1c1612" roughness={0.86} />
           </mesh>
+          {gender === 'female' ? (
+            <>
+              {/* Soft Cheek Blush */}
+              <mesh position={[-0.095, -0.032, 0.142]} scale={[1.2, 0.65, 0.5]}>
+                <sphereGeometry args={[0.024, 6, 6]} />
+                <meshStandardMaterial color="#f472b6" roughness={0.75} />
+              </mesh>
+              <mesh position={[0.095, -0.032, 0.142]} scale={[1.2, 0.65, 0.5]}>
+                <sphereGeometry args={[0.024, 6, 6]} />
+                <meshStandardMaterial color="#f472b6" roughness={0.75} />
+              </mesh>
+              {/* Side Framing Locks */}
+              <mesh position={[-0.148, -0.04, 0.035]} castShadow={castShad}>
+                <capsuleGeometry args={[0.045, 0.19, 4, 8]} />
+                <meshStandardMaterial color="#1c1612" roughness={0.86} />
+              </mesh>
+              <mesh position={[0.148, -0.04, 0.035]} castShadow={castShad}>
+                <capsuleGeometry args={[0.045, 0.19, 4, 8]} />
+                <meshStandardMaterial color="#1c1612" roughness={0.86} />
+              </mesh>
+              {/* Long Back Curtain Hair */}
+              <mesh position={[0, -0.08, -0.14]} castShadow={castShad}>
+                <boxGeometry args={[0.28, 0.3, 0.08]} />
+                <meshStandardMaterial color="#1c1612" roughness={0.86} />
+              </mesh>
+              {/* Crimson Hair Tie & Flowing Ponytail */}
+              <mesh position={[0, 0.03, -0.195]} rotation={[Math.PI / 2 - 0.35, 0, 0]}>
+                <cylinderGeometry args={[0.048, 0.048, 0.035, 10]} />
+                <meshStandardMaterial color="#e11d48" roughness={0.5} />
+              </mesh>
+              <mesh position={[0, -0.1, -0.25]} rotation={[0.35, 0, 0]} castShadow={castShad}>
+                <capsuleGeometry args={[0.052, 0.22, 6, 10]} />
+                <meshStandardMaterial color="#1c1612" roughness={0.86} />
+              </mesh>
+            </>
+          ) : (
             <mesh position={[0, 0.01, -0.145]} castShadow={castShad}>
               <boxGeometry args={[0.24, 0.16, 0.07]} />
               <meshStandardMaterial color="#1c1612" roughness={0.86} />
             </mesh>
-          </group>
+          )}
         </group>
       </group>
+    </group>
     </group>
   );
 }

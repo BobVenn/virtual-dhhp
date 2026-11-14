@@ -18,17 +18,20 @@ import {
   HPUNI_CREST_URL,
   UNIFORM_OUTFITS,
 } from '../../data/studentProfile';
-import { FacultyId, OutfitType, SavedProgressData } from '../../types/campus';
+import { FacultyId, GenderType, OutfitType, SavedProgressData } from '../../types/campus';
 
 interface StartScreenProps {
   savedProgress: SavedProgressData | null;
   previewOutfit: OutfitType;
+  previewGender: GenderType;
   isCreatingCard: boolean;
   onPreviewOutfitChange: (outfit: OutfitType) => void;
+  onPreviewGenderChange: (gender: GenderType) => void;
   onSetCreatingCard: (creating: boolean) => void;
   onCreateStudentCard: (params: {
     name: string;
     classGroup?: string;
+    gender: GenderType;
     facultyId: FacultyId;
     outfit: OutfitType;
   }) => void;
@@ -41,8 +44,10 @@ interface StartScreenProps {
 export function StartScreen({
   savedProgress,
   previewOutfit,
+  previewGender,
   isCreatingCard,
   onPreviewOutfitChange,
+  onPreviewGenderChange,
   onSetCreatingCard,
   onCreateStudentCard,
   onContinueSaved,
@@ -74,6 +79,7 @@ export function StartScreen({
     onCreateStudentCard({
       name: trimmed,
       classGroup: classInput.trim() || undefined,
+      gender: previewGender,
       facultyId,
       outfit: previewOutfit,
     });
@@ -136,6 +142,15 @@ export function StartScreen({
                   {savedProgress.profile.name}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span
+                    className={`px-2 py-0.5 rounded font-semibold border ${
+                      savedProgress.profile.gender === 'female'
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : 'bg-sky-50 text-sky-700 border-sky-200'
+                    }`}
+                  >
+                    {savedProgress.profile.gender === 'female' ? 'Nữ' : 'Nam'}
+                  </span>
                   {savedProgress.profile.classGroup && (
                     <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold border border-amber-300">
                       {savedProgress.profile.classGroup}
@@ -303,6 +318,62 @@ export function StartScreen({
                 placeholder="Ví dụ: K24 CNTT"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-600"
               />
+            </div>
+          </div>
+
+          {/* Gender Selector (Nam / Nữ) */}
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="text-xs font-semibold text-slate-800">
+                Giới tính nhân vật (Nam / Nữ)
+              </span>
+              <span className="text-[10px] font-medium text-sky-700 hidden md:inline">
+                Đổi kiểu tóc 3D ngay →
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  {
+                    id: 'male' as const,
+                    label: 'Nam',
+                    desc: 'Tóc ngắn gọn gàng',
+                    activeClass: 'border-sky-600 bg-sky-50 text-sky-950 shadow-sm',
+                    dotClass: 'bg-sky-600',
+                  },
+                  {
+                    id: 'female' as const,
+                    label: 'Nữ',
+                    desc: 'Tóc dài buộc đuôi ngựa',
+                    activeClass: 'border-rose-500 bg-rose-50 text-rose-950 shadow-sm',
+                    dotClass: 'bg-rose-500',
+                  },
+                ] as const
+              ).map((g) => {
+                const active = previewGender === g.id;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => onPreviewGenderChange(g.id)}
+                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                      active
+                        ? g.activeClass
+                        : 'border-stone-200 bg-white text-slate-700 hover:border-stone-300'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold leading-tight">{g.label}</div>
+                      <div className="text-[10px] text-slate-500 truncate">{g.desc}</div>
+                    </div>
+                    <span
+                      className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${
+                        active ? `${g.dotClass} border-white shadow` : 'border-stone-300 bg-white'
+                      }`}
+                    />
+                  </button>
+                );
+              })}
             </div>
           </div>
 

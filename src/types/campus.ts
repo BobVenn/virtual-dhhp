@@ -35,6 +35,8 @@ export type OutfitType =
   | 'windbreaker'
   | 'military';
 
+export type GenderType = 'male' | 'female';
+
 export type EmoteType = 'wave' | 'celebrate' | 'heart';
 
 export type FacultyId =
@@ -51,6 +53,7 @@ export interface StudentProfile {
   studentId: string;
   name: string;
   classGroup?: string;
+  gender: GenderType;
   facultyId: FacultyId;
   outfit: OutfitType;
   createdAt: number;
@@ -134,6 +137,8 @@ export interface AABBCollider {
   maxX: number;
   minZ: number;
   maxZ: number;
+  minY?: number;
+  maxY?: number;
 }
 
 export interface CircleCollider {
@@ -142,9 +147,23 @@ export interface CircleCollider {
   x: number;
   z: number;
   radius: number;
+  minY?: number;
+  maxY?: number;
 }
 
-export type CampusCollider = AABBCollider | CircleCollider;
+export interface OrientedBoxCollider {
+  id: string;
+  type: 'obox';
+  x: number;
+  z: number;
+  halfW: number;
+  halfD: number;
+  rotationY: number;
+  minY?: number;
+  maxY?: number;
+}
+
+export type CampusCollider = AABBCollider | CircleCollider | OrientedBoxCollider;
 
 export interface CampusMemory {
   id: string;
@@ -260,6 +279,7 @@ export interface RemotePlayerState {
   id: string;
   name: string;
   classGroup?: string;
+  gender: GenderType;
   facultyId: FacultyId;
   outfit: OutfitType;
   x: number;

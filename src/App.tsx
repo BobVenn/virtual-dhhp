@@ -46,6 +46,7 @@ import {
   FacultyId,
   GamePhase,
   GameSettings,
+  GenderType,
   HeldItemType,
   InteriorLocationState,
   LandmarkData,
@@ -123,6 +124,9 @@ export default function App() {
   );
   const [previewOutfit, setPreviewOutfit] = useState<OutfitType>(
     () => savedProgress?.profile.outfit ?? 'windbreaker'
+  );
+  const [previewGender, setPreviewGender] = useState<GenderType>(
+    () => savedProgress?.profile.gender ?? 'male'
   );
   const [profileOpen, setProfileOpen] = useState(false);
 
@@ -230,6 +234,7 @@ export default function App() {
   const latestSyncMetaRef = useRef({
     name: profile.name,
     classGroup: profile.classGroup,
+    gender: profile.gender,
     facultyId: profile.facultyId,
     outfit: profile.outfit,
     isFlying,
@@ -237,6 +242,7 @@ export default function App() {
   latestSyncMetaRef.current = {
     name: profile.name,
     classGroup: profile.classGroup,
+    gender: profile.gender,
     facultyId: profile.facultyId,
     outfit: profile.outfit,
     isFlying,
@@ -292,6 +298,7 @@ export default function App() {
       {
         name: meta.name,
         classGroup: meta.classGroup,
+        gender: meta.gender,
         facultyId: meta.facultyId,
         outfit: meta.outfit,
         x: pos.x,
@@ -321,6 +328,7 @@ export default function App() {
       multiplayerClient.syncLocalPlayer({
         name: m.name,
         classGroup: m.classGroup,
+        gender: m.gender,
         facultyId: m.facultyId,
         outfit: m.outfit,
         x: p.x,
@@ -337,13 +345,14 @@ export default function App() {
     };
   }, [isInWorldSession]);
 
-  // Immediate sync when outfit, name, classGroup, faculty, or flight state changes
+  // Immediate sync when outfit, gender, name, classGroup, faculty, or flight state changes
   useEffect(() => {
     if (!isInWorldSession) return;
     const p = playerPosRef.current;
     multiplayerClient.syncLocalPlayer({
       name: profile.name,
       classGroup: profile.classGroup,
+      gender: profile.gender,
       facultyId: profile.facultyId,
       outfit: profile.outfit,
       x: p.x,
@@ -357,6 +366,7 @@ export default function App() {
     isInWorldSession,
     profile.classGroup,
     profile.facultyId,
+    profile.gender,
     profile.name,
     profile.outfit,
   ]);
@@ -904,11 +914,13 @@ export default function App() {
     ({
       name,
       classGroup,
+      gender,
       facultyId,
       outfit,
     }: {
       name: string;
       classGroup?: string;
+      gender: GenderType;
       facultyId: FacultyId;
       outfit: OutfitType;
     }) => {
@@ -916,6 +928,7 @@ export default function App() {
       const nextProfile = createDefaultProfile({
         name,
         classGroup,
+        gender,
         facultyId,
         outfit,
       });
@@ -924,6 +937,7 @@ export default function App() {
 
       setProfile(nextProfile);
       setPreviewOutfit(outfit);
+      setPreviewGender(gender);
       setQuestStep(1);
       setHasStudentCard(false);
       setJustReceivedCard(false);
@@ -976,6 +990,7 @@ export default function App() {
       prevBadgesRef.current = new Set(savedProgress.unlockedBadges);
       setProfile(savedProgress.profile);
       setPreviewOutfit(savedProgress.profile.outfit);
+      setPreviewGender(savedProgress.profile.gender);
       setQuestStep(savedProgress.questStep);
       setHasStudentCard(savedProgress.hasStudentCard);
       setVisitedIds(new Set(savedProgress.visitedIds));
@@ -1004,6 +1019,7 @@ export default function App() {
     setSavedProgress(null);
     setProfile(createDefaultProfile({ name: 'Tân sinh viên' }));
     setPreviewOutfit('windbreaker');
+    setPreviewGender('male');
     setQuestStep(1);
     setHasStudentCard(false);
     setJustReceivedCard(false);
@@ -1038,14 +1054,21 @@ export default function App() {
   );
 
   const handleUpdateProfileInfo = useCallback(
-    (name: string, classGroup: string, facultyId: FacultyId) => {
+    (
+      name: string,
+      classGroup: string,
+      facultyId: FacultyId,
+      gender: GenderType
+    ) => {
       playUiClick(settings.soundEnabled);
       setProfile((prev) => ({
         ...prev,
         name,
         classGroup: classGroup || undefined,
         facultyId,
+        gender,
       }));
+      setPreviewGender(gender);
       showNotice('Đã cập nhật thông tin Thẻ Sinh Viên!', 'info');
     },
     [settings.soundEnabled, showNotice]
@@ -1173,8 +1196,9 @@ export default function App() {
     setRefMapOpen(false);
     setIsCreatingCard(false);
     setPreviewOutfit(profile.outfit);
+    setPreviewGender(profile.gender);
     setGamePhase('start');
-  }, [buildSaveSnapshot, profile.outfit, settings.soundEnabled]);
+  }, [buildSaveSnapshot, profile.gender, profile.outfit, settings.soundEnabled]);
 
   const handleTeleportToLandmark = useCallback(
     (landmark: LandmarkData) => {
@@ -1348,6 +1372,7 @@ export default function App() {
   const isActiveGameplay =
     gamePhase === 'playing' && !settingsOpen && !refMapOpen && !profileOpen;
   const activeOutfit = gamePhase === 'start' ? previewOutfit : profile.outfit;
+  const activeGender = gamePhase === 'start' ? previewGender : profile.gender;
   const startPreviewFocus =
     gamePhase === 'start' &&
     (isCreatingCard || !savedProgress) &&
@@ -1376,6 +1401,7 @@ export default function App() {
         gamePhase={gamePhase}
         settings={settings}
         outfit={activeOutfit}
+        gender={activeGender}
         localChatBubble={localChatBubble}
         localEmote={localEmote}
         photoMode={photoMode}
@@ -1411,8 +1437,10 @@ export default function App() {
         <StartScreen
           savedProgress={savedProgress}
           previewOutfit={previewOutfit}
+          previewGender={previewGender}
           isCreatingCard={isCreatingCard}
           onPreviewOutfitChange={setPreviewOutfit}
+          onPreviewGenderChange={setPreviewGender}
           onSetCreatingCard={setIsCreatingCard}
           onCreateStudentCard={handleCreateStudentCard}
           onContinueSaved={handleContinueSaved}
@@ -1674,6 +1702,13 @@ export default function App() {
 
       {refMapOpen && (
         <ReferenceMapModal
+          isInGame={gamePhase !== 'start'}
+          playerPosRef={playerPosRef}
+          playerYawRef={playerYawRef}
+          visitedIds={visitedIds}
+          remotePlayers={remotePlayers}
+          onFastTravelLandmark={handleTeleportToLandmark}
+          onTeleportToPlayer={handleTeleportToPlayer}
           onClose={() => {
             playUiClick(settings.soundEnabled);
             setRefMapOpen(false);

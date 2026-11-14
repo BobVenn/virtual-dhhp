@@ -33,6 +33,7 @@ import {
   ChatMessage,
   EmoteType,
   FacultyId,
+  GenderType,
   GuestbookEntry,
   MultiplayerStatus,
   OutfitType,
@@ -99,6 +100,7 @@ interface FirebaseDatabaseModule {
 export interface LocalSyncPayload {
   name: string;
   classGroup?: string;
+  gender: GenderType;
   facultyId: FacultyId;
   outfit: OutfitType;
   x: number;
@@ -132,6 +134,10 @@ function normalizeOutfit(raw: unknown): OutfitType {
   return UNIFORM_OUTFITS.some((o) => o.id === raw)
     ? (raw as OutfitType)
     : 'windbreaker';
+}
+
+function normalizeGender(raw: unknown): GenderType {
+  return raw === 'female' ? 'female' : 'male';
 }
 
 export class CampusMultiplayerClient {
@@ -331,6 +337,7 @@ export class CampusMultiplayerClient {
                 typeof raw.classGroup === 'string' && raw.classGroup.trim()
                   ? raw.classGroup.trim().slice(0, 24)
                   : undefined,
+              gender: normalizeGender(raw.gender),
               facultyId: normalizeFaculty(raw.facultyId),
               outfit: normalizeOutfit(raw.outfit),
               x: Number.isFinite(Number(raw.x)) ? Number(raw.x) : 0,
@@ -422,7 +429,7 @@ export class CampusMultiplayerClient {
     const rz = Number(payload.z.toFixed(2));
     const ryaw = Number(payload.yaw.toFixed(3));
     const classStr = (payload.classGroup ?? '').trim().slice(0, 24);
-    const sig = `${rx}|${ry}|${rz}|${ryaw}|${payload.isFlying ? 1 : 0}|${payload.outfit}|${payload.facultyId}|${payload.name}|${classStr}`;
+    const sig = `${rx}|${ry}|${rz}|${ryaw}|${payload.isFlying ? 1 : 0}|${payload.gender}|${payload.outfit}|${payload.facultyId}|${payload.name}|${classStr}`;
 
     const now = Date.now();
     if (!force && sig === this.lastSyncedSignature && now - this.lastSyncAt < 15_000) {
@@ -434,6 +441,7 @@ export class CampusMultiplayerClient {
     const record: Record<string, unknown> = {
       name: payload.name.slice(0, 28),
       classGroup: classStr,
+      gender: payload.gender,
       facultyId: payload.facultyId,
       outfit: payload.outfit,
       x: rx,
