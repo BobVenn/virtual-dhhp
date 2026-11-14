@@ -18,7 +18,8 @@ export const firebaseConfig = {
   apiKey: 'AIzaSyDFyvhcJ7OFiXgXE6cbGeJf_NvClYbxQHE',
   authDomain: 'hpuni-virtual.firebaseapp.com',
   // 👇 Dán Realtime Database URL từ Firebase Console -> Realtime Database vào đây:
-  databaseURL: 'https://hpuni-virtual-default-rtdb.firebaseio.com',
+  databaseURL:
+    'https://hpuni-virtual-default-rtdb.asia-southeast1.firebasedatabase.app',
   projectId: 'hpuni-virtual',
   storageBucket: 'hpuni-virtual.firebasestorage.app',
   messagingSenderId: '635186789952',
@@ -40,7 +41,30 @@ const FIREBASE_APP_CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_CDN_VERS
 const FIREBASE_DB_CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_CDN_VERSION}/firebase-database.js`;
 
 const STALE_PLAYER_MS = 120_000;
-const CONNECTION_TIMEOUT_MS = 6_500;
+const CONNECTION_TIMEOUT_MS = 12_000;
+
+async function resolveDatabaseUrl(configuredUrl: string): Promise<string> {
+  const cleanUrl = configuredUrl.replace(/\/+$/, '');
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(`${cleanUrl}/players.json?shallow=true`, {
+      signal: controller.signal,
+    });
+    window.clearTimeout(timer);
+    if (res.status === 404) {
+      const body = (await res.json().catch(() => null)) as {
+        correctUrl?: string;
+      } | null;
+      if (body?.correctUrl && body.correctUrl.startsWith('https://')) {
+        return body.correctUrl.replace(/\/+$/, '');
+      }
+    }
+  } catch {
+    // Ignore probe errors and fall back to configuredUrl
+  }
+  return cleanUrl;
+}
 
 interface FirebaseAppModule {
   initializeApp: (config: typeof firebaseConfig, name?: string) => unknown;
@@ -157,10 +181,11 @@ export class CampusMultiplayerClient {
     }, CONNECTION_TIMEOUT_MS);
 
     try {
-      const [appMod, dbMod] = (await Promise.all([
+      const [resolvedDbUrl, appMod, dbMod] = (await Promise.all([
+        resolveDatabaseUrl(firebaseConfig.databaseURL),
         import(/* @vite-ignore */ FIREBASE_APP_CDN),
         import(/* @vite-ignore */ FIREBASE_DB_CDN),
-      ])) as [FirebaseAppModule, FirebaseDatabaseModule];
+      ])) as [string, FirebaseAppModule, FirebaseDatabaseModule];
 
       if (this.disposed) return;
 
@@ -170,7 +195,7 @@ export class CampusMultiplayerClient {
           ? existingApps[0]
           : appMod.initializeApp(firebaseConfig);
 
-      const db = dbMod.getDatabase(app, firebaseConfig.databaseURL);
+      const db = dbMod.getDatabase(app, resolvedDbUrl);
       this.db = db;
       this.dbMod = dbMod;
       this.playerRef = dbMod.ref(db, `players/${this.sessionId}`);
