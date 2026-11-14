@@ -23,6 +23,7 @@ import {
   WorldInteractable,
 } from '../../types/campus';
 import { playFootstep } from '../../utils/audio';
+import { createChatBubbleTexture } from '../../utils/canvasSprites';
 import { isMobileGpuDevice } from '../../utils/mobile';
 import { getContactShadowTexture } from '../../utils/textures';
 
@@ -30,6 +31,7 @@ interface StudentCharacterProps {
   gamePhase: GamePhase;
   settings: GameSettings;
   outfit: OutfitType;
+  localChatBubble?: string | null;
   startPreviewFocus: boolean;
   isFlying: boolean;
   seatedInteractable: WorldInteractable | null;
@@ -74,6 +76,7 @@ export function StudentCharacter({
   gamePhase,
   settings,
   outfit,
+  localChatBubble,
   startPreviewFocus,
   isFlying,
   seatedInteractable,
@@ -136,6 +139,17 @@ export function StudentCharacter({
 
   const shadowTex = useMemo(() => getContactShadowTexture(), []);
   const castShad = settings.quality !== 'low' && !isMobileGpuDevice();
+
+  const localChatTexture = useMemo(() => {
+    if (!localChatBubble) return null;
+    return createChatBubbleTexture(localChatBubble);
+  }, [localChatBubble]);
+
+  useEffect(() => {
+    return () => {
+      localChatTexture?.dispose();
+    };
+  }, [localChatTexture]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -849,6 +863,18 @@ export function StudentCharacter({
         <ringGeometry args={[0.42, 0.62, 24]} />
         <meshBasicMaterial color="#10b981" transparent opacity={0.8} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
+
+      {/* Local Player 5-second Speech Bubble */}
+      {localChatTexture && (
+        <sprite position={[0, 2.55, 0]} scale={[2.7, 0.96, 1]}>
+          <spriteMaterial
+            map={localChatTexture}
+            transparent
+            depthWrite={false}
+            sizeAttenuation
+          />
+        </sprite>
+      )}
 
       <group ref={bodyRef} rotation={[0, Math.PI, 0]}>
         <group ref={hipGroupRef}>

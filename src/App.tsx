@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { CampusScene } from './components/three/CampusScene';
 import { CanteenMenuModal } from './components/ui/CanteenMenuModal';
+import { CommunityChat } from './components/ui/CommunityChat';
 import { GameHUD } from './components/ui/GameHUD';
 import { KnowledgeQuizModal } from './components/ui/KnowledgeQuizModal';
 import { LandmarkModal } from './components/ui/LandmarkModal';
@@ -33,16 +34,20 @@ import {
   loadSavedProgress,
   saveProgressData,
 } from './data/studentProfile';
+import { multiplayerClient } from './services/multiplayerService';
 import {
   CampusMemory,
+  ChatMessage,
   FacultyId,
   GamePhase,
   GameSettings,
   HeldItemType,
   InteriorLocationState,
   LandmarkData,
+  MultiplayerStatus,
   OutfitType,
   QuestStep,
+  RemotePlayerState,
   SavedProgressData,
   StudentProfile,
   TouchInputState,
@@ -188,6 +193,13 @@ export default function App() {
   const [photoMode, setPhotoMode] = useState(false);
   const [photoFlash, setPhotoFlash] = useState(false);
 
+  // Real-time Multiplayer & Community Chat State
+  const [multiplayerStatus, setMultiplayerStatus] =
+    useState<MultiplayerStatus>('offline');
+  const [remotePlayers, setRemotePlayers] = useState<RemotePlayerState[]>([]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [localChatBubble, setLocalChatBubble] = useState<string | null>(null);
+
   const playerPosRef = useRef(
     new THREE.Vector3(
       savedProgress?.playerPos?.[0] ?? PLAYER_SPAWN[0],
@@ -202,6 +214,23 @@ export default function App() {
   const prevBadgesRef = useRef<Set<string>>(
     new Set(savedProgress?.unlockedBadges ?? [])
   );
+  const sessionIdRef = useRef<string>(
+    `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
+  );
+  const latestSyncMetaRef = useRef({
+    name: profile.name,
+    facultyId: profile.facultyId,
+    outfit: profile.outfit,
+    isFlying,
+  });
+  latestSyncMetaRef.current = {
+    name: profile.name,
+    facultyId: profile.facultyId,
+    outfit: profile.outfit,
+    isFlying,
+  };
+  const lastChatSentAtRef = useRef<number>(0);
+  const localBubbleTimerRef = useRef<number | null>(null);
   const captureScreenshotRef = useRef<(() => string | null) | null>(null);
   const touchInputRef = useRef<TouchInputState>({
     moveX: 0,
@@ -219,6 +248,92 @@ export default function App() {
   const questStartMsRef = useRef<number | null>(null);
 
   const showTouchControls = useShowTouchControls(settings.touchControlsMode);
+
+  const isInWorldSession = gamePhase !== 'start' && !isCreatingCard;
+
+  useEffect(() => {
+    return () => {
+      if (localBubbleTimerRef.current !== null) {
+        window.clearTimeout(localBubbleTimerRef.current);
+      }
+      multiplayerClient.disconnect();
+    };
+  }, []);
+
+  // Connect / Disconnect Firebase Realtime Database multiplayer session
+  useEffect(() => {
+    if (!isInWorldSession) {
+      multiplayerClient.disconnect();
+      setMultiplayerStatus('offline');
+      setRemotePlayers([]);
+      return;
+    }
+
+    const pos = playerPosRef.current;
+    const meta = latestSyncMetaRef.current;
+    void multiplayerClient.connect(
+      sessionIdRef.current,
+      {
+        name: meta.name,
+        facultyId: meta.facultyId,
+        outfit: meta.outfit,
+        x: pos.x,
+        y: pos.y,
+        z: pos.z,
+        yaw: playerYawRef.current,
+        isFlying: meta.isFlying,
+      },
+      {
+        onStatusChange: setMultiplayerStatus,
+        onRemotePlayersChange: setRemotePlayers,
+        onChatMessagesChange: (msgs) => {
+          setChatMessages((prev) => {
+            if (msgs.length === 0) {
+              const locals = prev.filter((m) => m.isLocalOnly);
+              return locals.length > 0 ? locals.slice(-35) : [];
+            }
+            return msgs;
+          });
+        },
+      }
+    );
+
+    const syncInterval = window.setInterval(() => {
+      const p = playerPosRef.current;
+      const m = latestSyncMetaRef.current;
+      multiplayerClient.syncLocalPlayer({
+        name: m.name,
+        facultyId: m.facultyId,
+        outfit: m.outfit,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        yaw: playerYawRef.current,
+        isFlying: m.isFlying,
+      });
+    }, 100);
+
+    return () => {
+      window.clearInterval(syncInterval);
+      multiplayerClient.disconnect();
+    };
+  }, [isInWorldSession]);
+
+  // Immediate sync when outfit, name, faculty, or flight state changes
+  useEffect(() => {
+    if (!isInWorldSession) return;
+    const p = playerPosRef.current;
+    multiplayerClient.syncLocalPlayer({
+      name: profile.name,
+      facultyId: profile.facultyId,
+      outfit: profile.outfit,
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      yaw: playerYawRef.current,
+      isFlying,
+    });
+  }, [isFlying, isInWorldSession, profile.facultyId, profile.name, profile.outfit]);
 
   const nearbyLandmark = useMemo(
     () => LANDMARKS.find((l) => l.id === nearbyLandmarkId) ?? null,
@@ -860,6 +975,59 @@ export default function App() {
     [settings.soundEnabled, showNotice]
   );
 
+  const handleSendCommunityChat = useCallback(
+    (rawText: string): { ok: boolean; reason?: string } => {
+      const text = rawText.trim().slice(0, 100);
+      if (!text) return { ok: false };
+
+      const now = Date.now();
+      if (now - lastChatSentAtRef.current < 1000) {
+        return {
+          ok: false,
+          reason: 'Chống spam: vui lòng chờ 1 giây trước khi gửi tiếp.',
+        };
+      }
+      lastChatSentAtRef.current = now;
+      playUiClick(settings.soundEnabled);
+
+      // Show 5-second speech bubble above local student's head
+      setLocalChatBubble(text);
+      if (localBubbleTimerRef.current !== null) {
+        window.clearTimeout(localBubbleTimerRef.current);
+      }
+      localBubbleTimerRef.current = window.setTimeout(() => {
+        setLocalChatBubble(null);
+        localBubbleTimerRef.current = null;
+      }, 5000);
+
+      if (multiplayerStatus === 'online') {
+        void multiplayerClient.sendChatMessage({
+          text,
+          senderName: profile.name,
+          facultyId: profile.facultyId,
+        });
+      } else {
+        setChatMessages((prev) =>
+          [
+            ...prev,
+            {
+              id: `local-${now}`,
+              senderId: sessionIdRef.current,
+              senderName: profile.name,
+              facultyId: profile.facultyId,
+              text,
+              createdAt: now,
+              isLocalOnly: true,
+            },
+          ].slice(-35)
+        );
+      }
+
+      return { ok: true };
+    },
+    [multiplayerStatus, profile.facultyId, profile.name, settings.soundEnabled]
+  );
+
   const handlePause = useCallback(() => {
     playUiClick(settings.soundEnabled);
     setGamePhase('paused');
@@ -1051,6 +1219,8 @@ export default function App() {
         gamePhase={gamePhase}
         settings={settings}
         outfit={activeOutfit}
+        localChatBubble={localChatBubble}
+        remotePlayers={remotePlayers}
         startPreviewFocus={startPreviewFocus}
         isFlying={isFlying}
         nearbyLandmarkId={nearbyLandmarkId}
@@ -1102,6 +1272,8 @@ export default function App() {
           settings={settings}
           studentProfile={profile}
           unlockedBadgesCount={unlockedBadges.length}
+          multiplayerStatus={multiplayerStatus}
+          onlineCount={1 + remotePlayers.length}
           showTouchControls={showTouchControls}
           isFlying={isFlying}
           energy={energy}
@@ -1142,6 +1314,17 @@ export default function App() {
           }}
           onToggleSound={handleToggleSound}
           onTakePhoto={handleTakePhoto}
+        />
+      )}
+
+      {isActiveGameplay && (
+        <CommunityChat
+          messages={chatMessages}
+          status={multiplayerStatus}
+          showTouchControls={showTouchControls}
+          photoMode={photoMode}
+          localSessionId={sessionIdRef.current}
+          onSendMessage={handleSendCommunityChat}
         />
       )}
 

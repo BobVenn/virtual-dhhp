@@ -11,6 +11,7 @@ import {
   InteriorLocationState,
   OutfitType,
   QualityPreset,
+  RemotePlayerState,
   TouchInputState,
   WorldInteractable,
 } from '../../types/campus';
@@ -20,6 +21,7 @@ import { CampusBuildings } from './CampusBuildings';
 import { CampusFoliage } from './CampusFoliage';
 import { CampusNpcs } from './CampusNpcs';
 import { CampusTerrain } from './CampusTerrain';
+import { RemotePlayers } from './RemotePlayers';
 import { StudentCharacter } from './StudentCharacter';
 import { ThirdPersonCamera } from './ThirdPersonCamera';
 import { TvChannelMap, TvStateContext } from './TvStateContext';
@@ -28,6 +30,8 @@ interface CampusSceneProps {
   gamePhase: GamePhase;
   settings: GameSettings;
   outfit: OutfitType;
+  localChatBubble: string | null;
+  remotePlayers: RemotePlayerState[];
   startPreviewFocus: boolean;
   isFlying: boolean;
   nearbyLandmarkId: string | null;
@@ -371,6 +375,8 @@ export function CampusScene({
   gamePhase,
   settings,
   outfit,
+  localChatBubble,
+  remotePlayers,
   startPreviewFocus,
   isFlying,
   nearbyLandmarkId,
@@ -559,10 +565,12 @@ export function CampusScene({
             playerPosRef={playerPosRef}
             nearbyNpcId={nearbyNpcId}
           />
+          <RemotePlayers players={remotePlayers} quality={effectiveQuality} />
           <StudentCharacter
             gamePhase={gamePhase}
             settings={settings}
             outfit={outfit}
+            localChatBubble={localChatBubble}
             startPreviewFocus={startPreviewFocus}
             isFlying={isFlying}
             seatedInteractable={seatedInteractable}

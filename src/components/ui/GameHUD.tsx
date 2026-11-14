@@ -32,6 +32,7 @@ import {
   HeldItemType,
   InteriorLocationState,
   LandmarkData,
+  MultiplayerStatus,
   QualityPreset,
   QuestStep,
   StudentProfile,
@@ -44,6 +45,8 @@ interface GameHUDProps {
   settings: GameSettings;
   studentProfile: StudentProfile;
   unlockedBadgesCount: number;
+  multiplayerStatus: MultiplayerStatus;
+  onlineCount: number;
   showTouchControls: boolean;
   isFlying: boolean;
   energy: number;
@@ -78,6 +81,8 @@ export function GameHUD({
   settings,
   studentProfile,
   unlockedBadgesCount,
+  multiplayerStatus,
+  onlineCount,
   showTouchControls,
   isFlying,
   energy,
@@ -333,6 +338,44 @@ export function GameHUD({
 
         <div className="flex flex-col items-end gap-1.5">
           <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 md:gap-2">
+          <div
+            title={
+              multiplayerStatus === 'online'
+                ? `Đang kết nối Multiplayer (${onlineCount} sinh viên trực tuyến)`
+                : multiplayerStatus === 'connecting'
+                ? 'Đang kết nối máy chủ Firebase...'
+                : 'Chế độ Offline (chưa bật/chưa kết nối Firebase Realtime Database)'
+            }
+            className={`inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3 md:py-2.5 rounded-xl text-xs font-semibold border shadow-lg whitespace-nowrap shrink-0 ${
+              multiplayerStatus === 'online'
+                ? 'bg-emerald-950/90 text-emerald-200 border-emerald-400/50'
+                : multiplayerStatus === 'connecting'
+                ? 'bg-amber-950/90 text-amber-200 border-amber-400/50'
+                : 'bg-slate-950/86 text-slate-300 border-white/15'
+            }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                multiplayerStatus === 'online'
+                  ? 'bg-emerald-400 animate-pulse'
+                  : multiplayerStatus === 'connecting'
+                  ? 'bg-amber-400 animate-pulse'
+                  : 'bg-slate-400'
+              }`}
+            />
+            <span className="tabular-nums">
+              {multiplayerStatus === 'online' ? (
+                <>
+                  {onlineCount} <span className="hidden sm:inline">online</span>
+                </>
+              ) : multiplayerStatus === 'connecting' ? (
+                <span className="hidden sm:inline">Đang kết nối...</span>
+              ) : (
+                'Offline'
+              )}
+            </span>
+          </div>
+
           <button
             onClick={onOpenProfile}
             title="Thẻ Sinh Viên, Đổi áo đồng phục & Huy hiệu"

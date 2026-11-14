@@ -1,0 +1,238 @@
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  MessageCircle,
+  Send,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import { FACULTIES } from '../../data/studentProfile';
+import { ChatMessage, MultiplayerStatus } from '../../types/campus';
+
+interface CommunityChatProps {
+  messages: ChatMessage[];
+  status: MultiplayerStatus;
+  showTouchControls: boolean;
+  photoMode: boolean;
+  localSessionId: string;
+  onSendMessage: (text: string) => { ok: boolean; reason?: string };
+}
+
+export function CommunityChat({
+  messages,
+  status,
+  showTouchControls,
+  photoMode,
+  localSessionId,
+  onSendMessage,
+}: CommunityChatProps) {
+  const [expanded, setExpanded] = useState<boolean>(() => !showTouchControls);
+  const [draft, setDraft] = useState('');
+  const [cooldownHint, setCooldownHint] = useState<string | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const listRef = useRef<HTMLDivElement>(null);
+  const prevMsgLenRef = useRef(messages.length);
+  const hintTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (messages.length > prevMsgLenRef.current) {
+      if (!expanded) {
+        setUnreadCount((c) => Math.min(99, c + (messages.length - prevMsgLenRef.current)));
+      }
+    }
+    prevMsgLenRef.current = messages.length;
+
+    if (expanded && listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+    }
+  }, [expanded, messages.length]);
+
+  useEffect(() => {
+    if (expanded) {
+      setUnreadCount(0);
+      if (listRef.current) {
+        listRef.current.scrollTop = listRef.current.scrollHeight;
+      }
+    }
+  }, [expanded]);
+
+  useEffect(() => {
+    return () => {
+      if (hintTimerRef.current !== null) {
+        window.clearTimeout(hintTimerRef.current);
+      }
+    };
+  }, []);
+
+  if (photoMode) return null;
+
+  const showTempHint = (text: string) => {
+    setCooldownHint(text);
+    if (hintTimerRef.current !== null) {
+      window.clearTimeout(hintTimerRef.current);
+    }
+    hintTimerRef.current = window.setTimeout(() => {
+      setCooldownHint(null);
+      hintTimerRef.current = null;
+    }, 1500);
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const clean = draft.trim().slice(0, 100);
+    if (!clean) return;
+
+    const res = onSendMessage(clean);
+    if (res.ok) {
+      setDraft('');
+      setCooldownHint(null);
+    } else if (res.reason) {
+      showTempHint(res.reason);
+    }
+  };
+
+  const positionClass = showTouchControls
+    ? 'bottom-44 left-2.5 md:bottom-4 md:left-5'
+    : 'bottom-4 left-2.5 sm:left-4 md:left-5';
+
+  if (!expanded) {
+    return (
+      <div className={`fixed ${positionClass} z-20 pointer-events-auto`}>
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/88 text-white border border-white/15 hover:bg-slate-900 shadow-lg text-xs font-semibold transition-all cursor-pointer"
+        >
+          <MessageCircle className="w-4 h-4 text-sky-400 shrink-0" />
+          <span>Chat</span>
+          {unreadCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold tabular-nums">
+              {unreadCount}
+            </span>
+          )}
+          <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`fixed ${positionClass} z-20 pointer-events-auto w-[270px] sm:w-[310px] rounded-2xl bg-slate-950/88 backdrop-blur-md text-white border border-white/15 shadow-2xl overflow-hidden flex flex-col`}
+    >
+      {/* Header */}
+      <div className="px-3 py-2 bg-slate-900/90 border-b border-white/10 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <MessageCircle className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+          <span className="text-xs font-semibold truncate">Chat cộng đồng</span>
+          <span
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium shrink-0 ${
+              status === 'online'
+                ? 'bg-emerald-500/20 text-emerald-300'
+                : status === 'connecting'
+                ? 'bg-amber-500/20 text-amber-300'
+                : 'bg-slate-700/70 text-slate-300'
+            }`}
+          >
+            {status === 'online' ? (
+              <Wifi className="w-2.5 h-2.5" />
+            ) : (
+              <WifiOff className="w-2.5 h-2.5" />
+            )}
+            <span>
+              {status === 'online'
+                ? 'Live'
+                : status === 'connecting'
+                ? 'Kết nối'
+                : 'Offline'}
+            </span>
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setExpanded(false)}
+          aria-label="Thu gọn khung chat"
+          title="Thu gọn"
+          className="p-1 rounded-lg hover:bg-white/10 text-slate-300 transition-colors cursor-pointer"
+        >
+          <ChevronDown className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Message List */}
+      <div
+        ref={listRef}
+        data-allow-scroll="true"
+        className="px-3 py-2 space-y-1.5 max-h-32 sm:max-h-40 overflow-y-auto text-xs"
+      >
+        {messages.length === 0 ? (
+          <div className="text-[11px] text-slate-400 py-2 text-center">
+            {status === 'online'
+              ? 'Chưa có tin nhắn nào. Hãy gửi lời chào bạn bè ĐHHP!'
+              : 'Đang ở chế độ Offline — tin nhắn hiển thị trên đầu nhân vật.'}
+          </div>
+        ) : (
+          messages.map((msg) => {
+            const fac =
+              FACULTIES.find((f) => f.id === msg.facultyId) ?? FACULTIES[0];
+            const isMine = msg.senderId === localSessionId;
+            return (
+              <div key={msg.id} className="leading-snug break-words">
+                <span
+                  className="font-bold mr-1"
+                  style={{ color: isMine ? '#fbbf24' : '#38bdf8' }}
+                >
+                  [{fac.shortName}] {msg.senderName}:
+                </span>
+                <span className="text-slate-100">{msg.text}</span>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Cooldown / Hint line */}
+      {cooldownHint && (
+        <div className="px-3 py-0.5 bg-amber-500/20 text-amber-200 text-[10px] font-medium">
+          {cooldownHint}
+        </div>
+      )}
+
+      {/* Input Bar */}
+      <form
+        onSubmit={handleSubmit}
+        className="p-2 bg-slate-900/75 border-t border-white/10 flex items-center gap-1.5"
+      >
+        <input
+          type="text"
+          maxLength={100}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              (e.target as HTMLInputElement).blur();
+            }
+          }}
+          placeholder="Nhắn tin (tối đa 100 ký tự)..."
+          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-white/15 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-sky-400"
+        />
+        {draft.length >= 75 && (
+          <span className="text-[10px] text-slate-400 tabular-nums shrink-0">
+            {draft.length}/100
+          </span>
+        )}
+        <button
+          type="submit"
+          aria-label="Gửi tin nhắn"
+          disabled={!draft.trim()}
+          className="p-1.5 rounded-lg bg-sky-500 text-slate-950 hover:bg-sky-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+        >
+          <Send className="w-3.5 h-3.5" />
+        </button>
+      </form>
+    </div>
+  );
+}

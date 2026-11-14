@@ -245,3 +245,30 @@ export interface InteriorLocationState {
   nearExit: boolean;
 }
 
+export type MultiplayerStatus = 'offline' | 'connecting' | 'online';
+
+export interface RemotePlayerState {
+  id: string;
+  name: string;
+  facultyId: FacultyId;
+  outfit: OutfitType;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  isFlying: boolean;
+  updatedAt: number;
+  chatMessage?: string;
+  chatAt?: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  facultyId: FacultyId;
+  text: string;
+  createdAt: number;
+  isLocalOnly?: boolean;
+}
+
