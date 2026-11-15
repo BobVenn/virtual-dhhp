@@ -985,6 +985,17 @@ export function WalkableCampusBuilding({
                   </mesh>
                 </>
               )}
+              {def.id === 'bld-b9' &&
+                [-halfW + 0.45, halfW - 0.45].map((bx, bi) => (
+                  <group key={`b9-brick-${bi}`} position={[bx, 0, 0.35]}>
+                    <mesh position={[0, 2.0, 0]} material={mats.brickRed} castShadow={castShad}>
+                      <boxGeometry args={[0.62, 4.0, 0.62]} />
+                    </mesh>
+                    <mesh position={[0, 4.08, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                      <boxGeometry args={[0.76, 0.18, 0.76]} />
+                    </mesh>
+                  </group>
+                ))}
             </group>
           )}
           {[-2.2, 2.2].map((px, i) => (
@@ -1160,7 +1171,11 @@ export function WalkableCampusBuilding({
                   : def.stairSide === 'center'
                   ? def.width * 0.28
                   : 0,
-                isC8C9 || isB8Sign ? WORLD_PLINTH_H + WORLD_FLOOR_H + 0.56 : signY,
+                isC8C9 && def.floors >= 2
+                  ? WORLD_PLINTH_H + WORLD_FLOOR_H + 0.56
+                  : isB8Sign
+                  ? 3.12
+                  : signY,
                 halfD + 0.24,
               ]}
               rotationY={0}

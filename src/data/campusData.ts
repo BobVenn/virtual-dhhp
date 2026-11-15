@@ -449,9 +449,9 @@ export const LANDMARKS: LandmarkData[] = [
     spawnFocusPosition: [11, 0, 50],
     footprint: { x: 12, z: 42, width: 28, depth: 30, color: '#d97757', shortLabel: 'B8–B10' },
     summary:
-      'Cụm Nhà B8 (Đoàn Thanh niên – Hội Sinh viên) và Giảng đường B9 (2 tầng bậc thang như C8–C9) nằm song song đối diện lưng Căng tin B8, quay mặt sang khoảng sân rộng nhìn thẳng về khối giảng đường B10 4 tầng mái ngói đỏ nối liền 3 cánh.',
+      'Cụm Nhà B8 (Đoàn Thanh niên – Hội Sinh viên) và Giảng đường B9 (1 tầng bậc thang) nằm song song bên trái đối diện lưng Căng tin B8, quay mặt sang khoảng sân rộng nhìn thẳng về khối giảng đường B10 4 tầng mái ngói đỏ nối liền 3 cánh.',
     architectureNote:
-      'Bên trái là cụm đôi 2 tầng B8 (Đoàn TN) & B9 (Giảng đường bậc thang), đối diện bên kia sân là khối B10 4 tầng mái đỏ uốn cong ôm trọn phía Đông–Bắc.',
+      'Bên trái là cụm đôi 1 tầng mái ngói đỏ gồm Nhà Đoàn TN B8 & Giảng đường bậc thang B9, đối diện bên kia sân là khối B10 4 tầng uốn cong.',
     photoUrl: '/assets/aistudio/image_56eafdd7.png',
     photoCaption: 'Ảnh flycam cụm B8–B9–B10 và Vườn Sinh Nông phía bên phải trục đại lộ.',
     needsRealPhoto: false,

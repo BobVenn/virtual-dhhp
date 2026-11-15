@@ -11,8 +11,8 @@ export function isTieredLectureHall(defId: string, floorIdx: number): boolean {
   return isLectureHallBuilding(defId) && floorIdx === 0;
 }
 
-export function getLectureHallOffsetX(defId: string): number {
-  return defId === 'bld-b9' ? -2.0 : 0;
+export function getLectureHallOffsetX(_defId: string): number {
+  return 0;
 }
 
 export interface LectureHallTierSpec {
