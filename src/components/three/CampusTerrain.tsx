@@ -638,9 +638,10 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           <instancedMesh
             ref={benchSeatRef}
             args={[undefined, undefined, BENCH_POSITIONS.length]}
-            castShadow
-            receiveShadow
+            castShadow={quality === 'ultra'}
+            receiveShadow={receiveShad}
             frustumCulled={false}
+            userData={{ noCastShadow: quality !== 'ultra' }}
           >
             <boxGeometry args={[1.65, 0.1, 0.52]} />
             <meshStandardMaterial color="#d4cec3" roughness={0.72} metalness={0.05} />
@@ -648,9 +649,10 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           <instancedMesh
             ref={benchBackRef}
             args={[undefined, undefined, BENCH_POSITIONS.length]}
-            castShadow
-            receiveShadow
+            castShadow={quality === 'ultra'}
+            receiveShadow={receiveShad}
             frustumCulled={false}
+            userData={{ noCastShadow: quality !== 'ultra' }}
           >
             <boxGeometry args={[1.65, 0.44, 0.08]} />
             <meshStandardMaterial color="#cbc5b9" roughness={0.74} metalness={0.05} />

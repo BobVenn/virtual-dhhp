@@ -125,6 +125,7 @@ export interface GameSettings {
   sensitivity: number;
   invertY: boolean;
   cameraMode: CameraMode;
+  autoFollowCamera: boolean;
   soundEnabled: boolean;
   showControls: boolean;
   touchControlsMode: TouchControlsMode;

@@ -15,6 +15,7 @@ interface CommunityChatProps {
   status: MultiplayerStatus;
   showTouchControls: boolean;
   photoMode: boolean;
+  hidden?: boolean;
   localSessionId: string;
   focusTrigger: number;
   onSendMessage: (text: string) => { ok: boolean; reason?: string };
@@ -25,11 +26,12 @@ export function CommunityChat({
   status,
   showTouchControls,
   photoMode,
+  hidden = false,
   localSessionId,
   focusTrigger,
   onSendMessage,
 }: CommunityChatProps) {
-  const [expanded, setExpanded] = useState<boolean>(() => !showTouchControls);
+  const [expanded, setExpanded] = useState<boolean>(false);
   const [draft, setDraft] = useState('');
   const [cooldownHint, setCooldownHint] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -78,7 +80,7 @@ export function CommunityChat({
     };
   }, []);
 
-  if (photoMode) return null;
+  if (photoMode || hidden) return null;
 
   const showTempHint = (text: string) => {
     setCooldownHint(text);
@@ -110,8 +112,8 @@ export function CommunityChat({
   };
 
   const positionClass = showTouchControls
-    ? 'bottom-44 left-2.5 md:bottom-4 md:left-5'
-    : 'bottom-4 left-2.5 sm:left-4 md:left-5';
+    ? 'bottom-38 left-4 md:bottom-4 md:left-5'
+    : 'bottom-3 left-2.5 sm:left-4 md:left-5';
 
   if (!expanded) {
     return (
@@ -119,7 +121,7 @@ export function CommunityChat({
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/88 text-white border border-white/15 hover:bg-slate-900 shadow-lg text-xs font-semibold transition-all cursor-pointer"
+          className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/90 text-white border border-white/15 hover:bg-slate-900 shadow-lg text-xs font-semibold transition-all cursor-pointer"
         >
           <MessageCircle className="w-4 h-4 text-sky-400 shrink-0" />
           <span>Chat</span>
@@ -139,7 +141,7 @@ export function CommunityChat({
 
   return (
     <div
-      className={`fixed ${positionClass} z-20 pointer-events-auto w-[270px] sm:w-[316px] rounded-2xl bg-slate-950/88 backdrop-blur-md text-white border border-white/15 shadow-2xl overflow-hidden flex flex-col`}
+      className={`fixed ${positionClass} z-20 pointer-events-auto w-[270px] sm:w-[316px] rounded-2xl bg-slate-950/92 text-white border border-white/15 shadow-2xl overflow-hidden flex flex-col`}
     >
       {/* Header */}
       <div className="px-3 py-2 bg-slate-900/90 border-b border-white/10 flex items-center justify-between gap-2">

@@ -53,6 +53,7 @@ interface CampusSceneProps {
   cameraYawRef: MutableRefObject<number>;
   teleportTargetRef: MutableRefObject<[number, number, number] | null>;
   captureScreenshotRef: MutableRefObject<(() => string | null) | null>;
+  recenterSeq?: number;
   touchInputRef: MutableRefObject<TouchInputState>;
   touchLookDeltaRef: MutableRefObject<{ dx: number; dy: number }>;
   onNearbyLandmarkChange: (id: string | null) => void;
@@ -140,12 +141,16 @@ function EnvironmentLightRig({ quality }: { quality: QualityPreset }) {
   const { gl, scene } = useThree();
 
   useEffect(() => {
+    if (quality === 'low') {
+      scene.environment = null;
+      return;
+    }
+
     const pmremGenerator = new THREE.PMREMGenerator(gl);
     const roomEnv = new RoomEnvironment();
     const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
     scene.environment = envRT.texture;
-    scene.environmentIntensity =
-      quality === 'ultra' ? 0.65 : quality === 'high' ? 0.54 : 0.42;
+    scene.environmentIntensity = quality === 'ultra' ? 0.65 : 0.5;
     roomEnv.dispose();
     pmremGenerator.dispose();
 
@@ -176,7 +181,7 @@ function SunLightRig({
   const { scene } = useThree();
 
   const shadowMapSize =
-    quality === 'ultra' && !isSoftwareGl ? 4096 : 2048;
+    quality === 'ultra' && !isSoftwareGl ? 2048 : 1024;
 
   useEffect(() => {
     scene.add(targetObj);
@@ -315,27 +320,33 @@ function AdaptivePixelRatio({
   const maxDpr = useMemo(() => {
     if (isSoftwareGl || quality === 'low') return 1;
     if (isMobileDevice) {
-      return Math.min(window.devicePixelRatio || 1, 1.5);
+      return Math.min(window.devicePixelRatio || 1, 1.4);
     }
-    const device = Math.min(window.devicePixelRatio || 1, 2);
-    return quality === 'ultra' ? device : Math.min(1.5, device);
+    const device = Math.min(window.devicePixelRatio || 1, 1.75);
+    return quality === 'ultra' ? device : Math.min(1.25, device);
   }, [isMobileDevice, isSoftwareGl, quality]);
 
   useEffect(() => {
     scaleRef.current = 1.0;
     gl.setPixelRatio(
-      isMobileDevice ? Math.min(window.devicePixelRatio || 1, 1.5, maxDpr) : maxDpr
+      isMobileDevice ? Math.min(window.devicePixelRatio || 1, 1.4, maxDpr) : maxDpr
     );
   }, [gl, isMobileDevice, maxDpr]);
 
   useEffect(() => {
     const persp = camera as THREE.PerspectiveCamera;
-    const targetFar = isMobileDevice ? 240 : 540;
+    const targetFar = isMobileDevice
+      ? 220
+      : quality === 'low'
+      ? 280
+      : quality === 'high'
+      ? 380
+      : 480;
     if (persp.far !== targetFar) {
       persp.far = targetFar;
       persp.updateProjectionMatrix();
     }
-  }, [camera, isMobileDevice]);
+  }, [camera, isMobileDevice, quality]);
 
   useFrame((_, rawDelta) => {
     if (isSoftwareGl || quality === 'low') return;
@@ -343,17 +354,17 @@ function AdaptivePixelRatio({
     acc.frames += 1;
     acc.time += rawDelta;
 
-    if (acc.frames >= 48) {
+    if (acc.frames >= 30) {
       const avgFps = acc.frames / Math.max(0.001, acc.time);
       acc.frames = 0;
       acc.time = 0;
 
-      if (avgFps < 27 && scaleRef.current > 0.72) {
-        scaleRef.current = Math.max(0.72, scaleRef.current - 0.14);
-        gl.setPixelRatio(Math.max(1, maxDpr * scaleRef.current));
-      } else if (avgFps > 52 && scaleRef.current < 1.0) {
+      if (avgFps < 34 && scaleRef.current > 0.72) {
+        scaleRef.current = Math.max(0.72, scaleRef.current - 0.15);
+        gl.setPixelRatio(Math.max(0.75, maxDpr * scaleRef.current));
+      } else if (avgFps > 54 && scaleRef.current < 1.0) {
         scaleRef.current = Math.min(1.0, scaleRef.current + 0.08);
-        gl.setPixelRatio(Math.max(1, maxDpr * scaleRef.current));
+        gl.setPixelRatio(Math.max(0.75, maxDpr * scaleRef.current));
       }
     }
   });
@@ -403,6 +414,7 @@ export function CampusScene({
   cameraYawRef,
   teleportTargetRef,
   captureScreenshotRef,
+  recenterSeq = 0,
   touchInputRef,
   touchLookDeltaRef,
   onNearbyLandmarkChange,
@@ -415,6 +427,7 @@ export function CampusScene({
   onToggleFly,
 }: CampusSceneProps) {
   const isSprintingRef = useMemo(() => ({ current: false }), []);
+  const moveIntentRef = useRef({ moving: false, isBackwardOnly: false });
   const cameraInteriorHintRef = useRef<CameraInteriorHint>({
     insideBuilding: false,
     ceilingY: null,
@@ -431,15 +444,15 @@ export function CampusScene({
   const enableShadows =
     !isMobileDevice && !isSoftwareGl && !safeMode && effectiveQuality !== 'low';
   const mobileCap =
-    typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1.5;
+    typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.4) : 1.4;
   const dpr: [number, number] =
     isSoftwareGl || safeMode || effectiveQuality === 'low'
       ? [1, 1]
       : isMobileDevice
       ? [1, mobileCap]
       : effectiveQuality === 'high'
-      ? [1, 1.5]
-      : [1, 2];
+      ? [1, 1.25]
+      : [1, 1.75];
 
   const handleRetryWebGL = (useSafeMode: boolean) => {
     setSafeMode(useSafeMode);
@@ -596,6 +609,7 @@ export function CampusScene({
             playerYawRef={playerYawRef}
             cameraYawRef={cameraYawRef}
             isSprintingRef={isSprintingRef}
+            moveIntentRef={moveIntentRef}
             cameraInteriorHintRef={cameraInteriorHintRef}
             teleportTargetRef={teleportTargetRef}
             touchInputRef={touchInputRef}
@@ -616,8 +630,11 @@ export function CampusScene({
             photoMode={photoMode}
             cameraInteriorHintRef={cameraInteriorHintRef}
             playerPosRef={playerPosRef}
+            playerYawRef={playerYawRef}
             cameraYawRef={cameraYawRef}
             isSprintingRef={isSprintingRef}
+            moveIntentRef={moveIntentRef}
+            recenterSeq={recenterSeq}
             touchLookDeltaRef={touchLookDeltaRef}
           />
           <ScreenshotHelper captureRef={captureScreenshotRef} />

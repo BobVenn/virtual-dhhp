@@ -1,5 +1,5 @@
 import { MutableRefObject, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Hand, Wind } from 'lucide-react';
+import { ArrowDown, ArrowUp, Hand, Wind, Zap } from 'lucide-react';
 import { TouchInputState } from '../../types/campus';
 
 interface MobileTouchControlsProps {
@@ -14,8 +14,8 @@ interface MobileTouchControlsProps {
   onToggleFly: () => void;
 }
 
-const JOYSTICK_MAX_RADIUS = 38;
-const JOYSTICK_DEADZONE = 0.14;
+const JOYSTICK_MAX_RADIUS = 42;
+const JOYSTICK_DEADZONE = 0.1;
 
 export function MobileTouchControls({
   visible,
@@ -35,7 +35,12 @@ export function MobileTouchControls({
     y: 0,
   });
   const [joyActive, setJoyActive] = useState(false);
-  const [joySprinting, setJoySprinting] = useState(false);
+  const [sprintLocked, setSprintLocked] = useState(false);
+
+  // Sync sprintLocked state to ref
+  useEffect(() => {
+    touchInputRef.current.sprint = visible && sprintLocked;
+  }, [sprintLocked, touchInputRef, visible]);
 
   // Always reset touch inputs when hidden or unmounted (e.g. opening modal)
   useEffect(() => {
@@ -50,7 +55,6 @@ export function MobileTouchControls({
       touchLookDeltaRef.current.dy = 0;
       setKnobOffset({ x: 0, y: 0 });
       setJoyActive(false);
-      setJoySprinting(false);
     }
   }, [visible, touchInputRef, touchLookDeltaRef]);
 
@@ -64,7 +68,7 @@ export function MobileTouchControls({
     }
   }, [isFlying, touchInputRef]);
 
-  // Virtual Joystick (Bottom-Left) with independent touch.identifier tracking
+  // Virtual Joystick (Bottom-Left) with smooth touch-down origin & independent touch.identifier
   useEffect(() => {
     if (!visible) return;
     const el = joystickRef.current;
@@ -87,17 +91,13 @@ export function MobileTouchControls({
       if (normMag < JOYSTICK_DEADZONE) {
         touchInputRef.current.moveX = 0;
         touchInputRef.current.moveY = 0;
-        touchInputRef.current.sprint = false;
-        setJoySprinting(false);
       } else {
-        const rescaled = (normMag - JOYSTICK_DEADZONE) / (1 - JOYSTICK_DEADZONE);
+        const linear = (normMag - JOYSTICK_DEADZONE) / (1 - JOYSTICK_DEADZONE);
+        const curved = Math.pow(linear, 1.15);
         const dirX = dist > 0.001 ? rawDx / dist : 0;
         const dirY = dist > 0.001 ? rawDy / dist : 0;
-        touchInputRef.current.moveX = dirX * rescaled;
-        touchInputRef.current.moveY = dirY * rescaled;
-        const isFast = normMag > 0.88;
-        touchInputRef.current.sprint = isFast;
-        setJoySprinting(isFast);
+        touchInputRef.current.moveX = dirX * curved;
+        touchInputRef.current.moveY = dirY * curved;
       }
       setKnobOffset({ x: kx, y: ky });
     };
@@ -106,10 +106,8 @@ export function MobileTouchControls({
       activeTouchId = null;
       touchInputRef.current.moveX = 0;
       touchInputRef.current.moveY = 0;
-      touchInputRef.current.sprint = false;
       setKnobOffset({ x: 0, y: 0 });
       setJoyActive(false);
-      setJoySprinting(false);
     };
 
     const onTouchStart = (e: TouchEvent) => {
@@ -119,9 +117,9 @@ export function MobileTouchControls({
       e.preventDefault();
       e.stopPropagation();
 
-      const rect = el.getBoundingClientRect();
-      originX = rect.left + rect.width / 2;
-      originY = rect.top + rect.height / 2;
+      // Anchor stick to where thumb touches down so movement starts smoothly at 0
+      originX = touch.clientX;
+      originY = touch.clientY;
       activeTouchId = touch.identifier;
       setJoyActive(true);
       updateStick(touch.clientX, touch.clientY);
@@ -244,8 +242,8 @@ export function MobileTouchControls({
 
       {/* Bottom-Left Virtual Joystick */}
       <div className="fixed left-4 bottom-4 sm:left-6 sm:bottom-6 z-20 pointer-events-auto touch-none select-none flex flex-col items-center gap-1.5">
-        {joySprinting && (
-          <span className="px-2 py-0.5 rounded bg-amber-400/90 text-slate-950 text-[10px] font-bold tracking-wide shadow">
+        {sprintLocked && (
+          <span className="px-2 py-0.5 rounded bg-amber-400/95 text-slate-950 text-[10px] font-bold tracking-wide shadow">
             CHẠY NHANH
           </span>
         )}
@@ -253,10 +251,10 @@ export function MobileTouchControls({
           ref={joystickRef}
           role="application"
           aria-label="Joystick di chuyển nhân vật"
-          className={`relative w-28 h-28 rounded-full border-2 backdrop-blur-sm flex items-center justify-center transition-colors ${
+          className={`relative w-28 h-28 rounded-full border-2 flex items-center justify-center transition-colors ${
             joyActive
-              ? 'bg-slate-950/70 border-amber-400/75 shadow-[0_0_20px_rgba(251,191,36,0.25)]'
-              : 'bg-slate-950/50 border-white/25 shadow-lg'
+              ? 'bg-slate-950/85 border-amber-400/80 shadow-xl'
+              : 'bg-slate-950/65 border-white/25 shadow-lg'
           }`}
         >
           {/* Crosshair guide */}
@@ -310,7 +308,7 @@ export function MobileTouchControls({
               onMouseDown={() => setHoldAction('flyUp', true)}
               onMouseUp={() => setHoldAction('flyUp', false)}
               onMouseLeave={() => setHoldAction('flyUp', false)}
-              className="w-14 h-14 rounded-2xl bg-sky-500/90 active:bg-sky-400 text-slate-950 border-2 border-sky-200 shadow-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+              className="w-14 h-14 rounded-2xl bg-sky-500/95 active:bg-sky-400 text-slate-950 border-2 border-sky-200 shadow-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer"
             >
               <ArrowUp className="w-5 h-5" />
               <span className="text-[10px] font-bold leading-none">Lên</span>
@@ -332,7 +330,7 @@ export function MobileTouchControls({
               onMouseDown={() => setHoldAction('flyDown', true)}
               onMouseUp={() => setHoldAction('flyDown', false)}
               onMouseLeave={() => setHoldAction('flyDown', false)}
-              className="w-14 h-14 rounded-2xl bg-sky-900/90 active:bg-sky-800 text-white border-2 border-sky-400/70 shadow-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+              className="w-14 h-14 rounded-2xl bg-sky-900/95 active:bg-sky-800 text-white border-2 border-sky-400/70 shadow-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer"
             >
               <ArrowDown className="w-5 h-5" />
               <span className="text-[10px] font-bold leading-none">Xuống</span>
@@ -340,8 +338,32 @@ export function MobileTouchControls({
           </div>
         )}
 
-        {/* Main Row: [Nhảy / V Bay] + Prominent [E Tương tác] */}
-        <div className="flex items-end gap-2.5">
+        {/* Main Row: [Chạy] + [Nhảy] + [V Bay] + Prominent [E Tương tác] */}
+        <div className="flex items-end gap-2">
+          <button
+            type="button"
+            aria-label="Bật/tắt chạy nhanh"
+            aria-pressed={sprintLocked}
+            onTouchStart={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setSprintLocked((v) => !v);
+            }}
+            onClick={(e) => {
+              if (e.detail === 0) return;
+              if ('ontouchstart' in window && navigator.maxTouchPoints > 0) return;
+              setSprintLocked((v) => !v);
+            }}
+            className={`w-12 h-12 rounded-2xl border shadow-xl flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+              sprintLocked
+                ? 'bg-amber-400 text-slate-950 border-white font-bold'
+                : 'bg-slate-950/80 text-white border-white/25 active:bg-slate-800'
+            }`}
+          >
+            <Zap className={`w-4 h-4 ${sprintLocked ? 'text-slate-950' : 'text-amber-300'}`} />
+            <span className="text-[9px] font-bold leading-none">Chạy</span>
+          </button>
+
           {!isFlying && (
             <button
               type="button"
@@ -360,10 +382,10 @@ export function MobileTouchControls({
               onMouseDown={() => setHoldAction('jump', true)}
               onMouseUp={() => setHoldAction('jump', false)}
               onMouseLeave={() => setHoldAction('jump', false)}
-              className="w-13 h-13 rounded-2xl bg-slate-950/75 active:bg-slate-800 text-white border border-white/25 shadow-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+              className="w-12 h-12 rounded-2xl bg-slate-950/80 active:bg-slate-800 text-white border border-white/25 shadow-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer"
             >
               <ArrowUp className="w-4 h-4 text-emerald-300" />
-              <span className="text-[10px] font-semibold leading-none">Nhảy</span>
+              <span className="text-[9px] font-semibold leading-none">Nhảy</span>
             </button>
           )}
 
@@ -381,14 +403,14 @@ export function MobileTouchControls({
               if ('ontouchstart' in window && navigator.maxTouchPoints > 0) return;
               onToggleFly();
             }}
-            className={`w-13 h-13 rounded-2xl border-2 shadow-xl flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
+            className={`w-12 h-12 rounded-2xl border-2 shadow-xl flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
               isFlying
                 ? 'bg-sky-400 text-slate-950 border-white font-bold'
-                : 'bg-slate-950/78 text-white border-white/25 active:bg-slate-800'
+                : 'bg-slate-950/82 text-white border-white/25 active:bg-slate-800'
             }`}
           >
             <Wind className={`w-4 h-4 ${isFlying ? 'text-slate-950' : 'text-sky-400'}`} />
-            <span className="text-[10px] font-bold leading-none">
+            <span className="text-[9px] font-bold leading-none">
               {isFlying ? 'Hạ cánh' : 'Bay (V)'}
             </span>
           </button>
@@ -409,8 +431,8 @@ export function MobileTouchControls({
             }}
             className={`w-16 h-16 rounded-2xl border-2 shadow-2xl flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
               canInteractNow
-                ? 'bg-amber-400 text-slate-950 border-amber-100 ring-4 ring-amber-300/45 scale-105 animate-pulse shadow-[0_0_24px_rgba(251,191,36,0.8)]'
-                : 'bg-slate-950/70 text-slate-300 border-white/20 opacity-80'
+                ? 'bg-amber-400 text-slate-950 border-amber-100 ring-4 ring-amber-300/45 scale-105 shadow-amber-400/40'
+                : 'bg-slate-950/75 text-slate-300 border-white/20 opacity-85'
             }`}
           >
             <div className="flex items-center gap-1">

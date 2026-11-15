@@ -68,7 +68,8 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
   const palmTrunkRef = useRef<THREE.InstancedMesh>(null);
   const palmCrownRef = useRef<THREE.InstancedMesh>(null);
 
-  const castTreeShadows = quality !== 'low' && !isMobileDevice;
+  const castTrunkShadows = quality === 'ultra' && !isMobileDevice;
+  const receiveFoliageShadows = quality !== 'low' && !isMobileDevice;
 
   useLayoutEffect(() => {
     if (
@@ -181,7 +182,7 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
   }, [palmTrees]);
 
   const segs =
-    quality === 'low' || isMobileDevice ? 7 : quality === 'high' ? 10 : 12;
+    quality === 'low' || isMobileDevice ? 7 : quality === 'high' ? 9 : 11;
 
   return (
     <group name="campus-foliage">
@@ -190,6 +191,7 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
         ref={shadowRef}
         args={[undefined, undefined, shadeTrees.length]}
         frustumCulled={false}
+        userData={{ noShadow: true }}
       >
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial
@@ -204,9 +206,10 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
       <instancedMesh
         ref={trunkRef}
         args={[undefined, undefined, shadeTrees.length]}
-        castShadow={castTreeShadows}
-        receiveShadow={castTreeShadows}
+        castShadow={castTrunkShadows}
+        receiveShadow={receiveFoliageShadows}
         frustumCulled={false}
+        userData={{ noCastShadow: !castTrunkShadows }}
       >
         <cylinderGeometry args={[0.17, 0.34, 2.9, 8]} />
         <meshStandardMaterial
@@ -217,13 +220,14 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
         />
       </instancedMesh>
 
-      {/* Layered Botanical Foliage Crowns (Smooth Leaf-Textured Cutout, NO low-poly flatShading) */}
+      {/* Layered Botanical Foliage Crowns (Smooth Leaf-Textured Cutout, NO alpha-test shadow pass) */}
       <instancedMesh
         ref={bough1Ref}
         args={[undefined, undefined, shadeTrees.length]}
-        castShadow={castTreeShadows}
-        receiveShadow={castTreeShadows}
+        castShadow={false}
+        receiveShadow={receiveFoliageShadows}
         frustumCulled={false}
+        userData={{ noCastShadow: true }}
       >
         <sphereGeometry args={[1.45, segs, Math.max(6, segs - 2)]} />
         <meshStandardMaterial
@@ -238,9 +242,10 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
       <instancedMesh
         ref={bough2Ref}
         args={[undefined, undefined, shadeTrees.length]}
-        castShadow={castTreeShadows}
-        receiveShadow={castTreeShadows}
+        castShadow={false}
+        receiveShadow={receiveFoliageShadows}
         frustumCulled={false}
+        userData={{ noCastShadow: true }}
       >
         <sphereGeometry args={[1.3, segs, Math.max(6, segs - 2)]} />
         <meshStandardMaterial
@@ -255,9 +260,10 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
       <instancedMesh
         ref={bough3Ref}
         args={[undefined, undefined, shadeTrees.length]}
-        castShadow={castTreeShadows}
-        receiveShadow={castTreeShadows}
+        castShadow={false}
+        receiveShadow={receiveFoliageShadows}
         frustumCulled={false}
+        userData={{ noCastShadow: true }}
       >
         <sphereGeometry args={[1.25, segs, Math.max(6, segs - 2)]} />
         <meshStandardMaterial
@@ -275,8 +281,9 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
           <instancedMesh
             ref={palmTrunkRef}
             args={[undefined, undefined, palmTrees.length]}
-            castShadow={castTreeShadows}
+            castShadow={castTrunkShadows}
             frustumCulled={false}
+            userData={{ noCastShadow: !castTrunkShadows }}
           >
             <cylinderGeometry args={[0.13, 0.22, 5.4, 8]} />
             <meshStandardMaterial color="#8f887d" roughness={0.86} />
@@ -284,10 +291,12 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
           <instancedMesh
             ref={palmCrownRef}
             args={[undefined, undefined, palmTrees.length]}
-            castShadow={castTreeShadows}
+            castShadow={false}
+            receiveShadow={receiveFoliageShadows}
             frustumCulled={false}
+            userData={{ noCastShadow: true }}
           >
-            <sphereGeometry args={[1.35, 10, 8]} />
+            <sphereGeometry args={[1.35, 9, 7]} />
             <meshStandardMaterial
               map={foliageTex}
               color="#4c7a3b"

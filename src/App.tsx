@@ -202,6 +202,17 @@ export default function App() {
   const [photoMode, setPhotoMode] = useState(false);
   const [photoFlash, setPhotoFlash] = useState(false);
 
+  // Clean HUD / Kho Tiện Ích Visibility State
+  const [hudHidden, setHudHidden] = useState(false);
+  const [toolboxOpen, setToolboxOpen] = useState(false);
+  const [showMinimap, setShowMinimap] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+  const [showQuestPanel, setShowQuestPanel] = useState(true);
+  const [showChatPanel, setShowChatPanel] = useState(true);
+  const [showStatusPanel, setShowStatusPanel] = useState(true);
+  const [recenterSeq, setRecenterSeq] = useState(0);
+
   // Guestbook, Emotes & Real-time Multiplayer Chat State
   const [nearbyGuestbookId, setNearbyGuestbookId] = useState<string | null>(null);
   const [activeGuestbookId, setActiveGuestbookId] = useState<string | null>(null);
@@ -1311,6 +1322,10 @@ export default function App() {
           setGamePhase('playing');
           return;
         }
+        if (toolboxOpen) {
+          setToolboxOpen(false);
+          return;
+        }
         if (gamePhase === 'playing') {
           setGamePhase('paused');
           return;
@@ -1320,8 +1335,10 @@ export default function App() {
         }
       } else if (e.code === 'KeyP' && !e.repeat) {
         if (settingsOpen || refMapOpen || profileOpen || photoMode) return;
-        if (gamePhase === 'playing') setGamePhase('paused');
-        else if (gamePhase === 'paused') setGamePhase('playing');
+        if (gamePhase === 'playing') {
+          setToolboxOpen(false);
+          setGamePhase('paused');
+        } else if (gamePhase === 'paused') setGamePhase('playing');
       } else if (
         gamePhase === 'playing' &&
         !settingsOpen &&
@@ -1329,9 +1346,20 @@ export default function App() {
         !profileOpen
       ) {
         if (e.code === 'KeyH' && !e.repeat) {
+          setToolboxOpen(false);
           handleTogglePhotoMode();
+        } else if (!photoMode && e.code === 'KeyM' && !e.repeat) {
+          playUiClick(settings.soundEnabled);
+          setHudHidden(false);
+          setShowMinimap((v) => !v);
+        } else if (!photoMode && e.code === 'KeyU' && !e.repeat) {
+          playUiClick(settings.soundEnabled);
+          setToolboxOpen(false);
+          setHudHidden((v) => !v);
         } else if (!photoMode && (e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) {
           e.preventDefault();
+          setHudHidden(false);
+          setShowChatPanel(true);
           setChatFocusTrigger((c) => c + 1);
         } else if (!photoMode && e.code === 'Digit1' && !e.repeat) {
           handleTriggerEmote('wave');
@@ -1352,7 +1380,9 @@ export default function App() {
     photoMode,
     profileOpen,
     refMapOpen,
+    settings.soundEnabled,
     settingsOpen,
+    toolboxOpen,
   ]);
 
   // Lock page scrolling & rubber-banding while actively playing on mobile touch browsers
@@ -1421,6 +1451,7 @@ export default function App() {
         cameraYawRef={cameraYawRef}
         teleportTargetRef={teleportTargetRef}
         captureScreenshotRef={captureScreenshotRef}
+        recenterSeq={recenterSeq}
         touchInputRef={touchInputRef}
         touchLookDeltaRef={touchLookDeltaRef}
         onNearbyLandmarkChange={setNearbyLandmarkId}
@@ -1482,6 +1513,12 @@ export default function App() {
           visitedIds={visitedIds}
           playerPosRef={playerPosRef}
           playerYawRef={playerYawRef}
+          hudHidden={hudHidden}
+          toolboxOpen={toolboxOpen}
+          showMinimap={showMinimap}
+          showQuestPanel={showQuestPanel}
+          showChatPanel={showChatPanel}
+          showStatusPanel={showStatusPanel}
           onInspect={handleInteract}
           onStandUp={handleStandUp}
           onToggleFly={handleToggleFly}
@@ -1514,6 +1551,47 @@ export default function App() {
           onTriggerEmote={handleTriggerEmote}
           onFastTravelLandmark={handleTeleportToLandmark}
           onTeleportToPlayer={handleTeleportToPlayer}
+          onToggleHudHidden={() => {
+            playUiClick(settings.soundEnabled);
+            setToolboxOpen(false);
+            setHudHidden((v) => !v);
+          }}
+          onToggleToolbox={() => {
+            playUiClick(settings.soundEnabled);
+            setToolboxOpen((v) => !v);
+          }}
+          onCloseToolbox={() => setToolboxOpen(false)}
+          onToggleMinimap={() => {
+            playUiClick(settings.soundEnabled);
+            setShowMinimap((v) => !v);
+          }}
+          onToggleQuestPanel={() => {
+            playUiClick(settings.soundEnabled);
+            setShowQuestPanel((v) => !v);
+          }}
+          onToggleChatPanel={() => {
+            playUiClick(settings.soundEnabled);
+            setShowChatPanel((v) => !v);
+          }}
+          onToggleStatusPanel={() => {
+            playUiClick(settings.soundEnabled);
+            setShowStatusPanel((v) => !v);
+          }}
+          onToggleControlsHint={() => {
+            playUiClick(settings.soundEnabled);
+            updateSettings({ ...settings, showControls: !settings.showControls });
+          }}
+          onToggleAutoFollow={() => {
+            playUiClick(settings.soundEnabled);
+            updateSettings({
+              ...settings,
+              autoFollowCamera: !settings.autoFollowCamera,
+            });
+          }}
+          onRecenterCamera={() => {
+            playUiClick(settings.soundEnabled);
+            setRecenterSeq((n) => n + 1);
+          }}
         />
       )}
 
@@ -1523,6 +1601,7 @@ export default function App() {
           status={multiplayerStatus}
           showTouchControls={showTouchControls}
           photoMode={photoMode}
+          hidden={hudHidden || !showChatPanel}
           localSessionId={sessionIdRef.current}
           focusTrigger={chatFocusTrigger}
           onSendMessage={handleSendCommunityChat}

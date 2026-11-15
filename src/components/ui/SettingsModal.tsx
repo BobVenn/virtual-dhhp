@@ -61,7 +61,7 @@ export function SettingsModal({
               Chất lượng đồ họa & Ánh sáng
             </div>
             <p className="text-xs text-slate-500 mb-2.5">
-              Thấp tắt đổ bóng cho máy yếu; Trung bình bật bóng đổ mềm 2048px; Cao dùng độ nét 2x và bóng đổ 4096px.
+              Thấp tắt đổ bóng cho máy yếu (mượt nhất); Trung bình bật bóng đổ tối ưu; Cao dùng độ nét cao và bóng đổ chi tiết.
             </p>
             <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-stone-200/80">
               <button
@@ -72,7 +72,7 @@ export function SettingsModal({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Thấp · Tắt bóng
+                Thấp · Mượt nhất
               </button>
               <button
                 onClick={() => setQuality('high')}
@@ -82,7 +82,7 @@ export function SettingsModal({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Trung bình · 2048px
+                Trung bình · Cân bằng
               </button>
               <button
                 onClick={() => setQuality('ultra')}
@@ -150,6 +150,20 @@ export function SettingsModal({
           </div>
 
           <div className="space-y-3 pt-1">
+            <label className="flex items-center justify-between gap-4 cursor-pointer">
+              <span className="text-sm font-medium text-slate-800">
+                Camera tự xoay nhẹ theo hướng di chuyển (Q căn giữa)
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.autoFollowCamera}
+                onChange={(e) =>
+                  onUpdate({ ...settings, autoFollowCamera: e.target.checked })
+                }
+                className="w-4 h-4 accent-slate-900 cursor-pointer"
+              />
+            </label>
+
             <label className="flex items-center justify-between gap-4 cursor-pointer">
               <span className="text-sm font-medium text-slate-800">
                 Đảo ngược trục dọc camera (Y-Axis)

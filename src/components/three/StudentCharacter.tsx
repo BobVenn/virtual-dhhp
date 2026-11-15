@@ -52,6 +52,7 @@ interface StudentCharacterProps {
   playerYawRef: MutableRefObject<number>;
   cameraYawRef: MutableRefObject<number>;
   isSprintingRef: MutableRefObject<boolean>;
+  moveIntentRef: MutableRefObject<{ moving: boolean; isBackwardOnly: boolean }>;
   cameraInteriorHintRef: MutableRefObject<CameraInteriorHint>;
   teleportTargetRef: MutableRefObject<[number, number, number] | null>;
   touchInputRef: MutableRefObject<TouchInputState>;
@@ -100,6 +101,7 @@ export function StudentCharacter({
   playerYawRef,
   cameraYawRef,
   isSprintingRef,
+  moveIntentRef,
   cameraInteriorHintRef,
   teleportTargetRef,
   touchInputRef,
@@ -155,7 +157,7 @@ export function StudentCharacter({
   const supportYRef = useRef(0);
 
   const shadowTex = useMemo(() => getContactShadowTexture(), []);
-  const castShad = settings.quality !== 'low' && !isMobileGpuDevice();
+  const castShad = settings.quality === 'ultra' && !isMobileGpuDevice();
 
   const localChatTexture = useMemo(() => {
     if (!localChatBubble) return null;
@@ -604,6 +606,21 @@ export function StudentCharacter({
           onInteriorLocationChange(res.location);
         }
       }
+    }
+
+    if (gamePhase !== 'playing') {
+      moveIntentRef.current.moving = false;
+      moveIntentRef.current.isBackwardOnly = false;
+    } else {
+      const k = keysRef.current;
+      const ti = touchInputRef.current;
+      const kbZ = (k.backward ? 1 : 0) - (k.forward ? 1 : 0);
+      const kbX = (k.right ? 1 : 0) - (k.left ? 1 : 0);
+      const hasKbMove = kbX !== 0 || kbZ !== 0;
+      moveIntentRef.current.moving = moving && !seatedInteractable;
+      moveIntentRef.current.isBackwardOnly = hasKbMove
+        ? kbZ > 0 && kbX === 0
+        : ti.moveY > 0.65 && Math.abs(ti.moveX) < 0.35;
     }
 
     playerYawRef.current = facingYawRef.current;

@@ -1,5 +1,5 @@
 import { MutableRefObject, useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Map as MapIcon, Navigation, Users } from 'lucide-react';
+import { ChevronDown, ChevronUp, Map as MapIcon, Navigation, Users, X } from 'lucide-react';
 import * as THREE from 'three';
 import { LANDMARKS } from '../../data/campusData';
 import { FACULTIES } from '../../data/studentProfile';
@@ -14,6 +14,7 @@ interface CampusMinimapProps {
   onOpenReferenceMap: () => void;
   onFastTravelLandmark: (landmark: LandmarkData) => void;
   onTeleportToPlayer: (player: RemotePlayerState) => void;
+  onHide?: () => void;
 }
 
 // Map world coordinates [-80..80] x [-132..126] -> SVG [0..160] x [0..258]
@@ -33,6 +34,7 @@ export function CampusMinimap({
   onOpenReferenceMap,
   onFastTravelLandmark,
   onTeleportToPlayer,
+  onHide,
 }: CampusMinimapProps) {
   const playerMarkerRef = useRef<SVGGElement>(null);
   const [hoveredTarget, setHoveredTarget] = useState<{
@@ -80,14 +82,27 @@ export function CampusMinimap({
             </span>
           )}
         </span>
-        <button
-          onClick={onOpenReferenceMap}
-          title="Mở bản đồ lớn & xem chấm vàng vị trí người khác"
-          className="inline-flex items-center gap-1 text-[9px] md:text-[10px] font-medium text-amber-300 hover:text-amber-200 cursor-pointer shrink-0"
-        >
-          <MapIcon className="w-3 h-3" />
-          <span className="hidden md:inline">Bản đồ</span>
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            onClick={onOpenReferenceMap}
+            title="Mở bản đồ lớn & xem chấm vàng vị trí người khác"
+            className="inline-flex items-center gap-1 text-[9px] md:text-[10px] font-medium text-amber-300 hover:text-amber-200 cursor-pointer shrink-0"
+          >
+            <MapIcon className="w-3 h-3" />
+            <span className="hidden md:inline">Bản đồ</span>
+          </button>
+          {onHide && (
+            <button
+              type="button"
+              onClick={onHide}
+              title="Thu gọn / Ẩn Radar bản đồ (Phím M)"
+              aria-label="Ẩn Radar bản đồ"
+              className="p-0.5 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="relative p-1 md:p-2 bg-[#162319]">

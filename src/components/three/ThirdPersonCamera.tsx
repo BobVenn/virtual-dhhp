@@ -12,8 +12,11 @@ interface ThirdPersonCameraProps {
   photoMode: boolean;
   cameraInteriorHintRef: MutableRefObject<CameraInteriorHint>;
   playerPosRef: MutableRefObject<THREE.Vector3>;
+  playerYawRef: MutableRefObject<number>;
   cameraYawRef: MutableRefObject<number>;
   isSprintingRef: MutableRefObject<boolean>;
+  moveIntentRef: MutableRefObject<{ moving: boolean; isBackwardOnly: boolean }>;
+  recenterSeq?: number;
   touchLookDeltaRef: MutableRefObject<{ dx: number; dy: number }>;
 }
 
@@ -28,8 +31,11 @@ export function ThirdPersonCamera({
   photoMode,
   cameraInteriorHintRef,
   playerPosRef,
+  playerYawRef,
   cameraYawRef,
   isSprintingRef,
+  moveIntentRef,
+  recenterSeq = 0,
   touchLookDeltaRef,
 }: ThirdPersonCameraProps) {
   const { camera, gl } = useThree();
@@ -37,10 +43,18 @@ export function ThirdPersonCamera({
   const distanceRef = useRef(8.0);
   const isDraggingRef = useRef(false);
   const lastMouseRef = useRef({ x: 0, y: 0 });
+  const lastManualLookMsRef = useRef(0);
+  const recenterUntilRef = useRef(0);
   const currentTargetRef = useRef(
     new THREE.Vector3(PLAYER_SPAWN[0], 1.55, PLAYER_SPAWN[2])
   );
   const previewAngleRef = useRef(0.45);
+
+  useEffect(() => {
+    if (recenterSeq > 0) {
+      recenterUntilRef.current = performance.now() + 380;
+    }
+  }, [recenterSeq]);
 
   useEffect(() => {
     const dom = gl.domElement;
@@ -80,6 +94,7 @@ export function ThirdPersonCamera({
       const maxPitch = photoMode ? 1.35 : isFlying ? 1.24 : 1.12;
 
       if (document.pointerLockElement === dom && !photoMode) {
+        lastManualLookMsRef.current = performance.now();
         cameraYawRef.current -= e.movementX * sens;
         pitchRef.current = THREE.MathUtils.clamp(
           pitchRef.current + e.movementY * sens * ySign,
@@ -90,6 +105,7 @@ export function ThirdPersonCamera({
         const dx = e.clientX - lastMouseRef.current.x;
         const dy = e.clientY - lastMouseRef.current.y;
         lastMouseRef.current = { x: e.clientX, y: e.clientY };
+        lastManualLookMsRef.current = performance.now();
 
         cameraYawRef.current -= dx * sens;
         pitchRef.current = THREE.MathUtils.clamp(
@@ -150,9 +166,17 @@ export function ThirdPersonCamera({
       }
     };
 
+    const handleRecenterKey = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyQ' || e.repeat || gamePhase !== 'playing' || photoMode) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      recenterUntilRef.current = performance.now() + 380;
+    };
+
     dom.addEventListener('mousedown', handleMouseDown);
     window.addEventListener('mouseup', handleMouseUp);
     window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('keydown', handleRecenterKey);
     dom.addEventListener('wheel', handleWheel, { passive: true });
     dom.addEventListener('contextmenu', handleContextMenu);
     dom.addEventListener('touchstart', handleTouchStart, { passive: true });
@@ -164,6 +188,7 @@ export function ThirdPersonCamera({
       dom.removeEventListener('mousedown', handleMouseDown);
       window.removeEventListener('mouseup', handleMouseUp);
       window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('keydown', handleRecenterKey);
       dom.removeEventListener('wheel', handleWheel);
       dom.removeEventListener('contextmenu', handleContextMenu);
       dom.removeEventListener('touchstart', handleTouchStart);
@@ -214,11 +239,13 @@ export function ThirdPersonCamera({
 
     if (gamePhase === 'playing') {
       const td = touchLookDeltaRef.current;
+      const now = performance.now();
       if (td.dx !== 0 || td.dy !== 0) {
-        const sens = 0.0062 * settings.sensitivity;
+        const sens = 0.0078 * settings.sensitivity;
         const ySign = settings.invertY ? -1 : 1;
         const minPitch = photoMode ? -0.25 : isFlying ? -0.22 : 0.08;
         const maxPitch = photoMode ? 1.35 : isFlying ? 1.24 : 1.12;
+        lastManualLookMsRef.current = now;
         cameraYawRef.current -= td.dx * sens;
         pitchRef.current = THREE.MathUtils.clamp(
           pitchRef.current + td.dy * sens * ySign,
@@ -227,6 +254,27 @@ export function ThirdPersonCamera({
         );
         td.dx = 0;
         td.dy = 0;
+      }
+
+      const targetBehindYaw = playerYawRef.current + Math.PI;
+      if (now < recenterUntilRef.current) {
+        let diff = targetBehindYaw - cameraYawRef.current;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        cameraYawRef.current += diff * (1 - Math.exp(-13 * dt));
+      } else if (
+        settings.autoFollowCamera &&
+        settings.cameraMode === 'drag' &&
+        !photoMode &&
+        !isDraggingRef.current &&
+        moveIntentRef.current.moving &&
+        !moveIntentRef.current.isBackwardOnly &&
+        now - lastManualLookMsRef.current > 950
+      ) {
+        let diff = targetBehindYaw - cameraYawRef.current;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        cameraYawRef.current += diff * (1 - Math.exp(-0.95 * dt));
       }
     }
 
@@ -237,7 +285,7 @@ export function ThirdPersonCamera({
       playerPosRef.current.y + (hint.inClosedRoom ? 1.45 : 1.52),
       playerPosRef.current.z
     );
-    currentTargetRef.current.lerp(_lookTarget, 1 - Math.exp(-16 * dt));
+    currentTargetRef.current.lerp(_lookTarget, 1 - Math.exp(-22 * dt));
 
     const dist =
       !isFlying && !photoMode && hint.inClosedRoom
@@ -275,7 +323,7 @@ export function ThirdPersonCamera({
       _desiredPos.y = Math.max(_desiredPos.y, playerPosRef.current.y + 0.5);
     }
 
-    camera.position.lerp(_desiredPos, 1 - Math.exp(-14 * dt));
+    camera.position.lerp(_desiredPos, 1 - Math.exp(-18 * dt));
     camera.lookAt(currentTargetRef.current);
 
     const targetFov = isFlying && isSprintingRef.current

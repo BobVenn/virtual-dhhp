@@ -212,6 +212,15 @@ function LowPolyNpcActor({
     if (rootRef.current) {
       rootRef.current.position.set(st.curX, 0, st.curZ);
     }
+
+    // Distance-cull expensive limb/bob/marker animation for faraway NPCs
+    if (distToPlayer > 55) {
+      if (bodyRef.current) {
+        bodyRef.current.rotation.y = st.yaw;
+      }
+      return;
+    }
+
     if (bodyRef.current) {
       bodyRef.current.rotation.y = st.yaw;
       if (isWalkingNow) {
@@ -245,7 +254,7 @@ function LowPolyNpcActor({
       : [npc.waypoints?.[0]?.[0] ?? 0, 0, npc.waypoints?.[0]?.[1] ?? 0];
 
   return (
-    <group ref={rootRef} position={initialPos}>
+    <group ref={rootRef} position={initialPos} userData={{ noCastShadow: !castShad }}>
       {/* Volunteer or nearby subtle ground highlight ring */}
       {(npc.isVolunteer || isNearby) && (
         <mesh position={[0, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]} geometry={shared.ringGeo}>
@@ -361,7 +370,7 @@ export function CampusNpcs({
   nearbyNpcId,
 }: CampusNpcsProps) {
   const shared = useMemo(() => createSharedResources(), []);
-  const castShad = quality !== 'low';
+  const castShad = quality === 'ultra';
 
   useEffect(() => {
     return () => {

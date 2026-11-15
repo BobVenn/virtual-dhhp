@@ -16,54 +16,101 @@ interface CampusBuildingsProps {
   visitedIds: Set<string>;
 }
 
-function InteractionBeacon({
-  position,
-  isNearby,
-  isVisited,
-}: {
+interface BeaconItem {
+  id: string;
   position: [number, number, number];
-  isNearby: boolean;
-  isVisited: boolean;
+}
+
+function InteractionBeaconsLayer({
+  items,
+  playerPosRef,
+  nearbyLandmarkId,
+  visitedIds,
+}: {
+  items: BeaconItem[];
+  playerPosRef: MutableRefObject<THREE.Vector3>;
+  nearbyLandmarkId: string | null;
+  visitedIds: Set<string>;
 }) {
-  const ringRef = useRef<THREE.Mesh>(null);
-  const diamondRef = useRef<THREE.Mesh>(null);
+  const ringRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const diamondRefs = useRef<(THREE.Mesh | null)[]>([]);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
-    if (ringRef.current) {
-      const pulse = isNearby ? 1 + Math.sin(t * 4) * 0.08 : 1;
-      ringRef.current.scale.set(pulse, pulse, 1);
-    }
-    if (diamondRef.current) {
-      diamondRef.current.position.y = 2.6 + Math.sin(t * 2.2) * 0.16;
-      diamondRef.current.rotation.y = t * 1.1;
+    const px = playerPosRef.current.x;
+    const pz = playerPosRef.current.z;
+
+    for (let i = 0; i < items.length; i++) {
+      const lm = items[i];
+      const dx = lm.position[0] - px;
+      const dz = lm.position[2] - pz;
+      const distSq = dx * dx + dz * dz;
+      const isNearby = nearbyLandmarkId === lm.id;
+
+      const ring = ringRefs.current[i];
+      if (ring && isNearby) {
+        const pulse = 1 + Math.sin(t * 4) * 0.08;
+        ring.scale.set(pulse, pulse, 1);
+      } else if (ring && ring.scale.x !== 1) {
+        ring.scale.set(1, 1, 1);
+      }
+
+      const diamond = diamondRefs.current[i];
+      if (diamond && distSq < 5625) {
+        diamond.position.y = 2.6 + Math.sin(t * 2.2 + i * 0.4) * 0.16;
+        diamond.rotation.y = t * 1.1 + i * 0.3;
+      }
     }
   });
 
-  const color = isNearby ? '#f59e0b' : isVisited ? '#0d9488' : '#e0a943';
-
   return (
-    <group position={[position[0], 0, position[2]]}>
-      <mesh ref={ringRef} position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[1.05, 1.38, 24]} />
-        <meshBasicMaterial
-          color={color}
-          transparent
-          opacity={isNearby ? 0.92 : 0.45}
-          depthWrite={false}
-        />
-      </mesh>
-      <mesh ref={diamondRef} position={[0, 2.6, 0]}>
-        <octahedronGeometry args={[0.26, 0]} />
-        <meshStandardMaterial
-          color={color}
-          emissive={color}
-          emissiveIntensity={isNearby ? 0.55 : 0.22}
-          roughness={0.28}
-          metalness={0.35}
-        />
-      </mesh>
-    </group>
+    <>
+      {items.map((landmark, i) => {
+        const isNearby = nearbyLandmarkId === landmark.id;
+        const isVisited = visitedIds.has(landmark.id);
+        const color = isNearby ? '#f59e0b' : isVisited ? '#0d9488' : '#e0a943';
+
+        return (
+          <group
+            key={landmark.id}
+            position={[landmark.position[0], 0, landmark.position[2]]}
+          >
+            <mesh
+              ref={(el) => {
+                ringRefs.current[i] = el;
+              }}
+              position={[0, 0.05, 0]}
+              rotation={[-Math.PI / 2, 0, 0]}
+              userData={{ noShadow: true }}
+            >
+              <ringGeometry args={[1.05, 1.38, 20]} />
+              <meshBasicMaterial
+                color={color}
+                transparent
+                opacity={isNearby ? 0.92 : 0.45}
+                depthWrite={false}
+              />
+            </mesh>
+            <mesh
+              ref={(el) => {
+                diamondRefs.current[i] = el;
+              }}
+              position={[0, 2.6, 0]}
+              userData={{ noCastShadow: true }}
+            >
+              <octahedronGeometry args={[0.26, 0]} />
+              <meshStandardMaterial
+                color={color}
+                emissive={color}
+                emissiveIntensity={isNearby ? 0.55 : 0.22}
+                roughness={0.28}
+                metalness={0.35}
+              />
+            </mesh>
+          </group>
+        );
+      })}
+    </>
   );
 }
 
@@ -81,14 +128,12 @@ export function CampusBuildings({
       <ZoneBEast quality={quality} gamePhase={gamePhase} playerPosRef={playerPosRef} />
       <NorthSportsZone quality={quality} gamePhase={gamePhase} playerPosRef={playerPosRef} />
 
-      {LANDMARKS.map((landmark) => (
-        <InteractionBeacon
-          key={landmark.id}
-          position={landmark.interactPosition}
-          isNearby={nearbyLandmarkId === landmark.id}
-          isVisited={visitedIds.has(landmark.id)}
-        />
-      ))}
+      <InteractionBeaconsLayer
+        items={LANDMARKS.map((l) => ({ id: l.id, position: l.interactPosition }))}
+        playerPosRef={playerPosRef}
+        nearbyLandmarkId={nearbyLandmarkId}
+        visitedIds={visitedIds}
+      />
     </group>
   );
 }

@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   sensitivity: 1.0,
   invertY: false,
   cameraMode: 'drag',
+  autoFollowCamera: true,
   soundEnabled: true,
   showControls: true,
   touchControlsMode: 'auto',

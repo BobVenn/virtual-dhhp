@@ -1,19 +1,30 @@
-import { MutableRefObject } from 'react';
+import { MutableRefObject, useState } from 'react';
 import {
   Armchair,
   Award,
+  Backpack,
   BatteryCharging,
   BookMarked,
   BookOpen,
   Camera,
+  ChevronDown,
+  ChevronUp,
+  ClipboardList,
   Compass,
   CreditCard,
+  Crosshair,
   DoorOpen,
   Dumbbell,
+  Eye,
+  EyeOff,
   Home,
+  Keyboard,
   Layers,
   List,
+  Map as MapIcon,
+  MessageCircle,
   Pause,
+  RotateCcw,
   Settings,
   Shirt,
   Sparkles,
@@ -71,6 +82,12 @@ interface GameHUDProps {
   visitedIds: Set<string>;
   playerPosRef: MutableRefObject<THREE.Vector3>;
   playerYawRef: MutableRefObject<number>;
+  hudHidden: boolean;
+  toolboxOpen: boolean;
+  showMinimap: boolean;
+  showQuestPanel: boolean;
+  showChatPanel: boolean;
+  showStatusPanel: boolean;
   onInspect: () => void;
   onStandUp: () => void;
   onToggleFly: () => void;
@@ -87,6 +104,16 @@ interface GameHUDProps {
   onTriggerEmote: (emote: EmoteType) => void;
   onFastTravelLandmark: (landmark: LandmarkData) => void;
   onTeleportToPlayer: (player: RemotePlayerState) => void;
+  onToggleHudHidden: () => void;
+  onToggleToolbox: () => void;
+  onCloseToolbox: () => void;
+  onToggleMinimap: () => void;
+  onToggleQuestPanel: () => void;
+  onToggleChatPanel: () => void;
+  onToggleStatusPanel: () => void;
+  onToggleControlsHint: () => void;
+  onToggleAutoFollow: () => void;
+  onRecenterCamera: () => void;
 }
 
 export function GameHUD({
@@ -114,6 +141,12 @@ export function GameHUD({
   visitedIds,
   playerPosRef,
   playerYawRef,
+  hudHidden,
+  toolboxOpen,
+  showMinimap,
+  showQuestPanel,
+  showChatPanel,
+  showStatusPanel,
   onInspect,
   onStandUp,
   onToggleFly,
@@ -130,7 +163,21 @@ export function GameHUD({
   onTriggerEmote,
   onFastTravelLandmark,
   onTeleportToPlayer,
+  onToggleHudHidden,
+  onToggleToolbox,
+  onCloseToolbox,
+  onToggleMinimap,
+  onToggleQuestPanel,
+  onToggleChatPanel,
+  onToggleStatusPanel,
+  onToggleControlsHint,
+  onToggleAutoFollow,
+  onRecenterCamera,
 }: GameHUDProps) {
+  const [statusCompact, setStatusCompact] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 768
+  );
+
   if (photoMode) {
     return (
       <>
@@ -139,7 +186,7 @@ export function GameHUD({
             photoFlash ? 'bg-white/85 opacity-100' : 'bg-transparent opacity-0'
           }`}
         />
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-auto flex flex-wrap items-center justify-center gap-2 px-3 py-2 rounded-2xl bg-slate-950/72 backdrop-blur-md text-white border border-white/15 shadow-2xl">
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-auto flex flex-wrap items-center justify-center gap-2 px-3 py-2 rounded-2xl bg-slate-950/90 text-white border border-white/15 shadow-2xl">
           <span className="hidden sm:inline text-[11px] text-slate-300 px-1.5">
             Kéo xoay góc tự do · Cuộn để Zoom · <strong className="text-white">H / Esc</strong> thoát
           </span>
@@ -184,9 +231,8 @@ export function GameHUD({
   const currentOutfitInfo =
     UNIFORM_OUTFITS.find((o) => o.id === studentProfile.outfit) ?? UNIFORM_OUTFITS[0];
 
-  return (
-    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2.5 sm:p-4 md:p-5">
-      {/* Center Screen Reticle & 2.5m [E] Interact Prompt */}
+  const renderInteractOverlays = () => (
+    <>
       {!isFlying && (
         <div className="fixed inset-0 pointer-events-none flex flex-col items-center justify-center">
           <div
@@ -200,7 +246,7 @@ export function GameHUD({
           {activeInteractablePrompt && (
             <button
               onClick={onInspect}
-              className="pointer-events-auto mt-3 sm:mt-4 max-w-[82vw] flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-slate-950/90 text-white border border-amber-400/70 shadow-2xl hover:bg-slate-900 active:scale-[0.98] transition-all cursor-pointer"
+              className="pointer-events-auto mt-3 sm:mt-4 max-w-[82vw] flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-slate-950/92 text-white border border-amber-400/70 shadow-2xl hover:bg-slate-900 active:scale-[0.98] transition-all cursor-pointer"
             >
               <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 rounded-md bg-amber-400 text-slate-950 text-xs font-bold shrink-0">
                 E
@@ -263,9 +309,8 @@ export function GameHUD({
         </div>
       )}
 
-      {/* Top Center Live Toast Notice (TV Channels & Energy Recovery) */}
       {hudNotice && (
-        <div className="fixed top-14 md:top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-md w-[88%] sm:w-auto">
+        <div className="fixed top-14 md:top-16 left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-md w-[88%] sm:w-auto">
           <div
             className={`px-3.5 py-2 md:px-4 md:py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2 ${
               hudNotice.tone === 'energy'
@@ -284,300 +329,635 @@ export function GameHUD({
           </div>
         </div>
       )}
+    </>
+  );
 
-      {/* Top Row: Campus Status + Quest Tracker & Quick Actions + Mobile Minimap */}
-      <div className="flex items-start justify-between gap-2 md:gap-4">
-        <div className="flex flex-col items-start">
-          <div className="pointer-events-auto rounded-xl bg-slate-950/86 text-white px-2.5 py-2 md:px-4 md:py-2.5 border border-white/15 shadow-lg w-[190px] sm:w-[235px] md:w-auto md:min-w-[245px]">
-            <div className="flex items-center justify-between gap-2">
-              <div className="font-display text-xs sm:text-sm md:text-base font-semibold leading-tight truncate">
-                <span className="md:hidden">ĐH Hải Phòng · 171 PĐL</span>
-                <span className="hidden md:inline">Đại học Hải Phòng · 171 Phan Đăng Lưu</span>
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-2 text-[10px] md:text-xs text-slate-300 mt-0.5 tabular-nums">
-              <div className="flex items-center gap-1 md:gap-1.5">
-                <Compass className="w-3 h-3 md:w-3.5 md:h-3.5 text-amber-400 shrink-0" />
-                <span>
-                  <span className="hidden md:inline">Đã khám phá </span>
-                  {visitedIds.size}/{LANDMARKS.length} địa điểm
+  // Clean Screen Mode ("Ẩn UI"): clear view with single tiny restore button
+  if (hudHidden) {
+    return (
+      <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2.5 sm:p-4">
+        {renderInteractOverlays()}
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={onToggleHudHidden}
+            title="Hiện lại giao diện (Phím U)"
+            className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950/85 hover:bg-slate-900 text-white border border-white/20 text-xs font-semibold shadow-xl transition-colors cursor-pointer"
+          >
+            <Eye className="w-3.5 h-3.5 text-amber-300" />
+            <span>Hiện UI (U)</span>
+          </button>
+        </div>
+
+        {(activeNpcPrompt || activeGuestbookPrompt || activeLandmarkPrompt) && (
+          <div
+            className={`flex justify-center ${
+              showTouchControls ? 'mb-24 md:mb-4' : 'mb-2'
+            }`}
+          >
+            {activeNpcPrompt && (
+              <button
+                onClick={onInspect}
+                className="pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-950/90 text-white border border-amber-400/60 shadow-xl text-xs font-semibold cursor-pointer"
+              >
+                <span className="font-mono-key px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-bold">
+                  E
                 </span>
+                <span>{activeNpcPrompt.name}</span>
+              </button>
+            )}
+            {activeGuestbookPrompt && (
+              <button
+                onClick={onInspect}
+                className="pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0c3570]/95 text-white border border-amber-400/70 shadow-xl text-xs font-semibold cursor-pointer"
+              >
+                <span className="font-mono-key px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-bold">
+                  E
+                </span>
+                <span>{activeGuestbookPrompt.title}</span>
+              </button>
+            )}
+            {activeLandmarkPrompt && (
+              <button
+                onClick={onInspect}
+                className="pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-950/90 text-white border border-white/25 shadow-xl text-xs font-semibold cursor-pointer"
+              >
+                <span className="font-mono-key px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-bold">
+                  E
+                </span>
+                <span>Xem {activeLandmarkPrompt.code}</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2.5 sm:p-4">
+      {renderInteractOverlays()}
+
+      {/* Backdrop click-away when Kho tiện ích is open */}
+      {toolboxOpen && (
+        <div
+          aria-hidden="true"
+          onClick={onCloseToolbox}
+          className="fixed inset-0 z-20 pointer-events-auto bg-transparent"
+        />
+      )}
+
+      {/* Top Row: Left Collapsible Info + Quests | Right Minimal 4-Button Cluster + Kho Drawer */}
+      <div className="flex items-start justify-between gap-2 md:gap-4 relative z-30">
+        {/* Top-Left Column */}
+        <div className="flex flex-col items-start min-w-0">
+          {showStatusPanel && (
+            <div className="pointer-events-auto rounded-xl bg-slate-950/90 text-white px-2.5 py-1.5 md:px-3.5 md:py-2 border border-white/15 shadow-lg w-[184px] sm:w-[235px] md:w-auto md:min-w-[240px]">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStatusCompact((c) => !c)}
+                  className="flex-1 min-w-0 flex items-center justify-between gap-1.5 text-left cursor-pointer"
+                  title={statusCompact ? 'Mở rộng thông tin' : 'Thu gọn thông tin'}
+                >
+                  <div className="font-display text-xs sm:text-sm font-semibold leading-tight truncate">
+                    <span className="md:hidden">ĐH Hải Phòng</span>
+                    <span className="hidden md:inline">Đại học Hải Phòng · 171 PĐL</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-[10px] font-semibold text-amber-300 tabular-nums">
+                      {visitedIds.size}/{LANDMARKS.length}
+                    </span>
+                    {statusCompact ? (
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                    ) : (
+                      <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+                    )}
+                  </div>
+                </button>
               </div>
+
+              {statusCompact ? (
+                <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-300">
+                  <span className="truncate font-medium text-white">
+                    {studentProfile.name}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold tabular-nums shrink-0">
+                    <BatteryCharging className="w-3 h-3" />
+                    {Math.round(energy)}%
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-2 text-[10px] md:text-xs text-slate-300 mt-0.5 tabular-nums">
+                    <div className="flex items-center gap-1 md:gap-1.5">
+                      <Compass className="w-3 h-3 text-amber-400 shrink-0" />
+                      <span>
+                        Đã khám phá {visitedIds.size}/{LANDMARKS.length} địa điểm
+                      </span>
+                    </div>
+                  </div>
+
+                  {hasStudentCard && (
+                    <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-semibold text-emerald-300">
+                      <CreditCard className="w-3 h-3 shrink-0" />
+                      <span>Thẻ Sinh Viên HPUni</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={onOpenProfile}
+                    title="Mở Thẻ Sinh Viên, Đổi đồng phục & Huy hiệu"
+                    className="mt-1.5 w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-[10px] md:text-[11px] text-slate-200 transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-1.5 min-w-0 truncate">
+                      <Shirt className="w-3 h-3 text-sky-300 shrink-0" />
+                      <span className="font-semibold text-white truncate">
+                        {studentProfile.name}
+                      </span>
+                      <span className="hidden sm:inline text-slate-400 truncate">
+                        · {currentOutfitInfo.shortLabel}
+                      </span>
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 text-amber-300 font-semibold shrink-0 tabular-nums">
+                      <Award className="w-3 h-3" />
+                      {unlockedBadgesCount}/{ACHIEVEMENT_BADGES.length}
+                    </span>
+                  </button>
+
+                  <div className="mt-1.5 flex items-center gap-1.5">
+                    <BatteryCharging className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <div className="flex-1 h-1.5 rounded-full bg-white/15 overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          energy > 50 ? 'bg-emerald-400' : energy > 25 ? 'bg-amber-400' : 'bg-rose-400'
+                        }`}
+                        style={{ width: `${Math.max(4, Math.min(100, Math.round(energy)))}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] font-semibold text-emerald-300 tabular-nums w-7 text-right">
+                      {Math.round(energy)}%
+                    </span>
+                  </div>
+
+                  {heldItemInfo && (
+                    <div className="mt-1 text-[10px] text-amber-300 font-medium flex items-center gap-1 truncate">
+                      <UtensilsCrossed className="w-3 h-3 shrink-0" />
+                      <span className="truncate">Cầm: {heldItemInfo.name}</span>
+                    </div>
+                  )}
+
+                  {insideBuilding && (
+                    <div className="mt-1 pt-1 border-t border-white/10 space-y-0.5">
+                      <div className="text-[11px] text-sky-300 font-semibold flex items-center gap-1 truncate">
+                        <DoorOpen className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{interiorLocation.buildingName}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-200 flex items-center gap-1 tabular-nums truncate">
+                        <Layers className="w-3 h-3 text-emerald-400 shrink-0" />
+                        <span className="truncate">
+                          Tầng {interiorLocation.floor}/{interiorLocation.floors} ·{' '}
+                          {interiorLocation.roomName ?? 'Hành lang'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {!isFlying && nearbyNpc && !activeInteractablePrompt && (
+                    <div className="hidden md:block text-[11px] text-sky-300 font-medium mt-1">
+                      Đang đứng cạnh: {nearbyNpc.name} ({nearbyNpc.role})
+                    </div>
+                  )}
+                  {!isFlying && !nearbyNpc && nearbyLandmark && !activeInteractablePrompt && (
+                    <div className="hidden md:block text-[11px] text-amber-300 font-medium mt-1">
+                      Đang ở gần: {nearbyLandmark.name}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {showQuestPanel && (
+            <QuestTracker
+              questStep={questStep}
+              hasStudentCard={hasStudentCard}
+              onHide={onToggleQuestPanel}
+            />
+          )}
+        </div>
+
+        {/* Top-Right Compact Bar (4 clean controls) + Collapsible Kho Tiện Ích Drawer */}
+        <div className="flex flex-col items-end gap-1.5 relative">
+          <div className="pointer-events-auto flex items-center justify-end gap-1.5">
+            {/* Online Status Pill */}
+            <div
+              title={
+                multiplayerStatus === 'online'
+                  ? `Đang kết nối Multiplayer (${onlineCount} sinh viên trực tuyến)`
+                  : multiplayerStatus === 'connecting'
+                  ? 'Đang kết nối máy chủ Firebase...'
+                  : 'Chế độ Offline'
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border shadow-lg whitespace-nowrap shrink-0 ${
+                multiplayerStatus === 'online'
+                  ? 'bg-emerald-950/92 text-emerald-200 border-emerald-400/50'
+                  : multiplayerStatus === 'connecting'
+                  ? 'bg-amber-950/92 text-amber-200 border-amber-400/50'
+                  : 'bg-slate-950/90 text-slate-300 border-white/15'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  multiplayerStatus === 'online'
+                    ? 'bg-emerald-400 animate-pulse'
+                    : multiplayerStatus === 'connecting'
+                    ? 'bg-amber-400 animate-pulse'
+                    : 'bg-slate-400'
+                }`}
+              />
+              <span className="tabular-nums">
+                {multiplayerStatus === 'online' ? (
+                  <>
+                    {onlineCount} <span className="hidden sm:inline">online</span>
+                  </>
+                ) : multiplayerStatus === 'connecting' ? (
+                  <span className="hidden sm:inline">Kết nối...</span>
+                ) : (
+                  'Offline'
+                )}
+              </span>
             </div>
 
-            {hasStudentCard && (
-              <div className="mt-1 md:mt-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/50 text-[10px] md:text-[11px] font-semibold text-emerald-300">
-                <CreditCard className="w-3 h-3 shrink-0" />
-                <span>Thẻ Sinh Viên HPUni</span>
-              </div>
-            )}
-
+            {/* Map Toggle (M) */}
             <button
               type="button"
-              onClick={onOpenProfile}
-              title="Mở Thẻ Sinh Viên, Đổi đồng phục & Huy hiệu"
-              className="mt-1.5 w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-[10px] md:text-[11px] text-slate-200 transition-colors cursor-pointer"
+              onClick={onToggleMinimap}
+              title={showMinimap ? 'Ẩn Radar Bản đồ (Phím M)' : 'Hiện Radar Bản đồ (Phím M)'}
+              aria-pressed={showMinimap}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 sm:px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg ${
+                showMinimap
+                  ? 'bg-emerald-500 text-slate-950 border-emerald-300 hover:bg-emerald-400'
+                  : 'bg-slate-950/90 text-slate-200 border-white/15 hover:bg-slate-900'
+              }`}
             >
-              <span className="flex items-center gap-1.5 min-w-0 truncate">
-                <Shirt className="w-3 h-3 text-sky-300 shrink-0" />
-                <span className="font-semibold text-white truncate">
-                  {studentProfile.name}
-                </span>
-                <span className="hidden sm:inline text-slate-400 truncate">
-                  · {currentOutfitInfo.shortLabel}
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-0.5 text-amber-300 font-semibold shrink-0 tabular-nums">
-                <Award className="w-3 h-3" />
-                {unlockedBadgesCount}/{ACHIEVEMENT_BADGES.length}
+              <MapIcon className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">
+                {showMinimap ? 'Ẩn Map' : 'Hiện Map'}
               </span>
             </button>
 
-            {/* Student Energy Meter */}
-            <div className="mt-1.5 md:mt-2 flex items-center gap-1.5 md:gap-2">
-              <BatteryCharging className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <div className="flex-1 h-1.5 rounded-full bg-white/15 overflow-hidden">
-                <div
-                  className={`h-full transition-all duration-300 ${
-                    energy > 50 ? 'bg-emerald-400' : energy > 25 ? 'bg-amber-400' : 'bg-rose-400'
-                  }`}
-                  style={{ width: `${Math.max(4, Math.min(100, Math.round(energy)))}%` }}
-                />
-              </div>
-              <span className="text-[10px] md:text-[11px] font-semibold text-emerald-300 tabular-nums w-7 md:w-8 text-right">
-                {Math.round(energy)}%
-              </span>
-            </div>
+            {/* Kho Tiện Ích Drawer Toggle */}
+            <button
+              type="button"
+              onClick={onToggleToolbox}
+              title="Mở Kho tiện ích (Thẻ SV, Chụp ảnh, Bay, Biểu cảm, Ẩn/Hiện UI, Đồ họa)"
+              aria-expanded={toolboxOpen}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 sm:px-3.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg ${
+                toolboxOpen
+                  ? 'bg-amber-400 text-slate-950 border-amber-200'
+                  : 'bg-[#0c3570] text-white border-sky-400/50 hover:bg-[#124a98]'
+              }`}
+            >
+              <Backpack className="w-3.5 h-3.5 shrink-0" />
+              <span>Kho tiện ích</span>
+              {toolboxOpen ? (
+                <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+              )}
+            </button>
 
-            {heldItemInfo && (
-              <div className="mt-1 text-[10px] md:text-[11px] text-amber-300 font-medium flex items-center gap-1 truncate">
-                <UtensilsCrossed className="w-3 h-3 shrink-0" />
-                <span className="truncate">Cầm: {heldItemInfo.name}</span>
-              </div>
-            )}
+            {/* Clean Screen / Hide All UI Toggle (U) */}
+            <button
+              type="button"
+              onClick={onToggleHudHidden}
+              title="Ẩn toàn bộ giao diện để nhìn thoáng (Phím U)"
+              aria-label="Ẩn toàn bộ giao diện"
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-950/90 text-slate-200 hover:text-white border border-white/15 hover:bg-slate-900 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
+            >
+              <EyeOff className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Ẩn UI</span>
+            </button>
+          </div>
 
-            {insideBuilding && (
-              <div className="mt-1 pt-1 md:mt-1.5 md:pt-1.5 border-t border-white/10 space-y-0.5">
-                <div className="text-[11px] md:text-xs text-sky-300 font-semibold flex items-center gap-1 truncate">
-                  <DoorOpen className="w-3 h-3 md:w-3.5 md:h-3.5 shrink-0" />
-                  <span className="truncate">{interiorLocation.buildingName}</span>
-                </div>
-                <div className="text-[10px] md:text-[11px] text-slate-200 flex items-center gap-1 tabular-nums truncate">
-                  <Layers className="w-3 h-3 text-emerald-400 shrink-0" />
-                  <span className="truncate">
-                    Tầng {interiorLocation.floor}/{interiorLocation.floors} ·{' '}
-                    {interiorLocation.roomName ?? 'Hành lang'}
+          {/* Organized Kho Tiện Ích Drawer */}
+          {toolboxOpen && (
+            <div
+              data-allow-scroll="true"
+              className="pointer-events-auto w-[280px] sm:w-[330px] max-h-[75vh] overflow-y-auto rounded-2xl bg-slate-950/95 text-white border border-white/20 shadow-2xl p-3 space-y-3"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                <div className="flex items-center gap-2">
+                  <Backpack className="w-4 h-4 text-amber-300" />
+                  <span className="text-xs font-bold tracking-wide text-amber-200 uppercase">
+                    Kho tiện ích HPUni
                   </span>
                 </div>
-              </div>
-            )}
-            {!isFlying && nearbyNpc && !activeInteractablePrompt && (
-              <div className="hidden md:block text-xs text-sky-300 font-medium mt-1">
-                Đang đứng cạnh: {nearbyNpc.name} ({nearbyNpc.role})
-              </div>
-            )}
-            {!isFlying && !nearbyNpc && nearbyLandmark && !activeInteractablePrompt && (
-              <div className="hidden md:block text-xs text-amber-300 font-medium mt-1">
-                Đang ở gần: {nearbyLandmark.name}
-              </div>
-            )}
-          </div>
-
-          <QuestTracker questStep={questStep} hasStudentCard={hasStudentCard} />
-        </div>
-
-        <div className="flex flex-col items-end gap-1.5">
-          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 md:gap-2">
-          <div
-            title={
-              multiplayerStatus === 'online'
-                ? `Đang kết nối Multiplayer (${onlineCount} sinh viên trực tuyến)`
-                : multiplayerStatus === 'connecting'
-                ? 'Đang kết nối máy chủ Firebase...'
-                : 'Chế độ Offline (chưa bật/chưa kết nối Firebase Realtime Database)'
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3 md:py-2.5 rounded-xl text-xs font-semibold border shadow-lg whitespace-nowrap shrink-0 ${
-              multiplayerStatus === 'online'
-                ? 'bg-emerald-950/90 text-emerald-200 border-emerald-400/50'
-                : multiplayerStatus === 'connecting'
-                ? 'bg-amber-950/90 text-amber-200 border-amber-400/50'
-                : 'bg-slate-950/86 text-slate-300 border-white/15'
-            }`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                multiplayerStatus === 'online'
-                  ? 'bg-emerald-400 animate-pulse'
-                  : multiplayerStatus === 'connecting'
-                  ? 'bg-amber-400 animate-pulse'
-                  : 'bg-slate-400'
-              }`}
-            />
-            <span className="tabular-nums">
-              {multiplayerStatus === 'online' ? (
-                <>
-                  {onlineCount} <span className="hidden sm:inline">online</span>
-                </>
-              ) : multiplayerStatus === 'connecting' ? (
-                <span className="hidden sm:inline">Đang kết nối...</span>
-              ) : (
-                'Offline'
-              )}
-            </span>
-          </div>
-
-          <button
-            onClick={onOpenProfile}
-            title="Thẻ Sinh Viên, Đổi áo đồng phục & Huy hiệu"
-            aria-label="Hồ sơ & Thẻ Sinh Viên"
-            className="inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3.5 md:py-2.5 rounded-xl bg-[#0c3570] text-white text-xs font-semibold border border-sky-400/50 hover:bg-[#124a98] transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
-          >
-            <CreditCard className="w-3.5 h-3.5 text-amber-300" />
-            <span className="hidden sm:inline">Thẻ SV</span>
-            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-400/20 text-amber-300 text-[10px] font-bold tabular-nums">
-              {unlockedBadgesCount}/{ACHIEVEMENT_BADGES.length}
-            </span>
-          </button>
-
-          <button
-            onClick={onTakePhoto}
-            title="Mở Chế độ Chụp ảnh Tập thể 3D (Phím H)"
-            className="inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3.5 md:py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-semibold border border-amber-300 hover:bg-amber-300 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
-          >
-            <Camera className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Chụp ảnh (H)</span>
-          </button>
-
-          <button
-            onClick={onToggleSound}
-            title={settings.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-            aria-label={settings.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3 md:py-2.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg ${
-              settings.soundEnabled
-                ? 'bg-slate-950/86 text-emerald-300 border-white/15 hover:bg-slate-900'
-                : 'bg-slate-950/86 text-slate-400 border-white/15 hover:bg-slate-900'
-            }`}
-          >
-            {settings.soundEnabled ? (
-              <Volume2 className="w-3.5 h-3.5" />
-            ) : (
-              <VolumeX className="w-3.5 h-3.5" />
-            )}
-            <span className="hidden lg:inline">
-              {settings.soundEnabled ? 'Âm thanh' : 'Đã tắt tiếng'}
-            </span>
-          </button>
-
-          <button
-            onClick={onToggleFly}
-            title="Bật/tắt chế độ Bay tự do (Phím V)"
-            className={`${
-              showTouchControls ? 'hidden md:inline-flex' : 'inline-flex'
-            } items-center gap-1.5 px-2.5 py-2 md:px-3.5 md:py-2.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg ${
-              isFlying
-                ? 'bg-sky-500 text-slate-950 border-sky-300 hover:bg-sky-400 font-semibold'
-                : 'bg-slate-950/86 text-white border-white/15 hover:bg-slate-900'
-            }`}
-          >
-            <Wind className={`w-3.5 h-3.5 ${isFlying ? 'text-slate-950' : 'text-sky-400'}`} />
-            <span className="hidden md:inline">
-              {isFlying ? 'Đang bay (V)' : 'Bay tự do (V)'}
-            </span>
-          </button>
-
-          <button
-            onClick={onReturnToGate}
-            title="Quay về vị trí cổng trường (Cổng B)"
-            aria-label="Về Cổng trường"
-            className="inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3.5 md:py-2.5 rounded-xl bg-slate-950/86 text-white text-xs font-medium border border-white/15 hover:bg-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
-          >
-            <Home className="w-3.5 h-3.5 text-amber-400" />
-            <span className="hidden md:inline">Về Cổng trường</span>
-          </button>
-
-          <button
-            onClick={onPause}
-            title="Danh sách địa điểm & Tạm dừng"
-            aria-label="Địa điểm"
-            className="inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3.5 md:py-2.5 rounded-xl bg-slate-950/86 text-white text-xs font-medium border border-white/15 hover:bg-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
-          >
-            <List className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Địa điểm</span>
-          </button>
-
-          <div
-            role="group"
-            aria-label="Chất lượng đồ họa"
-            title="Chọn nhanh chất lượng đồ họa & đổ bóng (Thấp / Trung bình / Cao)"
-            className="hidden md:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-950/86 text-white border border-white/15 shadow-lg shrink-0"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-400 ml-1.5 mr-0.5 shrink-0" />
-            {(
-              [
-                { key: 'low', label: 'Thấp' },
-                { key: 'high', label: 'Trung bình' },
-                { key: 'ultra', label: 'Cao' },
-              ] as const
-            ).map((opt) => {
-              const active = settings.quality === opt.key;
-              return (
                 <button
-                  key={opt.key}
-                  onClick={() => onSetQuality(opt.key)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    active
-                      ? 'bg-amber-400 text-slate-950 font-semibold shadow-sm'
-                      : 'text-slate-300 hover:text-white hover:bg-white/10'
-                  }`}
+                  type="button"
+                  onClick={onCloseToolbox}
+                  aria-label="Đóng Kho tiện ích"
+                  className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
                 >
-                  {opt.label}
+                  <X className="w-4 h-4" />
                 </button>
-              );
-            })}
-          </div>
+              </div>
 
-          <button
-            onClick={onOpenSettings}
-            aria-label="Cài đặt"
-            className="inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3 md:py-2.5 rounded-xl bg-slate-950/86 text-white text-xs font-medium border border-white/15 hover:bg-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
-          >
-            <Settings className="w-3.5 h-3.5" />
-          </button>
+              {/* Section 1: Main Actions */}
+              <div>
+                <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+                  Chức năng chính
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloseToolbox();
+                      onOpenProfile();
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-[#0c3570]/90 hover:bg-[#124a98] border border-sky-400/40 text-xs font-semibold text-left cursor-pointer transition-colors"
+                  >
+                    <CreditCard className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span className="truncate">
+                      Thẻ SV ({unlockedBadgesCount}/{ACHIEVEMENT_BADGES.length})
+                    </span>
+                  </button>
 
-          <button
-            onClick={onPause}
-            aria-label="Tạm dừng"
-            className="inline-flex items-center gap-1.5 px-2.5 py-2 md:px-3.5 md:py-2.5 rounded-xl bg-slate-950/86 text-white text-xs font-medium border border-white/15 hover:bg-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
-          >
-            <Pause className="w-3.5 h-3.5" />
-            <span className="hidden md:inline font-mono-key text-[11px] text-slate-400">
-              Esc
-            </span>
-          </button>
-          </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloseToolbox();
+                      onTakePhoto();
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold text-left cursor-pointer transition-colors"
+                  >
+                    <Camera className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Chụp ảnh (H)</span>
+                  </button>
 
-          {/* Mobile Minimap Radar */}
-          <div className="md:hidden">
-            <CampusMinimap
-              playerPosRef={playerPosRef}
-              playerYawRef={playerYawRef}
-              visitedIds={visitedIds}
-              nearbyLandmarkId={nearbyLandmark?.id ?? null}
-              remotePlayers={remotePlayers}
-              onOpenReferenceMap={onOpenReferenceMap}
-              onFastTravelLandmark={onFastTravelLandmark}
-              onTeleportToPlayer={onTeleportToPlayer}
-            />
-          </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloseToolbox();
+                      onOpenReferenceMap();
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 text-xs font-medium text-left cursor-pointer transition-colors"
+                  >
+                    <MapIcon className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                    <span className="truncate">Bản đồ lớn</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloseToolbox();
+                      onPause();
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 text-xs font-medium text-left cursor-pointer transition-colors"
+                  >
+                    <List className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                    <span className="truncate">17 Địa điểm</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onToggleFly}
+                    className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-xs font-semibold text-left cursor-pointer transition-colors ${
+                      isFlying
+                        ? 'bg-sky-400 text-slate-950 border-white'
+                        : 'bg-white/8 hover:bg-white/15 border-white/10 text-white'
+                    }`}
+                  >
+                    <Wind className={`w-3.5 h-3.5 shrink-0 ${isFlying ? 'text-slate-950' : 'text-sky-400'}`} />
+                    <span className="truncate">{isFlying ? 'Hạ cánh (V)' : 'Bay tự do (V)'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloseToolbox();
+                      onReturnToGate();
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 text-xs font-medium text-left cursor-pointer transition-colors"
+                  >
+                    <Home className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span className="truncate">Về Cổng B</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onRecenterCamera}
+                    className="col-span-2 flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 text-xs font-medium cursor-pointer transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                    <span>Căn góc nhìn ra sau lưng (Phím Q)</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Section 2: Quick Emotes */}
+              <div>
+                <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+                  Biểu cảm nhân vật (1 · 2 · 3)
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: 'wave' as const, keyNum: '1', emoji: '👋', label: 'Vẫy tay' },
+                      { id: 'celebrate' as const, keyNum: '2', emoji: '🎉', label: 'Ăn mừng' },
+                      { id: 'heart' as const, keyNum: '3', emoji: '❤️', label: 'Thả tim' },
+                    ]
+                  ).map((em) => (
+                    <button
+                      key={em.id}
+                      type="button"
+                      onClick={() => onTriggerEmote(em.id)}
+                      className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-xl bg-white/8 hover:bg-white/20 border border-white/10 text-xs font-medium cursor-pointer transition-colors"
+                    >
+                      <span>{em.emoji}</span>
+                      <span className="truncate">{em.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Section 3: Hide / Show HUD Modules */}
+              <div>
+                <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+                  Ẩn / Hiện trên màn hình
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    {
+                      label: 'Radar Map (M)',
+                      active: showMinimap,
+                      icon: MapIcon,
+                      onClick: onToggleMinimap,
+                    },
+                    {
+                      label: 'Nhiệm vụ',
+                      active: showQuestPanel,
+                      icon: ClipboardList,
+                      onClick: onToggleQuestPanel,
+                    },
+                    {
+                      label: 'Nút Chat',
+                      active: showChatPanel,
+                      icon: MessageCircle,
+                      onClick: onToggleChatPanel,
+                    },
+                    {
+                      label: 'Thẻ thông tin',
+                      active: showStatusPanel,
+                      icon: Compass,
+                      onClick: onToggleStatusPanel,
+                    },
+                    {
+                      label: 'Gợi ý phím',
+                      active: settings.showControls,
+                      icon: Keyboard,
+                      onClick: onToggleControlsHint,
+                    },
+                    {
+                      label: 'Tự xoay cam',
+                      active: settings.autoFollowCamera,
+                      icon: Crosshair,
+                      onClick: onToggleAutoFollow,
+                    },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.label}
+                        type="button"
+                        onClick={item.onClick}
+                        className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-medium cursor-pointer transition-colors ${
+                          item.active
+                            ? 'bg-emerald-500/18 border-emerald-400/50 text-emerald-200'
+                            : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                          <Icon className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        <span className="text-[10px] font-bold shrink-0">
+                          {item.active ? 'Hiện' : 'Ẩn'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Section 4: Graphics Quality & Settings */}
+              <div className="pt-1 border-t border-white/10 space-y-2">
+                <div className="flex items-center justify-between text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                  <span className="inline-flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-amber-400" />
+                    <span>Đồ họa (giảm lag chọn Thấp)</span>
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/8">
+                  {(
+                    [
+                      { key: 'low', label: 'Thấp' },
+                      { key: 'high', label: 'Trung bình' },
+                      { key: 'ultra', label: 'Cao' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = settings.quality === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => onSetQuality(opt.key)}
+                        className={`py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'text-slate-300 hover:text-white hover:bg-white/10'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onToggleSound}
+                    className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl border text-[11px] font-medium cursor-pointer transition-colors ${
+                      settings.soundEnabled
+                        ? 'bg-white/8 border-white/15 text-emerald-300'
+                        : 'bg-white/5 border-white/10 text-slate-400'
+                    }`}
+                  >
+                    {settings.soundEnabled ? (
+                      <Volume2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <VolumeX className="w-3.5 h-3.5" />
+                    )}
+                    <span>{settings.soundEnabled ? 'Tiếng' : 'Tắt tiếng'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloseToolbox();
+                      onOpenSettings();
+                    }}
+                    className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/15 text-[11px] font-medium cursor-pointer transition-colors"
+                  >
+                    <Settings className="w-3.5 h-3.5" />
+                    <span>Cài đặt</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloseToolbox();
+                      onPause();
+                    }}
+                    className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/15 text-[11px] font-medium cursor-pointer transition-colors"
+                  >
+                    <Pause className="w-3.5 h-3.5" />
+                    <span>Esc</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Mobile Minimap Radar (hideable via Map toggle or X button) */}
+          {showMinimap && !toolboxOpen && (
+            <div className="md:hidden">
+              <CampusMinimap
+                playerPosRef={playerPosRef}
+                playerYawRef={playerYawRef}
+                visitedIds={visitedIds}
+                nearbyLandmarkId={nearbyLandmark?.id ?? null}
+                remotePlayers={remotePlayers}
+                onOpenReferenceMap={onOpenReferenceMap}
+                onFastTravelLandmark={onFastTravelLandmark}
+                onTeleportToPlayer={onTeleportToPlayer}
+                onHide={onToggleMinimap}
+              />
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Bottom Row: Center Prompt + Always-Visible Desktop Minimap */}
+      {/* Bottom Row: Center Prompt + Optional Controls + Hideable Desktop Minimap */}
       <div className="flex items-end justify-between gap-4">
-        <div className="hidden md:block w-[184px]" aria-hidden="true" />
+        <div className="hidden md:block w-[160px]" aria-hidden="true" />
 
         <div
-          className={`flex flex-col items-center gap-2.5 mx-auto ${
+          className={`flex flex-col items-center gap-2 mx-auto ${
             showTouchControls ? 'mb-24 md:mb-0 max-w-[60vw] md:max-w-none' : ''
           }`}
         >
@@ -665,48 +1045,20 @@ export function GameHUD({
             </button>
           )}
 
-          {/* Quick Emotes Bar (1, 2, 3) */}
-          <div className="pointer-events-auto flex items-center gap-1.5 px-2 py-1 rounded-xl bg-slate-950/82 border border-white/12 shadow-lg">
-            {(
-              [
-                { id: 'wave' as const, keyNum: '1', emoji: '👋', label: 'Vẫy tay' },
-                { id: 'celebrate' as const, keyNum: '2', emoji: '🎉', label: 'Ăn mừng' },
-                { id: 'heart' as const, keyNum: '3', emoji: '❤️', label: 'Thả tim' },
-              ]
-            ).map((em) => (
-              <button
-                key={em.id}
-                type="button"
-                onClick={() => onTriggerEmote(em.id)}
-                title={`${em.label} (Phím ${em.keyNum})`}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/8 hover:bg-white/20 text-xs text-white transition-colors cursor-pointer"
-              >
-                <span className="font-mono-key text-[10px] text-amber-300 font-bold">
-                  {em.keyNum}
-                </span>
-                <span>{em.emoji}</span>
-              </button>
-            ))}
-          </div>
-
           {settings.showControls && !showTouchControls && (
-            <div className="hidden md:flex rounded-xl bg-slate-950/82 text-slate-200 px-3.5 py-2 border border-white/10 text-[11px] flex-wrap items-center justify-center gap-x-3 gap-y-1 shadow-md">
+            <div className="hidden md:flex rounded-xl bg-slate-950/86 text-slate-200 px-3.5 py-1.5 border border-white/10 text-[11px] flex-wrap items-center justify-center gap-x-2.5 gap-y-1 shadow-md">
               {isFlying ? (
                 <>
                   <span>
-                    <strong className="font-mono-key text-white">WASD</strong> Bay ngang
+                    <strong className="font-mono-key text-white">WASD</strong> Bay
                   </span>
                   <span className="text-slate-500" aria-hidden="true">·</span>
                   <span>
-                    <strong className="font-mono-key text-white">Space</strong> Bay lên
+                    <strong className="font-mono-key text-white">Space / C</strong> Lên/Xuống
                   </span>
                   <span className="text-slate-500" aria-hidden="true">·</span>
                   <span>
-                    <strong className="font-mono-key text-white">C / Ctrl</strong> Bay xuống
-                  </span>
-                  <span className="text-slate-500" aria-hidden="true">·</span>
-                  <span>
-                    <strong className="font-mono-key text-white">Shift</strong> Bay siêu nhanh
+                    <strong className="font-mono-key text-white">Q</strong> Căn cam
                   </span>
                   <span className="text-slate-500" aria-hidden="true">·</span>
                   <span>
@@ -716,7 +1068,7 @@ export function GameHUD({
               ) : (
                 <>
                   <span>
-                    <strong className="font-mono-key text-white">WASD</strong> Di chuyển
+                    <strong className="font-mono-key text-white">WASD</strong> Đi
                   </span>
                   <span className="text-slate-500" aria-hidden="true">·</span>
                   <span>
@@ -724,10 +1076,7 @@ export function GameHUD({
                   </span>
                   <span className="text-slate-500" aria-hidden="true">·</span>
                   <span>
-                    <strong className="font-mono-key text-white">Space</strong>{' '}
-                    {insideBuilding && interiorLocation.floor > 1
-                      ? 'Nhảy / Qua lan can'
-                      : 'Nhảy'}
+                    <strong className="font-mono-key text-white">Q</strong> Căn cam
                   </span>
                   <span className="text-slate-500" aria-hidden="true">·</span>
                   <span>
@@ -735,11 +1084,11 @@ export function GameHUD({
                   </span>
                   <span className="text-slate-500" aria-hidden="true">·</span>
                   <span>
-                    <strong className="font-mono-key text-white">Enter</strong> Chat
+                    <strong className="font-mono-key text-white">M</strong> Map
                   </span>
                   <span className="text-slate-500" aria-hidden="true">·</span>
                   <span>
-                    <strong className="font-mono-key text-white">H</strong> Chụp ảnh
+                    <strong className="font-mono-key text-white">U</strong> Ẩn UI
                   </span>
                 </>
               )}
@@ -747,18 +1096,24 @@ export function GameHUD({
           )}
         </div>
 
-        <div className="hidden md:block">
-          <CampusMinimap
-            playerPosRef={playerPosRef}
-            playerYawRef={playerYawRef}
-            visitedIds={visitedIds}
-            nearbyLandmarkId={nearbyLandmark?.id ?? null}
-            remotePlayers={remotePlayers}
-            onOpenReferenceMap={onOpenReferenceMap}
-            onFastTravelLandmark={onFastTravelLandmark}
-            onTeleportToPlayer={onTeleportToPlayer}
-          />
-        </div>
+        {/* Desktop Minimap Radar (hideable via M key, top Map button, or X button) */}
+        {showMinimap ? (
+          <div className="hidden md:block">
+            <CampusMinimap
+              playerPosRef={playerPosRef}
+              playerYawRef={playerYawRef}
+              visitedIds={visitedIds}
+              nearbyLandmarkId={nearbyLandmark?.id ?? null}
+              remotePlayers={remotePlayers}
+              onOpenReferenceMap={onOpenReferenceMap}
+              onFastTravelLandmark={onFastTravelLandmark}
+              onTeleportToPlayer={onTeleportToPlayer}
+              onHide={onToggleMinimap}
+            />
+          </div>
+        ) : (
+          <div className="hidden md:block w-[160px]" aria-hidden="true" />
+        )}
       </div>
     </div>
   );
