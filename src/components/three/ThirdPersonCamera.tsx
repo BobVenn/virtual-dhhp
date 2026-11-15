@@ -2,6 +2,7 @@ import { MutableRefObject, useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { PLAYER_SPAWN } from '../../data/campusData';
+import { clampCameraLineOfSight } from '../../data/inWorldBuildings';
 import { CameraInteriorHint, GamePhase, GameSettings } from '../../types/campus';
 
 interface ThirdPersonCameraProps {
@@ -289,15 +290,15 @@ export function ThirdPersonCamera({
 
     const dist =
       !isFlying && !photoMode && hint.inClosedRoom
-        ? THREE.MathUtils.clamp(distanceRef.current, 2.3, 4.2)
+        ? THREE.MathUtils.clamp(distanceRef.current, 1.85, 4.2)
         : !isFlying && !photoMode && hint.insideBuilding
-        ? THREE.MathUtils.clamp(distanceRef.current, 3.0, 6.8)
+        ? THREE.MathUtils.clamp(distanceRef.current, 2.4, 6.8)
         : distanceRef.current;
     const pitch =
       !isFlying && !photoMode && hint.inClosedRoom
-        ? THREE.MathUtils.clamp(pitchRef.current, 0.08, 0.34)
+        ? THREE.MathUtils.clamp(pitchRef.current, 0.04, 0.38)
         : !isFlying && !photoMode && hint.insideBuilding
-        ? THREE.MathUtils.clamp(pitchRef.current, 0.08, 0.45)
+        ? THREE.MathUtils.clamp(pitchRef.current, 0.05, 0.45)
         : photoMode
         ? THREE.MathUtils.clamp(pitchRef.current, -0.25, 1.35)
         : isFlying
@@ -310,7 +311,7 @@ export function ThirdPersonCamera({
 
     const minFloorCamY = isFlying || photoMode
       ? 0.75
-      : Math.max(1.0, playerPosRef.current.y + 0.55);
+      : Math.max(1.0, playerPosRef.current.y + 0.52);
 
     _desiredPos.set(
       currentTargetRef.current.x + Math.sin(yaw) * horizDist,
@@ -320,10 +321,27 @@ export function ThirdPersonCamera({
 
     if (!isFlying && !photoMode && hint.insideBuilding && hint.ceilingY !== null) {
       _desiredPos.y = Math.min(_desiredPos.y, hint.ceilingY);
-      _desiredPos.y = Math.max(_desiredPos.y, playerPosRef.current.y + 0.5);
+      _desiredPos.y = Math.max(_desiredPos.y, playerPosRef.current.y + 0.48);
     }
 
-    camera.position.lerp(_desiredPos, 1 - Math.exp(-18 * dt));
+    let isOccluded = false;
+    if (!isFlying && !photoMode) {
+      const los = clampCameraLineOfSight(
+        currentTargetRef.current.x,
+        currentTargetRef.current.y,
+        currentTargetRef.current.z,
+        _desiredPos.x,
+        _desiredPos.y,
+        _desiredPos.z
+      );
+      if (los.occluded) {
+        _desiredPos.set(los.x, los.y, los.z);
+        isOccluded = true;
+      }
+    }
+
+    const followRate = isOccluded ? 32 : 18;
+    camera.position.lerp(_desiredPos, 1 - Math.exp(-followRate * dt));
     camera.lookAt(currentTargetRef.current);
 
     const targetFov = isFlying && isSprintingRef.current

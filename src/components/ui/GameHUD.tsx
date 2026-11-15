@@ -304,6 +304,12 @@ export function GameHUD({
                 <span className="font-semibold">
                   {seatedInteractable.kind === 'fitness_equipment'
                     ? `Đang tập: ${seatedInteractable.title} (+Năng lượng)`
+                    : seatedInteractable.title.includes('Bàn học') ||
+                      seatedInteractable.title.includes('Phòng học')
+                    ? `Đang ngồi học: ${seatedInteractable.title} (+Năng lượng)`
+                    : seatedInteractable.id.startsWith('campus-bench-') ||
+                      seatedInteractable.id.startsWith('c2-pergola-seat-')
+                    ? 'Đang ngồi ghế đá sân trường (+Năng lượng)'
                     : 'Đang ngồi nghỉ ngơi (+Năng lượng)'}
                 </span>
                 <span className="text-emerald-200 ml-1.5 hidden sm:inline">

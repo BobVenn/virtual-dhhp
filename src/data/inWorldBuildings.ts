@@ -1188,7 +1188,7 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
     }
   }
   const stairMidX = (stairMinX + stairMaxX) / 2;
-  const stairTurnZ = -halfD + 1.65;
+  const stairTurnZ = Math.min(-halfD + 1.85, corridorZMin - 1.15);
 
   // Partition room bays on the -Z wing (open hall for canteen, partitioned for classrooms/dorms)
   const roomSpans: [number, number][] = [];
@@ -1270,9 +1270,9 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
   floorColliders.push({
     id: `${def.id}-back`,
     type: 'box',
-    minX: -halfW - 0.04,
-    maxX: halfW + 0.04,
-    minZ: -halfD - 0.16,
+    minX: -halfW - 0.02,
+    maxX: halfW + 0.02,
+    minZ: -halfD,
     maxZ: -halfD + 0.16,
     minY: 0,
     maxY: topY,
@@ -1282,20 +1282,20 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
   floorColliders.push({
     id: `${def.id}-left`,
     type: 'box',
-    minX: -halfW - 0.16,
-    maxX: -halfW + 0.16,
-    minZ: -halfD - 0.04,
-    maxZ: corridorZMin + 0.16,
+    minX: -halfW,
+    maxX: -halfW + 0.18,
+    minZ: -halfD,
+    maxZ: corridorZMin + 0.08,
     minY: 0,
     maxY: topY,
   });
   floorColliders.push({
     id: `${def.id}-right`,
     type: 'box',
-    minX: halfW - 0.16,
-    maxX: halfW + 0.16,
-    minZ: -halfD - 0.04,
-    maxZ: corridorZMin + 0.16,
+    minX: halfW - 0.18,
+    maxX: halfW,
+    minZ: -halfD,
+    maxZ: corridorZMin + 0.08,
     minY: 0,
     maxY: topY,
   });
@@ -1395,8 +1395,8 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
         type: 'box',
         minX: r.minX,
         maxX: r.doorMinX,
-        minZ: corridorZMin - 0.14,
-        maxZ: corridorZMin + 0.14,
+        minZ: corridorZMin - 0.07,
+        maxZ: corridorZMin + 0.07,
         minY: 0,
         maxY: topY,
       });
@@ -1407,8 +1407,8 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
         type: 'box',
         minX: r.doorMaxX,
         maxX: r.maxX,
-        minZ: corridorZMin - 0.14,
-        maxZ: corridorZMin + 0.14,
+        minZ: corridorZMin - 0.07,
+        maxZ: corridorZMin + 0.07,
         minY: 0,
         maxY: topY,
       });
@@ -1417,9 +1417,9 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
       floorColliders.push({
         id: `${def.id}-part-${idx}`,
         type: 'box',
-        minX: r.minX - 0.12,
-        maxX: r.minX + 0.12,
-        minZ: -halfD + 0.08,
+        minX: r.minX - 0.07,
+        maxX: r.minX + 0.07,
+        minZ: -halfD + 0.12,
         maxZ: corridorZMin,
         minY: 0,
         maxY: topY,
@@ -1427,35 +1427,35 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
     }
   });
 
-  // Stairwell side walls & center divider rail separating Flight 1 (left) & Flight 2 (right)
+  // Stairwell side walls & center handrail separating Flight 1 (left) & Flight 2 (right)
   if (hasStairs) {
     floorColliders.push({
       id: `${def.id}-st-wl`,
       type: 'box',
-      minX: stairMinX - 0.14,
-      maxX: stairMinX + 0.14,
-      minZ: -halfD,
-      maxZ: corridorZMin,
+      minX: stairMinX - 0.07,
+      maxX: stairMinX + 0.07,
+      minZ: -halfD + 0.12,
+      maxZ: corridorZMin - 0.06,
       minY: 0,
       maxY: topY,
     });
     floorColliders.push({
       id: `${def.id}-st-wr`,
       type: 'box',
-      minX: stairMaxX - 0.14,
-      maxX: stairMaxX + 0.14,
-      minZ: -halfD,
-      maxZ: corridorZMin,
+      minX: stairMaxX - 0.07,
+      maxX: stairMaxX + 0.07,
+      minZ: -halfD + 0.12,
+      maxZ: corridorZMin - 0.06,
       minY: 0,
       maxY: topY,
     });
     floorColliders.push({
       id: `${def.id}-st-mid`,
       type: 'box',
-      minX: stairMidX - 0.12,
-      maxX: stairMidX + 0.12,
-      minZ: stairTurnZ,
-      maxZ: corridorZMin - 0.08,
+      minX: stairMidX - 0.04,
+      maxX: stairMidX + 0.04,
+      minZ: stairTurnZ + 0.32,
+      maxZ: corridorZMin - 0.22,
       minY: 0,
       maxY: topY,
     });
@@ -2678,28 +2678,36 @@ export function resolveWorldBuildingMovement(
         hasStairs &&
         matchedPrevLx >= stairMinX &&
         matchedPrevLx <= stairMaxX &&
-        matchedPrevLz < corridorZMin - 0.05;
+        matchedPrevLz < corridorZMin - 0.04;
       const enteringStair =
         hasStairs &&
-        matchedNextLx >= stairMinX + 0.05 &&
-        matchedNextLx <= stairMaxX - 0.05 &&
-        matchedPrevLz >= corridorZMin - 0.05 &&
-        matchedNextLz < corridorZMin - 0.05;
+        matchedNextLx >= stairMinX &&
+        matchedNextLx <= stairMaxX &&
+        matchedPrevLz >= corridorZMin - 0.04 &&
+        matchedNextLz < corridorZMin - 0.04;
 
       if (enteringStair) {
         if (matchedNextLx < stairMidX) {
           if (floorEst < maxFloor) {
             activeStairRef.current = { buildingId: matchedDef.id, flight: floorEst };
           } else {
-            clLz = corridorZMin;
+            clLz = corridorZMin - 0.02;
           }
         } else {
           if (floorEst > 0) {
             activeStairRef.current = { buildingId: matchedDef.id, flight: floorEst - 1 };
           } else {
-            clLz = corridorZMin;
+            clLz = corridorZMin - 0.02;
           }
         }
+      } else if (prevInStair && activeStairRef.current.buildingId !== matchedDef.id) {
+        activeStairRef.current = {
+          buildingId: matchedDef.id,
+          flight:
+            matchedPrevLx < stairMidX
+              ? Math.min(Math.max(0, maxFloor - 1), floorEst)
+              : Math.max(0, floorEst - 1),
+        };
       }
 
       // Upper Floors (floorEst >= 1): front balcony railing blocks walking off unless jumped/vaulted
@@ -2712,10 +2720,10 @@ export function resolveWorldBuildingMovement(
           ? halfD + 3.2
           : halfD - 0.16 - playerRadius;
 
-      if (prevInStair || enteringStair) {
+      if (prevInStair) {
         clLx = Math.max(
-          stairMinX + playerRadius + 0.1,
-          Math.min(stairMaxX - playerRadius - 0.1, clLx)
+          stairMinX + 0.08 + playerRadius * 0.85,
+          Math.min(stairMaxX - 0.08 - playerRadius * 0.85, clLx)
         );
       }
 
@@ -3028,3 +3036,213 @@ export function resolveWorldFlyMovement(
     grounded,
   };
 }
+
+function intersectSegmentAABB(
+  ox: number,
+  oy: number,
+  oz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  minZ: number,
+  maxZ: number
+): number | null {
+  let tMin = 0;
+  let tMax = 1;
+
+  if (Math.abs(dx) < 1e-7) {
+    if (ox < minX || ox > maxX) return null;
+  } else {
+    const inv = 1 / dx;
+    let t1 = (minX - ox) * inv;
+    let t2 = (maxX - ox) * inv;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return null;
+  }
+
+  if (Math.abs(dy) < 1e-7) {
+    if (oy < minY || oy > maxY) return null;
+  } else {
+    const inv = 1 / dy;
+    let t1 = (minY - oy) * inv;
+    let t2 = (maxY - oy) * inv;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return null;
+  }
+
+  if (Math.abs(dz) < 1e-7) {
+    if (oz < minZ || oz > maxZ) return null;
+  } else {
+    const inv = 1 / dz;
+    let t1 = (minZ - oz) * inv;
+    let t2 = (maxZ - oz) * inv;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return null;
+  }
+
+  if (tMin > 0.001 && tMin <= 1) return tMin;
+  return null;
+}
+
+/**
+ * Fast analytic sightline occlusion check against nearby campus buildings & floor slabs.
+ * Pulls camera inside walls/ceilings so stairwells & classrooms never lose sightline.
+ */
+export function clampCameraLineOfSight(
+  originX: number,
+  originY: number,
+  originZ: number,
+  desiredX: number,
+  desiredY: number,
+  desiredZ: number
+): { x: number; y: number; z: number; occluded: boolean } {
+  const wdx = desiredX - originX;
+  const wdy = desiredY - originY;
+  const wdz = desiredZ - originZ;
+  const segLen = Math.hypot(wdx, wdy, wdz);
+  if (segLen < 0.7) {
+    return { x: desiredX, y: desiredY, z: desiredZ, occluded: false };
+  }
+
+  let bestT = 1.0;
+
+  // 1. Check nearby walkable buildings (walls + intermediate floor slabs with stair cutout)
+  for (let i = 0; i < WALKABLE_BUILDINGS.length; i++) {
+    const def = WALKABLE_BUILDINGS[i];
+    const reach = Math.hypot(def.width / 2, def.depth / 2) + segLen + 3.0;
+    if (Math.hypot(originX - def.center[0], originZ - def.center[1]) > reach) continue;
+
+    const [ox, oz] = toLocal(originX, originZ, def.center[0], def.center[1], def.rotationY);
+    const [ex, ez] = toLocal(desiredX, desiredZ, def.center[0], def.center[1], def.rotationY);
+    const ldx = ex - ox;
+    const ldz = ez - oz;
+
+    const layout = getBuildingLayout(def);
+    for (let c = 0; c < layout.floorColliders.length; c++) {
+      const col = layout.floorColliders[c];
+      if (col.type !== 'box') continue;
+      // Let camera look smoothly over low open handrails & canteen tables
+      if (
+        col.id.includes('-st-mid') ||
+        col.id.includes('-rail-') ||
+        col.id.includes('-ctbl-') ||
+        col.id.includes('-fcol-')
+      ) {
+        continue;
+      }
+      const cMinY = col.minY ?? 0;
+      const cMaxY = col.maxY ?? WORLD_PLINTH_H + def.floors * WORLD_FLOOR_H;
+      const hit = intersectSegmentAABB(
+        ox,
+        originY,
+        oz,
+        ldx,
+        wdy,
+        ldz,
+        col.minX,
+        col.maxX,
+        cMinY,
+        cMaxY,
+        col.minZ,
+        col.maxZ
+      );
+      if (hit !== null && hit < bestT) {
+        bestT = hit;
+      }
+    }
+
+    // Floor slabs (Floors 2..N + roof slab) excluding stairwell opening
+    const hasStairs = def.stairSide !== 'none' && def.floors > 1;
+    for (let k = 1; k <= def.floors; k++) {
+      const slabTop = WORLD_PLINTH_H + k * WORLD_FLOOR_H + 0.04;
+      const slabBot = slabTop - 0.22;
+      const hit = intersectSegmentAABB(
+        ox,
+        originY,
+        oz,
+        ldx,
+        wdy,
+        ldz,
+        -layout.halfW,
+        layout.halfW,
+        slabBot,
+        slabTop,
+        -layout.halfD,
+        layout.halfD
+      );
+      if (hit !== null && hit < bestT) {
+        if (k < def.floors && hasStairs) {
+          const hx = ox + ldx * hit;
+          const hz = oz + ldz * hit;
+          if (
+            hx >= layout.stairMinX &&
+            hx <= layout.stairMaxX &&
+            hz < layout.corridorZMin - 0.05
+          ) {
+            continue;
+          }
+        }
+        bestT = hit;
+      }
+    }
+  }
+
+  // 2. Check Library C4 perimeter wall & intermediate slabs
+  const c4x = LIBRARY_C4_CENTER[0];
+  const c4z = LIBRARY_C4_CENTER[1];
+  if (Math.hypot(originX - c4x, originZ - c4z) <= LIBRARY_C4_RADIUS + segLen + 2) {
+    const steps = 10;
+    const origInsideC4 = Math.hypot(originX - c4x, originZ - c4z) <= LIBRARY_C4_RADIUS - 0.1;
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      if (t >= bestT) break;
+      const sx = originX + wdx * t;
+      const sy = originY + wdy * t;
+      const sz = originZ + wdz * t;
+      if (sy < 11.2) {
+        const sd = Math.hypot(sx - c4x, sz - c4z);
+        const inDoor = Math.abs(sz - c4z) <= 1.38 && sx > c4x + 5.2 && sy < 2.6;
+        if (!inDoor && ((origInsideC4 && sd >= LIBRARY_C4_RADIUS - 0.05) || (!origInsideC4 && sd <= LIBRARY_C4_RADIUS + 0.05))) {
+          bestT = Math.min(bestT, Math.max(0.15, t - 1 / steps));
+          break;
+        }
+      }
+    }
+  }
+
+  if (bestT < 1.0) {
+    const safeDist = Math.max(0.62, bestT * segLen - 0.24);
+    const scale = Math.min(1, safeDist / segLen);
+    return {
+      x: originX + wdx * scale,
+      y: originY + wdy * scale,
+      z: originZ + wdz * scale,
+      occluded: true,
+    };
+  }
+
+  return { x: desiredX, y: desiredY, z: desiredZ, occluded: false };
+}
+

@@ -951,12 +951,14 @@ export function StudentCharacter({
         const item = CAMPUS_INTERACTABLES[i];
         const dy = Math.abs(py - item.y);
         if (dy > 1.7) continue;
-        if (item.buildingId?.startsWith('svd-') && dy > 0.72) continue;
         const dx = item.x - px;
+        if (dx > 2.8 || dx < -2.8) continue;
         const dz = item.z - pz;
+        if (dz > 2.8 || dz < -2.8) continue;
+        if (item.buildingId?.startsWith('svd-') && dy > 0.72) continue;
         const dist = Math.hypot(dx, dz);
         const maxDist =
-          item.kind === 'fitness_equipment' || item.kind === 'librarian' ? 2.65 : 2.5;
+          item.kind === 'fitness_equipment' || item.kind === 'librarian' ? 2.65 : 2.35;
         if (dist > maxDist) continue;
 
         const inv = dist > 0.001 ? 1 / dist : 0;

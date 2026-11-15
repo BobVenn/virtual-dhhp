@@ -982,6 +982,65 @@ export function getGdqpBannerTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+export function getWhiteboardTexture(): THREE.CanvasTexture {
+  const key = 'classroom|whiteboard';
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
 
+  const [canvas, ctx] = makeCanvas(512, 256);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 512, 256);
 
+  // Subtle glossy dry-erase reflection band
+  const sheen = ctx.createLinearGradient(0, 0, 512, 256);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.4)');
+  sheen.addColorStop(0.5, 'rgba(226,232,240,0.22)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0.35)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, 512, 256);
 
+  // Thin lecture notes & math/diagram strokes matching real classroom whiteboards
+  ctx.fillStyle = '#1e3a8a';
+  ctx.font = 'bold 20px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('BÀI GIẢNG ĐH HẢI PHÒNG', 24, 38);
+
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(24, 52);
+  ctx.lineTo(295, 52);
+  ctx.stroke();
+
+  ctx.fillStyle = '#1e293b';
+  ctx.font = '15px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('1. Khái niệm cơ bản & Mô hình hóa', 26, 84);
+  ctx.fillText('2. Phân tích thuật toán: O(n log n)', 26, 114);
+  ctx.fillText('3. Ứng dụng thực tiễn & Thảo luận nhóm', 26, 144);
+
+  ctx.fillStyle = '#b91c1c';
+  ctx.font = 'italic 14px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Ghi chú: Sinh viên chuẩn bị bài tập tuần tới', 26, 184);
+
+  // Small coordinate axis / chart sketch on the right side
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(355, 195);
+  ctx.lineTo(355, 78);
+  ctx.moveTo(355, 195);
+  ctx.lineTo(482, 195);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#2563eb';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(362, 182);
+  ctx.quadraticCurveTo(410, 168, 472, 92);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = currentMaxAnisotropy;
+  singleTexCache.set(key, tex);
+  return tex;
+}

@@ -11,8 +11,10 @@ import { CampusMaterialPalette } from '../../utils/materials';
 import { getChalkboardTexture, getSignTexture } from '../../utils/textures';
 import { DetailLevel, useNearBuilding } from './BuildingLOD';
 import { BuildingSign } from './BuildingSign';
+import { AcademicClassroomsInterior } from './AcademicClassroomsInterior';
 import { CanteenInterior } from './CanteenInterior';
 import { ModelClassroomInterior } from './ModelClassroomInterior';
+import { isAcademicClassroomRoom } from '../../data/classroomLayout';
 
 interface WalkableCampusBuildingProps {
   def: WalkableBuildingDef;
@@ -583,7 +585,7 @@ export function WalkableCampusBuilding({
                         castShad={castShad}
                       />
                     )
-                  ) : (
+                  ) : isAcademicClassroomRoom(def, fIdx, rIdx) ? null : (
                     showFurniture && (
                       <group position={[r.centerX, 0, (-halfD + corridorZMin) / 2]}>
                         {def.interiorType === 'dorm' ? (
@@ -611,7 +613,7 @@ export function WalkableCampusBuilding({
                             </group>
                           ))
                         ) : (
-                          // Classrooms & Admin rooms: Desk rows + Front Chalkboard
+                          // GDQP & Hall rooms retain classic board + desks untouched
                           <>
                             {chalkboardTex && rIdx === 0 && fIdx === 0 && (
                               <mesh position={[-roomW * 0.36, 1.45, 0]} rotation={[0, Math.PI / 2, 0]}>
@@ -655,12 +657,24 @@ export function WalkableCampusBuilding({
                   <boxGeometry args={[0.14, wallH, def.depth - WORLD_CORRIDOR_DEPTH]} />
                 </mesh>
 
-                {/* Central Stair Handrail Divider */}
+                {/* Central Stair Handrail Divider (open sleek rail so landing turns & camera stay unobstructed) */}
                 <mesh
-                  position={[stairMidX, 0.9, (stairTurnZ + corridorZMin) / 2]}
+                  position={[stairMidX, 0.88, (stairTurnZ + 0.32 + corridorZMin - 0.22) / 2]}
                   material={mats.metalDark}
                 >
-                  <boxGeometry args={[0.08, 1.6, Math.max(0.5, corridorZMin - stairTurnZ)]} />
+                  <boxGeometry args={[0.07, 0.08, Math.max(0.45, corridorZMin - 0.22 - (stairTurnZ + 0.32))]} />
+                </mesh>
+                <mesh
+                  position={[stairMidX, 0.46, stairTurnZ + 0.35]}
+                  material={mats.metalDark}
+                >
+                  <boxGeometry args={[0.06, 0.92, 0.06]} />
+                </mesh>
+                <mesh
+                  position={[stairMidX, 0.46, corridorZMin - 0.24]}
+                  material={mats.metalDark}
+                >
+                  <boxGeometry args={[0.06, 0.92, 0.06]} />
                 </mesh>
 
                 {/* Flight 1 & Flight 2 Steps leading to Next Floor (if not top floor) */}
@@ -718,6 +732,9 @@ export function WalkableCampusBuilding({
           </group>
         );
       })}
+
+      {/* Batched Academic Classrooms Furniture (< 30m LOD, excludes Military/GDQP zone) */}
+      {showFurniture && <AcademicClassroomsInterior def={def} castShad={castShad} />}
 
       {/* 3. Continuous Vertical Colonnade Pillars along Open Front Corridor */}
       {colXs.map((cx, cIdx) => (

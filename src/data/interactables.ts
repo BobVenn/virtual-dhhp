@@ -10,6 +10,8 @@ import {
   WORLD_FLOOR_H,
   WORLD_PLINTH_H,
 } from './inWorldBuildings';
+import { BENCH_POSITIONS } from '../components/three/CampusTerrain';
+import { getAcademicRoomPlan, isAcademicClassroomRoom } from './classroomLayout';
 import { OUTDOOR_FITNESS_INTERACTABLES } from './fitnessEquipment';
 import { buildStadiumSeatInteractables } from './stadium';
 
@@ -428,26 +430,63 @@ function buildCampusInteractables(): WorldInteractable[] {
       }
 
       if (def.interiorType === 'classroom' || def.interiorType === 'admin') {
-        for (let fIdx = 0; fIdx < Math.min(2, def.floors); fIdx++) {
+        for (let fIdx = 0; fIdx < def.floors; fIdx++) {
           const yFloor = WORLD_PLINTH_H + fIdx * WORLD_FLOOR_H;
           layout.rooms.forEach((rm, rIdx) => {
             if (def.id === 'bld-a1' && fIdx === 0 && rIdx === 0) return;
-            [-0.55, 1.05].forEach((dz, dIdx) => {
-              const [sx, sz] = toWorld(rm.centerX + 0.2, roomMidZ + dz, cx, cz, ry);
+
+            if (isAcademicClassroomRoom(def, fIdx, rIdx)) {
+              const plan = getAcademicRoomPlan(def, layout, rm);
+              const [tvx, tvz] = toWorld(plan.frontWallX + 0.85, plan.tvZ, cx, cz, ry);
               items.push({
-                id: `${def.id}-f${fIdx}-r${rIdx}-seat-${dIdx}`,
-                kind: 'seat',
-                title: `Bàn ghế ${def.code}.${fIdx + 1}0${rIdx + 1}`,
-                promptLabel: 'Ngồi xuống nghỉ ngơi',
+                id: `${def.id}-f${fIdx}-r${rIdx}-tv`,
+                kind: 'tv',
+                title: `Tivi phòng ${def.code}.${fIdx + 1}0${rIdx + 1}`,
+                promptLabel: 'Bật/tắt & Chuyển kênh Tivi',
                 buildingId: def.id,
                 floorIdx: fIdx,
-                x: sx,
+                x: tvx,
                 y: yFloor,
-                z: sz,
-                seatPos: [sx, yFloor + 0.43, sz],
-                seatYaw: Math.PI + ry,
+                z: tvz,
+                tvId: `${def.id}-tv`,
               });
-            });
+
+              plan.desks.forEach((desk, dIdx) => {
+                desk.seatOffsetsZ.forEach((offZ, sIdx) => {
+                  const [sx, sz] = toWorld(desk.x + 0.22, desk.z + offZ, cx, cz, ry);
+                  items.push({
+                    id: `${def.id}-f${fIdx}-r${rIdx}-seat-${dIdx}-${sIdx}`,
+                    kind: 'seat',
+                    title: `Bàn học ${def.code}.${fIdx + 1}0${rIdx + 1}`,
+                    promptLabel: 'Ngồi vào bàn học',
+                    buildingId: def.id,
+                    floorIdx: fIdx,
+                    x: sx,
+                    y: yFloor,
+                    z: sz,
+                    seatPos: [sx, yFloor + 0.43, sz],
+                    seatYaw: -Math.PI / 2 + ry,
+                  });
+                });
+              });
+            } else if (fIdx < Math.min(2, def.floors)) {
+              [-0.55, 1.05].forEach((dz, dIdx) => {
+                const [sx, sz] = toWorld(rm.centerX + 0.2, roomMidZ + dz, cx, cz, ry);
+                items.push({
+                  id: `${def.id}-f${fIdx}-r${rIdx}-seat-${dIdx}`,
+                  kind: 'seat',
+                  title: `Bàn ghế ${def.code}.${fIdx + 1}0${rIdx + 1}`,
+                  promptLabel: 'Ngồi xuống nghỉ ngơi',
+                  buildingId: def.id,
+                  floorIdx: fIdx,
+                  x: sx,
+                  y: yFloor,
+                  z: sz,
+                  seatPos: [sx, yFloor + 0.43, sz],
+                  seatYaw: Math.PI + ry,
+                });
+              });
+            }
           });
         }
       }
@@ -531,6 +570,51 @@ function buildCampusInteractables(): WorldInteractable[] {
             seatPos: [wx, yF + 0.45, wz],
             seatYaw: chairYaw,
           });
+        });
+      });
+    });
+  });
+
+  // 5. GHẾ ĐÁ SÂN TRƯỜNG & CỤM BÀN GHẾ MÁI KÍNH C1–C2
+  BENCH_POSITIONS.forEach((b, bi) => {
+    const cosR = Math.cos(b.ry);
+    const sinR = Math.sin(b.ry);
+    [-0.42, 0.42].forEach((offX, si) => {
+      const sx = b.x + cosR * offX;
+      const sz = b.z - sinR * offX;
+      items.push({
+        id: `campus-bench-${bi}-${si}`,
+        kind: 'seat',
+        title: 'Ghế đá sân trường ĐHHP',
+        promptLabel: 'Ngồi ghế đá nghỉ ngơi',
+        buildingId: 'outdoor-campus',
+        floorIdx: 0,
+        x: sx,
+        y: 0,
+        z: sz,
+        seatPos: [sx, 0.42, sz],
+        seatYaw: b.ry,
+      });
+    });
+  });
+
+  [86.0, 89.5, 93.0].forEach((gz, gi) => {
+    ([-0.62, 0.62] as const).forEach((dz, sideIdx) => {
+      [-0.55, 0.55].forEach((dx, seatIdx) => {
+        const sx = -41.5 + dx;
+        const sz = gz + dz;
+        items.push({
+          id: `c2-pergola-seat-${gi}-${sideIdx}-${seatIdx}`,
+          kind: 'seat',
+          title: 'Bàn ghế mái kính Khu C1–C2',
+          promptLabel: 'Ngồi nghỉ dưới mái kính',
+          buildingId: 'outdoor-campus',
+          floorIdx: 0,
+          x: sx,
+          y: 0,
+          z: sz,
+          seatPos: [sx, 0.42, sz],
+          seatYaw: dz < 0 ? 0 : Math.PI,
         });
       });
     });

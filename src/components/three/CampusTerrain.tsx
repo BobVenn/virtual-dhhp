@@ -36,7 +36,7 @@ const LAMP_POSITIONS: [number, number][] = [
 ];
 
 // Stone & avenue classic park benches placed along avenues, Vườn Sinh Nông & courtyards
-const BENCH_POSITIONS: { x: number; z: number; ry: number }[] = [
+export const BENCH_POSITIONS: { x: number; z: number; ry: number }[] = [
   { x: -13.4, z: 92, ry: -Math.PI / 2 },
   { x: -13.4, z: 76, ry: -Math.PI / 2 },
   { x: -13.4, z: 48, ry: -Math.PI / 2 },

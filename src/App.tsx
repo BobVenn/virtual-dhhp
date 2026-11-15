@@ -797,7 +797,8 @@ export default function App() {
         }
         if (nearbyInteractable.kind === 'tv' && nearbyInteractable.tvId) {
           const tvId = nearbyInteractable.tvId;
-          const currentChannel = tvChannels[tvId] ?? 1;
+          const defaultCh = nearbyInteractable.id.includes('-r') ? 0 : 1;
+          const currentChannel = tvChannels[tvId] ?? defaultCh;
           const nextChannel = currentChannel >= 3 ? 0 : currentChannel + 1;
           setTvChannels((prev) => ({ ...prev, [tvId]: nextChannel }));
           const info = TV_CHANNELS[nextChannel];
