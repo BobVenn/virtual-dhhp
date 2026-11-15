@@ -33,6 +33,8 @@ import {
   ChatMessage,
   EmoteType,
   FacultyId,
+  FootballGoalEvent,
+  FootballSyncState,
   GenderType,
   GuestbookEntry,
   MultiplayerStatus,
@@ -638,6 +640,107 @@ export class CampusMultiplayerClient {
       // Ignore storage quota errors
     }
     return localEntry;
+  }
+
+  public getSessionId(): string {
+    return this.sessionId;
+  }
+
+  public subscribeFootball(
+    onUpdate: (state: FootballSyncState | null) => void
+  ): () => void {
+    if (this.currentStatus !== 'online' || !this.dbMod || !this.db) {
+      onUpdate(null);
+      return () => {};
+    }
+
+    const ballRef = this.dbMod.ref(this.db, 'minigames/football');
+    return this.dbMod.onValue(
+      ballRef,
+      (snap) => {
+        const raw = snap.val() as Record<string, unknown> | null;
+        if (!raw || typeof raw !== 'object') {
+          onUpdate(null);
+          return;
+        }
+        const rawGoal = raw.lastGoal as Record<string, unknown> | null | undefined;
+        let lastGoal: FootballGoalEvent | null = null;
+        if (rawGoal && typeof rawGoal === 'object' && typeof rawGoal.id === 'string') {
+          lastGoal = {
+            id: rawGoal.id,
+            scorerName:
+              typeof rawGoal.scorerName === 'string' && rawGoal.scorerName.trim()
+                ? rawGoal.scorerName.trim().slice(0, 28)
+                : 'Sinh viên ĐHHP',
+            goalSide: rawGoal.goalSide === 'blue' ? 'blue' : 'red',
+            at: Number(rawGoal.at ?? 0) || Date.now(),
+          };
+        }
+
+        const state: FootballSyncState = {
+          x: Number.isFinite(Number(raw.x)) ? Number(raw.x) : -22,
+          y: Number.isFinite(Number(raw.y)) ? Number(raw.y) : 0.382,
+          z: Number.isFinite(Number(raw.z)) ? Number(raw.z) : -69,
+          vx: Number.isFinite(Number(raw.vx)) ? Number(raw.vx) : 0,
+          vy: Number.isFinite(Number(raw.vy)) ? Number(raw.vy) : 0,
+          vz: Number.isFinite(Number(raw.vz)) ? Number(raw.vz) : 0,
+          lastTouchName:
+            typeof raw.lastTouchName === 'string' && raw.lastTouchName.trim()
+              ? raw.lastTouchName.trim().slice(0, 28)
+              : 'Sinh viên ĐHHP',
+          lastTouchId:
+            typeof raw.lastTouchId === 'string' ? raw.lastTouchId : '',
+          seq: Number.isFinite(Number(raw.seq)) ? Number(raw.seq) : 0,
+          updatedAt: Number.isFinite(Number(raw.updatedAt))
+            ? Number(raw.updatedAt)
+            : Date.now(),
+          scoreRed: Math.max(0, Math.floor(Number(raw.scoreRed ?? 0) || 0)),
+          scoreBlue: Math.max(0, Math.floor(Number(raw.scoreBlue ?? 0) || 0)),
+          resetAt: Number.isFinite(Number(raw.resetAt))
+            ? Number(raw.resetAt)
+            : undefined,
+          goalLockUntil: Number.isFinite(Number(raw.goalLockUntil))
+            ? Number(raw.goalLockUntil)
+            : undefined,
+          lastGoal,
+        };
+        onUpdate(state);
+      },
+      () => {
+        // Ignore football read failures silently in offline mode
+      }
+    );
+  }
+
+  public publishFootballState(state: FootballSyncState): void {
+    if (
+      this.disposed ||
+      this.currentStatus !== 'online' ||
+      !this.dbMod ||
+      !this.db
+    ) {
+      return;
+    }
+    const ballRef = this.dbMod.ref(this.db, 'minigames/football');
+    const cleanPayload: Record<string, unknown> = {
+      x: Number(state.x.toFixed(3)),
+      y: Number(state.y.toFixed(3)),
+      z: Number(state.z.toFixed(3)),
+      vx: Number(state.vx.toFixed(3)),
+      vy: Number(state.vy.toFixed(3)),
+      vz: Number(state.vz.toFixed(3)),
+      lastTouchName: state.lastTouchName.slice(0, 28),
+      lastTouchId: state.lastTouchId,
+      seq: state.seq,
+      updatedAt: state.updatedAt,
+      scoreRed: state.scoreRed,
+      scoreBlue: state.scoreBlue,
+    };
+    if (state.resetAt) cleanPayload.resetAt = state.resetAt;
+    if (state.goalLockUntil) cleanPayload.goalLockUntil = state.goalLockUntil;
+    if (state.lastGoal) cleanPayload.lastGoal = state.lastGoal;
+
+    this.dbMod.set(ballRef, cleanPayload).catch(() => {});
   }
 
   private cleanupListenersOnly() {

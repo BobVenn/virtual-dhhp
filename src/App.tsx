@@ -44,6 +44,7 @@ import {
   ChatMessage,
   EmoteType,
   FacultyId,
+  FootballHUDState,
   GamePhase,
   GameSettings,
   GenderType,
@@ -224,6 +225,16 @@ export default function App() {
   const [remotePlayers, setRemotePlayers] = useState<RemotePlayerState[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [localChatBubble, setLocalChatBubble] = useState<string | null>(null);
+  const [footballHUD, setFootballHUD] = useState<FootballHUDState>({
+    inStadium: false,
+    nearBall: false,
+    scoreRed: 0,
+    scoreBlue: 0,
+    lastTouchName: '',
+    goalBanner: null,
+  });
+  const shootBallTriggerRef = useRef<(() => void) | null>(null);
+  const resetMatchTriggerRef = useRef<(() => void) | null>(null);
 
   const playerPosRef = useRef(
     new THREE.Vector3(
@@ -1462,6 +1473,11 @@ export default function App() {
         onStandUp={handleStandUp}
         onInteract={handleInteract}
         onToggleFly={handleToggleFly}
+        playerName={profile.name}
+        multiplayerStatus={multiplayerStatus}
+        shootTriggerRef={shootBallTriggerRef}
+        resetMatchTriggerRef={resetMatchTriggerRef}
+        onFootballHUDChange={setFootballHUD}
       />
 
       {gamePhase === 'start' && (
@@ -1592,6 +1608,12 @@ export default function App() {
             playUiClick(settings.soundEnabled);
             setRecenterSeq((n) => n + 1);
           }}
+          footballHUD={footballHUD}
+          onShootBall={() => shootBallTriggerRef.current?.()}
+          onResetFootballMatch={() => {
+            playUiClick(settings.soundEnabled);
+            resetMatchTriggerRef.current?.();
+          }}
         />
       )}
 
@@ -1615,6 +1637,8 @@ export default function App() {
           isSeated={Boolean(seatedInteractable)}
           hasInteractTarget={hasInteractTarget}
           interactHintLabel={interactHintLabel}
+          nearBall={footballHUD.nearBall}
+          onShootBall={() => shootBallTriggerRef.current?.()}
           touchInputRef={touchInputRef}
           touchLookDeltaRef={touchLookDeltaRef}
           onInteract={handleInteract}

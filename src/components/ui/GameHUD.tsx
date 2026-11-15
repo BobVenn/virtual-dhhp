@@ -42,6 +42,7 @@ import { CampusNpcDef } from '../../data/npcs';
 import { ACHIEVEMENT_BADGES, UNIFORM_OUTFITS } from '../../data/studentProfile';
 import {
   EmoteType,
+  FootballHUDState,
   GameSettings,
   GuestbookHotspot,
   HeldItemType,
@@ -114,6 +115,9 @@ interface GameHUDProps {
   onToggleControlsHint: () => void;
   onToggleAutoFollow: () => void;
   onRecenterCamera: () => void;
+  footballHUD: FootballHUDState;
+  onShootBall: () => void;
+  onResetFootballMatch: () => void;
 }
 
 export function GameHUD({
@@ -173,6 +177,9 @@ export function GameHUD({
   onToggleControlsHint,
   onToggleAutoFollow,
   onRecenterCamera,
+  footballHUD,
+  onShootBall,
+  onResetFootballMatch,
 }: GameHUDProps) {
   const [statusCompact, setStatusCompact] = useState(
     () => typeof window !== 'undefined' && window.innerWidth < 768
@@ -309,6 +316,41 @@ export function GameHUD({
         </div>
       )}
 
+      {footballHUD.nearBall && !isFlying && !seatedInteractable && !activeInteractablePrompt && (
+        <div className="fixed bottom-24 md:bottom-20 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
+          <button
+            type="button"
+            onClick={onShootBall}
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-950/92 hover:bg-emerald-900 text-white border-2 border-emerald-400/80 shadow-2xl text-xs sm:text-sm font-bold cursor-pointer active:scale-95 transition-all"
+          >
+            <span className="font-mono-key px-1.5 py-0.5 rounded bg-emerald-400 text-slate-950 text-xs font-extrabold">
+              F / Click
+            </span>
+            <span>Sút bóng</span>
+          </button>
+        </div>
+      )}
+
+      {footballHUD.goalBanner && (
+        <div className="fixed top-20 md:top-24 left-1/2 -translate-x-1/2 z-30 pointer-events-none max-w-lg w-[92%] sm:w-auto">
+          <div
+            className={`px-5 py-3 rounded-2xl border-2 shadow-2xl text-center ${
+              footballHUD.goalBanner.goalSide === 'red'
+                ? 'bg-red-950/95 border-red-400 text-white'
+                : 'bg-blue-950/95 border-blue-400 text-white'
+            }`}
+          >
+            <div className="text-sm sm:text-base font-extrabold tracking-wide text-amber-300">
+              ⚽ {footballHUD.goalBanner.scorerName} vừa ghi bàn vào{' '}
+              {footballHUD.goalBanner.goalSide === 'red' ? 'lưới Đỏ' : 'lưới Xanh'}!
+            </div>
+            <div className="text-[11px] sm:text-xs font-semibold text-slate-200 mt-0.5 tabular-nums">
+              Lưới Đỏ {footballHUD.scoreRed} - {footballHUD.scoreBlue} Lưới Xanh
+            </div>
+          </div>
+        </div>
+      )}
+
       {hudNotice && (
         <div className="fixed top-14 md:top-16 left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-md w-[88%] sm:w-auto">
           <div
@@ -408,8 +450,29 @@ export function GameHUD({
         />
       )}
 
-      {/* Top Row: Left Collapsible Info + Quests | Right Minimal 4-Button Cluster + Kho Drawer */}
+      {/* Top Row: Left Collapsible Info + Quests | Center Stadium Score Pill (when in stadium) | Right Minimal 4-Button Cluster + Kho Drawer */}
       <div className="flex items-start justify-between gap-2 md:gap-4 relative z-30">
+        {footballHUD.inStadium && !footballHUD.goalBanner && (
+          <div className="hidden lg:flex pointer-events-auto absolute left-1/2 -translate-x-1/2 top-0 items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/92 border border-white/15 text-xs font-bold text-white shadow-xl">
+            <span className="text-red-400">LƯỚI ĐỎ</span>
+            <span className="px-1.5 py-0.5 rounded bg-red-600/80 text-white tabular-nums">
+              {footballHUD.scoreRed}
+            </span>
+            <span className="text-slate-400">:</span>
+            <span className="px-1.5 py-0.5 rounded bg-blue-600/80 text-white tabular-nums">
+              {footballHUD.scoreBlue}
+            </span>
+            <span className="text-sky-400">LƯỚI XANH</span>
+            <button
+              type="button"
+              onClick={onResetFootballMatch}
+              title="Đặt lại tỉ số & bóng về giữa sân"
+              className="ml-1 p-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white cursor-pointer transition-colors"
+            >
+              <RotateCcw className="w-3 h-3" />
+            </button>
+          </div>
+        )}
         {/* Top-Left Column */}
         <div className="flex flex-col items-start min-w-0">
           {showStatusPanel && (

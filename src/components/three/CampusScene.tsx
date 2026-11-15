@@ -6,11 +6,13 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import {
   CameraInteriorHint,
   EmoteType,
+  FootballHUDState,
   GamePhase,
   GameSettings,
   GenderType,
   HeldItemType,
   InteriorLocationState,
+  MultiplayerStatus,
   OutfitType,
   QualityPreset,
   RemotePlayerState,
@@ -25,6 +27,7 @@ import { CampusNpcs } from './CampusNpcs';
 import { CampusTerrain } from './CampusTerrain';
 import { GuestbookHotspots } from './GuestbookHotspots';
 import { RemotePlayers } from './RemotePlayers';
+import { StadiumFootball } from './StadiumFootball';
 import { StudentCharacter } from './StudentCharacter';
 import { ThirdPersonCamera } from './ThirdPersonCamera';
 import { TvChannelMap, TvStateContext } from './TvStateContext';
@@ -64,6 +67,11 @@ interface CampusSceneProps {
   onStandUp: () => void;
   onInteract: () => void;
   onToggleFly: () => void;
+  playerName: string;
+  multiplayerStatus: MultiplayerStatus;
+  shootTriggerRef: MutableRefObject<(() => void) | null>;
+  resetMatchTriggerRef: MutableRefObject<(() => void) | null>;
+  onFootballHUDChange: (hud: FootballHUDState) => void;
 }
 
 interface WebGLProbeResult {
@@ -426,6 +434,11 @@ export function CampusScene({
   onStandUp,
   onInteract,
   onToggleFly,
+  playerName,
+  multiplayerStatus,
+  shootTriggerRef,
+  resetMatchTriggerRef,
+  onFootballHUDChange,
 }: CampusSceneProps) {
   const isSprintingRef = useMemo(() => ({ current: false }), []);
   const moveIntentRef = useRef({ moving: false, isBackwardOnly: false });
@@ -600,6 +613,21 @@ export function CampusScene({
             nearbyNpcId={nearbyNpcId}
           />
           <GuestbookHotspots nearbyHotspotId={nearbyGuestbookId} />
+          <StadiumFootball
+            gamePhase={gamePhase}
+            settings={settings}
+            quality={effectiveQuality}
+            playerName={playerName}
+            multiplayerStatus={multiplayerStatus}
+            isFlying={isFlying}
+            isSeated={Boolean(seatedInteractable)}
+            playerPosRef={playerPosRef}
+            playerYawRef={playerYawRef}
+            isSprintingRef={isSprintingRef}
+            shootTriggerRef={shootTriggerRef}
+            resetMatchTriggerRef={resetMatchTriggerRef}
+            onFootballHUDChange={onFootballHUDChange}
+          />
           <RemotePlayers players={remotePlayers} quality={effectiveQuality} />
           <StudentCharacter
             gamePhase={gamePhase}

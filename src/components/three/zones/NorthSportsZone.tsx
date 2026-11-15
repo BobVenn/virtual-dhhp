@@ -576,21 +576,6 @@ export function NorthSportsZone({ quality, gamePhase, playerPosRef }: ZoneProps)
               <mesh position={[19.5, 0.028, 12.6]} rotation={[-Math.PI / 2, 0, -0.45]} material={mats.pavingStone} receiveShadow={castShad}>
                 <planeGeometry args={[2.8, 7.6]} />
               </mesh>
-
-              {lod !== 'low' &&
-                [-15.2, 15.2].map((gx, i) => (
-                  <group key={i} position={[gx, 0, 0]}>
-                    <mesh position={[0, 1.1, -2.2]} material={mats.stuccoWhite}>
-                      <cylinderGeometry args={[0.06, 0.06, 2.2, 8]} />
-                    </mesh>
-                    <mesh position={[0, 1.1, 2.2]} material={mats.stuccoWhite}>
-                      <cylinderGeometry args={[0.06, 0.06, 2.2, 8]} />
-                    </mesh>
-                    <mesh position={[0, 2.2, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.stuccoWhite}>
-                      <cylinderGeometry args={[0.06, 0.06, 4.4, 8]} />
-                    </mesh>
-                  </group>
-                ))}
             </group>
 
             {/* BỂ BƠI ĐHHP (x = -33, z = -43) */}

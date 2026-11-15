@@ -1,5 +1,5 @@
 import { MutableRefObject, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Hand, Wind, Zap } from 'lucide-react';
+import { ArrowDown, ArrowUp, CircleDot, Hand, Wind, Zap } from 'lucide-react';
 import { TouchInputState } from '../../types/campus';
 
 interface MobileTouchControlsProps {
@@ -8,6 +8,8 @@ interface MobileTouchControlsProps {
   isSeated: boolean;
   hasInteractTarget: boolean;
   interactHintLabel?: string | null;
+  nearBall?: boolean;
+  onShootBall?: () => void;
   touchInputRef: MutableRefObject<TouchInputState>;
   touchLookDeltaRef: MutableRefObject<{ dx: number; dy: number }>;
   onInteract: () => void;
@@ -23,6 +25,8 @@ export function MobileTouchControls({
   isSeated,
   hasInteractTarget,
   interactHintLabel,
+  nearBall = false,
+  onShootBall,
   touchInputRef,
   touchLookDeltaRef,
   onInteract,
@@ -336,6 +340,28 @@ export function MobileTouchControls({
               <span className="text-[10px] font-bold leading-none">Xuống</span>
             </button>
           </div>
+        )}
+
+        {/* Contextual Football Power Shot Button (visible ONLY within 2.2m of ball) */}
+        {!isFlying && !isSeated && nearBall && onShootBall && (
+          <button
+            type="button"
+            aria-label="Sút bóng mạnh"
+            onTouchStart={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onShootBall();
+            }}
+            onClick={(e) => {
+              if (e.detail === 0) return;
+              if ('ontouchstart' in window && navigator.maxTouchPoints > 0) return;
+              onShootBall();
+            }}
+            className="px-4 h-12 rounded-2xl bg-emerald-500 active:bg-emerald-400 text-slate-950 border-2 border-white shadow-2xl flex items-center justify-center gap-1.5 font-bold text-xs cursor-pointer"
+          >
+            <CircleDot className="w-4 h-4" />
+            <span>SÚT BÓNG</span>
+          </button>
         )}
 
         {/* Main Row: [Chạy] + [Nhảy] + [V Bay] + Prominent [E Tương tác] */}

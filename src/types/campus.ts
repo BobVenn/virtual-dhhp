@@ -325,3 +325,38 @@ export interface GuestbookEntry {
   createdAt: number;
 }
 
+export type FootballGoalSide = 'red' | 'blue';
+
+export interface FootballGoalEvent {
+  id: string;
+  scorerName: string;
+  goalSide: FootballGoalSide;
+  at: number;
+}
+
+export interface FootballSyncState {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  lastTouchName: string;
+  lastTouchId: string;
+  seq: number;
+  updatedAt: number;
+  scoreRed: number;
+  scoreBlue: number;
+  resetAt?: number;
+  goalLockUntil?: number;
+  lastGoal?: FootballGoalEvent | null;
+}
+
+export interface FootballHUDState {
+  inStadium: boolean;
+  nearBall: boolean;
+  scoreRed: number;
+  scoreBlue: number;
+  lastTouchName: string;
+  goalBanner: FootballGoalEvent | null;
+}

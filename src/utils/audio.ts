@@ -177,3 +177,87 @@ export function playUiClick(enabled: boolean): void {
   osc.start(now);
   osc.stop(now + 0.045);
 }
+
+export function playBallKick(
+  enabled: boolean,
+  kind: 'dribble' | 'shot' | 'post' = 'shot'
+): void {
+  if (!enabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  if (kind === 'post') {
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(290, now + 0.16);
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.19);
+    return;
+  }
+
+  osc.type = 'sine';
+  const startFreq = kind === 'shot' ? 175 : 135;
+  const endFreq = kind === 'shot' ? 42 : 54;
+  const peakGain = kind === 'shot' ? 0.12 : 0.045;
+  const dur = kind === 'shot' ? 0.14 : 0.07;
+
+  osc.frequency.setValueAtTime(startFreq, now);
+  osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+  gain.gain.setValueAtTime(peakGain, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.01);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + dur + 0.02);
+}
+
+export function playGoalWhistleAndCheer(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  // Double referee whistle + celebratory stadium triad
+  [0, 0.14].forEach((offset, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const t = now + offset;
+    const len = idx === 0 ? 0.1 : 0.24;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(2650, t);
+    osc.frequency.linearRampToValueAtTime(2820, t + len * 0.5);
+    osc.frequency.linearRampToValueAtTime(2550, t + len);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.045, t + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + len);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + len + 0.02);
+  });
+
+  [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const t = now + 0.28 + i * 0.065;
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.06, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.58);
+  });
+}
+
