@@ -17,9 +17,12 @@ import {
 import { isMobileGpuDevice } from '../../utils/mobile';
 import { FoodDishMesh } from './FoodDishMesh';
 
+import type { MutableRefObject } from 'react';
+
 interface RemotePlayersProps {
   players: RemotePlayerState[];
   quality: QualityPreset;
+  localPlayerPosRef?: MutableRefObject<THREE.Vector3>;
 }
 
 interface OutfitMaterials {
@@ -147,15 +150,19 @@ interface RemotePlayerActorProps {
   shared: RemoteSharedResources;
   castShad: boolean;
   maxCullDist: number;
+  localPlayerPosRef?: MutableRefObject<THREE.Vector3>;
 }
 
 const _camPos = new THREE.Vector3();
+const NEARBY_BUBBLE_MAX_DIST = 28;
+const NEARBY_BUBBLE_FADE_START = 22;
 
 function RemotePlayerActor({
   player,
   shared,
   castShad,
   maxCullDist,
+  localPlayerPosRef,
 }: RemotePlayerActorProps) {
   const rootRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
@@ -164,6 +171,8 @@ function RemotePlayerActor({
   const detailGroupRef = useRef<THREE.Group>(null);
   const nameplateSpriteRef = useRef<THREE.Sprite>(null);
   const nameplateMatRef = useRef<THREE.SpriteMaterial>(null);
+  const chatSpriteRef = useRef<THREE.Sprite>(null);
+  const chatMatRef = useRef<THREE.SpriteMaterial>(null);
   const shadowRef = useRef<THREE.Mesh>(null);
   const leftLegRef = useRef<THREE.Group>(null);
   const rightLegRef = useRef<THREE.Group>(null);
@@ -327,6 +336,26 @@ function RemotePlayerActor({
         const opacity =
           camDist <= 30 ? 1 : Math.max(0, 1 - (camDist - 30) / (52 - 30));
         nameplateMatRef.current.opacity = opacity;
+      }
+    }
+    if (chatSpriteRef.current && chatMatRef.current) {
+      const lp = localPlayerPosRef?.current;
+      const nearbyDist = lp
+        ? Math.hypot(lp.x - st.x, lp.z - st.z)
+        : camDist;
+      if (nearbyDist > NEARBY_BUBBLE_MAX_DIST) {
+        chatSpriteRef.current.visible = false;
+      } else {
+        chatSpriteRef.current.visible = true;
+        chatMatRef.current.opacity =
+          nearbyDist <= NEARBY_BUBBLE_FADE_START
+            ? 1
+            : Math.max(
+                0,
+                1 -
+                  (nearbyDist - NEARBY_BUBBLE_FADE_START) /
+                    (NEARBY_BUBBLE_MAX_DIST - NEARBY_BUBBLE_FADE_START)
+              );
       }
     }
 
@@ -581,10 +610,15 @@ function RemotePlayerActor({
         </sprite>
       )}
 
-      {/* 6-second Floating Chat Speech Bubble */}
+      {/* 6-second Nearby Floating Chat Speech Bubble (visible within ~28m, no history) */}
       {chatTexture && (
-        <sprite position={[0, emoteTexture ? 3.22 : 2.9, 0]} scale={[2.7, 0.96, 1]}>
+        <sprite
+          ref={chatSpriteRef}
+          position={[0, emoteTexture ? 3.22 : 2.9, 0]}
+          scale={[2.7, 0.96, 1]}
+        >
           <spriteMaterial
+            ref={chatMatRef}
             map={chatTexture}
             transparent
             depthWrite={false}
@@ -817,7 +851,11 @@ function RemotePlayerActor({
   );
 }
 
-export function RemotePlayers({ players, quality }: RemotePlayersProps) {
+export function RemotePlayers({
+  players,
+  quality,
+  localPlayerPosRef,
+}: RemotePlayersProps) {
   const shared = useMemo(() => createRemoteSharedResources(), []);
   const isMobile = useMemo(() => isMobileGpuDevice(), []);
   const castShad = quality !== 'low' && !isMobile;
@@ -887,6 +925,7 @@ export function RemotePlayers({ players, quality }: RemotePlayersProps) {
           shared={shared}
           castShad={castShad}
           maxCullDist={maxCullDist}
+          localPlayerPosRef={localPlayerPosRef}
         />
       ))}
     </group>

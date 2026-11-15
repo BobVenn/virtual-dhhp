@@ -46,6 +46,7 @@ import {
 import { multiplayerClient } from './services/multiplayerService';
 import {
   CampusMemory,
+  ChatChannel,
   ChatMessage,
   DiningOrderState,
   EmoteType,
@@ -1396,7 +1397,7 @@ export default function App() {
   );
 
   const handleSendCommunityChat = useCallback(
-    (rawText: string): { ok: boolean; reason?: string } => {
+    (rawText: string, channel: ChatChannel = 'nearby'): { ok: boolean; reason?: string } => {
       const text = rawText.trim().slice(0, 100);
       if (!text) return { ok: false };
 
@@ -1410,15 +1411,22 @@ export default function App() {
       lastChatSentAtRef.current = now;
       playUiClick(settings.soundEnabled);
 
-      // Show 6-second speech bubble above local student's head
-      setLocalChatBubble(text);
-      if (localBubbleTimerRef.current !== null) {
-        window.clearTimeout(localBubbleTimerRef.current);
+      if (channel === 'nearby') {
+        // Ephemeral overhead bubble (6s, visible to nearby players only, never saved to history)
+        setLocalChatBubble(text);
+        if (localBubbleTimerRef.current !== null) {
+          window.clearTimeout(localBubbleTimerRef.current);
+        }
+        localBubbleTimerRef.current = window.setTimeout(() => {
+          setLocalChatBubble(null);
+          localBubbleTimerRef.current = null;
+        }, 6000);
+
+        if (multiplayerStatus === 'online') {
+          void multiplayerClient.sendNearbyChatMessage(text);
+        }
+        return { ok: true };
       }
-      localBubbleTimerRef.current = window.setTimeout(() => {
-        setLocalChatBubble(null);
-        localBubbleTimerRef.current = null;
-      }, 6000);
 
       if (multiplayerStatus === 'online') {
         void multiplayerClient.sendChatMessage({
@@ -1958,6 +1966,7 @@ export default function App() {
           hidden={hudHidden || !showChatPanel}
           localSessionId={sessionIdRef.current}
           focusTrigger={chatFocusTrigger}
+          activeNearbyBubble={localChatBubble}
           onSendMessage={handleSendCommunityChat}
         />
       )}

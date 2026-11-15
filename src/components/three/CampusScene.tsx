@@ -645,7 +645,11 @@ export function CampusScene({
             resetMatchTriggerRef={resetMatchTriggerRef}
             onFootballHUDChange={onFootballHUDChange}
           />
-          <RemotePlayers players={remotePlayers} quality={effectiveQuality} />
+          <RemotePlayers
+            players={remotePlayers}
+            quality={effectiveQuality}
+            localPlayerPosRef={playerPosRef}
+          />
           <StudentCharacter
             gamePhase={gamePhase}
             settings={settings}

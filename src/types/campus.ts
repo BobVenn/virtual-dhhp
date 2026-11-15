@@ -315,6 +315,8 @@ export interface RemotePlayerState {
   emoteAt?: number;
 }
 
+export type ChatChannel = 'nearby' | 'global';
+
 export interface ChatMessage {
   id: string;
   senderId: string;

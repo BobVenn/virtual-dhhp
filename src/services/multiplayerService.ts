@@ -512,11 +512,15 @@ export class CampusMultiplayerClient {
     if (this.activeChatRef && now - this.activeChatRef.at <= 6_200) {
       record.chatMessage = this.activeChatRef.text;
       record.chatAt = this.activeChatRef.at;
+    } else if (this.activeChatRef) {
+      this.activeChatRef = null;
     }
 
     if (this.activeEmoteRef && now - this.activeEmoteRef.at <= 3_800) {
       record.emote = this.activeEmoteRef.emote;
       record.emoteAt = this.activeEmoteRef.at;
+    } else if (this.activeEmoteRef) {
+      this.activeEmoteRef = null;
     }
 
     this.dbMod.set(this.playerRef, record).catch(() => {
@@ -546,6 +550,47 @@ export class CampusMultiplayerClient {
     }
   }
 
+  public async sendNearbyChatMessage(text: string): Promise<boolean> {
+    const cleanText = text.trim().slice(0, 100);
+    if (!cleanText) return false;
+
+    const now = Date.now();
+    this.activeChatRef = { text: cleanText, at: now };
+
+    if (this.currentStatus !== 'online' || !this.dbMod || !this.db || !this.playerRef) {
+      return false;
+    }
+
+    try {
+      await this.dbMod.update(this.playerRef, {
+        chatMessage: cleanText,
+        chatAt: now,
+        updatedAt: now,
+      });
+
+      const expectedAt = now;
+      window.setTimeout(() => {
+        if (this.disposed || this.currentStatus !== 'online' || !this.dbMod || !this.playerRef) {
+          return;
+        }
+        if (this.activeChatRef?.at === expectedAt) {
+          this.activeChatRef = null;
+          void this.dbMod
+            .update(this.playerRef, {
+              chatMessage: null,
+              chatAt: null,
+              updatedAt: Date.now(),
+            })
+            .catch(() => {});
+        }
+      }, 6400);
+
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   public async sendChatMessage(params: {
     text: string;
     senderName: string;
@@ -556,7 +601,6 @@ export class CampusMultiplayerClient {
     if (!cleanText) return false;
 
     const now = Date.now();
-    this.activeChatRef = { text: cleanText, at: now };
 
     if (this.currentStatus !== 'online' || !this.dbMod || !this.db) {
       return false;
@@ -572,14 +616,6 @@ export class CampusMultiplayerClient {
         text: cleanText,
         createdAt: now,
       });
-
-      if (this.playerRef) {
-        await this.dbMod.update(this.playerRef, {
-          chatMessage: cleanText,
-          chatAt: now,
-          updatedAt: now,
-        });
-      }
       return true;
     } catch {
       return false;
