@@ -23,6 +23,7 @@ const ZONE_B_NORTH_IDS = new Set([
   'bld-cangtin-b8',
   'bld-b8',
   'bld-b9',
+  'bld-b10-n',
   'bld-b10-diag',
   'bld-b10-e',
 ]);
@@ -683,12 +684,12 @@ export function ZoneBEast({ quality, gamePhase, playerPosRef }: ZoneProps) {
         {(lod) => (
           <group name="cum-b8-b10">
             <mesh
-              position={[2.8, 0.03, 45.2]}
+              position={[6.5, 0.03, 42.5]}
               rotation={[-Math.PI / 2, 0, 0]}
               material={mats.pavingStone}
               receiveShadow={castShad}
             >
-              <planeGeometry args={[29.0, 33.6]} />
+              <planeGeometry args={[36.0, 39.0]} />
             </mesh>
             {/* Outdoor Patio Paving in front of Căng tin B8 */}
             <mesh
@@ -711,6 +712,50 @@ export function ZoneBEast({ quality, gamePhase, playerPosRef }: ZoneProps) {
                 playerPosRef={playerPosRef}
               />
             ))}
+
+            {/* Khối mái ngói đỏ nối liền các góc cong của B10 & ban công cong đầu cánh Đông (ảnh thực tế B10) */}
+            <group name="b10-continuous-roof-joints">
+              <group position={[18.2, 0, 27.6]} rotation={[0, -0.39, 0]}>
+                <PitchedHippedRoof
+                  width={6.8}
+                  depth={6.8}
+                  height={1.68}
+                  yBase={14.64}
+                  material={mats.roofRedTile}
+                  trimMaterial={mats.stuccoWhite}
+                  castShad={castShad}
+                />
+              </group>
+              <group position={[22.4, 0, 35.8]} rotation={[0, -1.18, 0]}>
+                <PitchedHippedRoof
+                  width={6.8}
+                  depth={6.8}
+                  height={1.68}
+                  yBase={14.64}
+                  material={mats.roofRedTile}
+                  trimMaterial={mats.stuccoWhite}
+                  castShad={castShad}
+                />
+              </group>
+              {/* Ban công bán nguyệt & lam che cầu thang đầu Nam cánh Đông B10 */}
+              {lod !== 'low' && (
+                <group position={[23.2, 0, 57.7]}>
+                  {[3.84, 7.44, 11.04].map((by, bi) => (
+                    <mesh
+                      key={`b10-balc-${bi}`}
+                      position={[0, by + 0.42, 0]}
+                      material={mats.stuccoCream}
+                      castShadow={castShad}
+                    >
+                      <cylinderGeometry args={[1.55, 1.55, 0.85, 14, 1, false, -Math.PI / 2, Math.PI]} />
+                    </mesh>
+                  ))}
+                  <mesh position={[0, 0.14, 0.35]} material={mats.concretePlinth} receiveShadow={castShad}>
+                    <boxGeometry args={[5.8, 0.28, 1.4]} />
+                  </mesh>
+                </group>
+              )}
+            </group>
 
             {/* Combo Dụng cụ Thể thao Ngoài trời trên khoảng sân lát gạch trước B8 */}
             <OutdoorFitnessZone mats={mats} lod={lod} castShad={castShad} />
