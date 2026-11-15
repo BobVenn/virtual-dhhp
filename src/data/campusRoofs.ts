@@ -246,6 +246,30 @@ export const CAMPUS_STATIC_ROOFS: StaticRoofSurface[] = [
     topY: 4.06,
   },
 
+  // 2B. Hành lang nối C1 – C3 & Mái kính chòi sinh viên Khu C
+  {
+    kind: 'flat_box',
+    id: 'roof-c1-c3-corridor',
+    label: 'Mái hành lang nối C1 – C3',
+    x: -54.5,
+    z: 73.4,
+    halfW: 1.75,
+    halfD: 8.5,
+    minBaseY: 3.4,
+    topY: 4.02,
+  },
+  ...[86.0, 89.5, 93.0].map((gz, i) => ({
+    kind: 'flat_box' as const,
+    id: `roof-c2-pergola-${i}`,
+    label: 'Mái kính khu ngồi C1–C2',
+    x: -41.5,
+    z: gz,
+    halfW: 1.85,
+    halfD: 1.35,
+    minBaseY: 2.3,
+    topY: 2.74,
+  })),
+
   // 3. Cổng C, Trạm vé xe Cổng C & Cổng A
   {
     kind: 'pyramid',

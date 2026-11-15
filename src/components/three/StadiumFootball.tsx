@@ -546,7 +546,11 @@ export function StadiumFootball({
         seenGoalIdsRef.current.add(remote.lastGoal.id);
         st.lastGoal = remote.lastGoal;
         const ageMs = now - remote.lastGoal.at;
-        if (ageMs < 5000) {
+        const p = playerPosRef.current;
+        const playerInStadium =
+          Math.abs(p.x - STADIUM_CENTER_X) <= 24.5 &&
+          Math.abs(p.z - STADIUM_CENTER_Z) <= 17.5;
+        if (ageMs < 5000 && playerInStadium) {
           spawnConfettiBurst(remote.lastGoal.goalSide);
           playGoalWhistleAndCheer(settings.soundEnabled);
         }
@@ -1163,7 +1167,7 @@ export function StadiumFootball({
     // 10. Notify HUD when stadium presence, nearBall, scores, or goal banner state changes
     const inStadium = Math.abs(plx) <= 24.5 && Math.abs(plz) <= 17.5;
     const bannerActive =
-      st.lastGoal && now - st.lastGoal.at < 3500 ? st.lastGoal : null;
+      inStadium && st.lastGoal && now - st.lastGoal.at < 3500 ? st.lastGoal : null;
     const activeGoalId = bannerActive?.id ?? null;
 
     const prevHud = hudEmitRef.current;

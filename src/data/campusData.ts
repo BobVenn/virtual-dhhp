@@ -170,9 +170,9 @@ export const LANDMARKS: LandmarkData[] = [
     spawnFocusPosition: [-47.8, 0, 54],
     footprint: { x: -59, z: 54, width: 9.2, depth: 22, color: '#d4847a', shortLabel: 'C3' },
     summary:
-      'Nhà C3 là tòa giảng đường 4 tầng gắn bó với sinh viên Khoa Công nghệ Thông tin (FIT). Ngay trước mặt tòa nhà là khu Sân Thể thao rộng lớn và hàng vườn cây dọc trục đường chính.',
+      'Nhà C3 là tòa giảng đường 4 tầng gắn bó với sinh viên Khoa Công nghệ Thông tin (FIT), nối thông trực tiếp sang Nhà C1 bằng hành lang cột trắng dọc theo sân cỏ xanh rộng lớn phía trước.',
     architectureNote:
-      'Tòa nhà 4 tầng mái bằng, cột hành lang trắng kết hợp dải lan can tầng hồng gạch, bậc tam cấp vào sảnh và biểu tượng "I ❤ FIT" đặt trước sân.',
+      'Tòa nhà 4 tầng mái bằng, cột hành lang trắng kết hợp dải lan can tầng hồng gạch, hành lang trắng nối sang dãy C1 và cụm bàn ghế mái kính trước C2.',
     photoUrl: '/assets/aistudio/image_adf0fbbf.png',
     photoCropTop: true,
     photoCaption: 'Ảnh thực tế tòa Nhà C3 (4 tầng) và biểu tượng I ❤ FIT.',
@@ -727,6 +727,32 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   { id: 'col-c6-bay', type: 'box', minX: -22.45, maxX: -19.6, minZ: 0.2, maxZ: 5.8, minY: 0, maxY: 11.1 },
   { id: 'col-c6-round', type: 'circle', x: -33.5, z: -9.5, radius: 2.1, minY: 0, maxY: 4.3 },
   { id: 'col-a-nhaxe', type: 'box', minX: 66.2, maxX: 74.8, minZ: 71.1, maxZ: 75.9, minY: 0, maxY: 2.82 },
+
+  // Cột hành lang trắng nối C1 – C3 (mỗi cột 0.3x0.3 để đi bộ lọt giữa thoải mái)
+  ...[65.2, 69.2, 73.2, 77.4, 81.5].flatMap((cz, ci) =>
+    [-55.85, -53.15].map((cx, sideIdx) => ({
+      id: `col-c13-${ci}-${sideIdx}`,
+      type: 'box' as const,
+      minX: cx - 0.16,
+      maxX: cx + 0.16,
+      minZ: cz - 0.16,
+      maxZ: cz + 0.16,
+      minY: 0,
+      maxY: 4.05,
+    }))
+  ),
+
+  // Bàn ghế gỗ dưới mái kính xanh sân vườn giữa C1 – C2
+  ...[86.0, 89.5, 93.0].map((gz, gi) => ({
+    id: `col-c2-bench-${gi}`,
+    type: 'box' as const,
+    minX: -42.65,
+    maxX: -40.35,
+    minZ: gz - 0.8,
+    maxZ: gz + 0.8,
+    minY: 0,
+    maxY: 0.85,
+  })),
 
   // Hành lang nối C5-C9-C8-C6 (trụ cột tại 3 cầu nối) & Ô cafe ngoài trời Căng tin Khu C
   ...[

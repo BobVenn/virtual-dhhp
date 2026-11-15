@@ -45,6 +45,13 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
       scale: 0.88,
     }));
 
+    // Hàng cau vua cao dọc lề Đông trục đường Cổng Chính trước panô xanh (per photos image_210f4ac8 & image_03430bb1)
+    const eastAvenuePalms = [105, 98, 91, 84, 77, 70].map((pz) => ({
+      x: -12.82,
+      z: pz,
+      scale: 0.98,
+    }));
+
     // Twin Royal Palm rows lining the wide walkway between B7 (z=75.2) and B8-B9 (z=63.8) (image_b736f7f0.png)
     const b7b8PalmXs = [-8, -1, 6, 13, 20];
     const b7b8Palms = [
@@ -52,7 +59,7 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
       ...b7b8PalmXs.map((px) => ({ x: px, z: 63.6, scale: 0.96 })),
     ];
 
-    return [...courtyardPalms, ...medianPalms, ...b7b8Palms];
+    return [...courtyardPalms, ...medianPalms, ...eastAvenuePalms, ...b7b8Palms];
   }, []);
 
   const barkMaps = useMemo(() => getBarkMaps(quality), [quality]);

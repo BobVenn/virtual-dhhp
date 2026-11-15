@@ -84,6 +84,32 @@ export function ZoneCWest({ quality, gamePhase, playerPosRef }: ZoneProps) {
               </mesh>
             </group>
 
+            {/* Hành lang cột trắng nối thông giữa Tòa C1 (z=81.75) và Tòa C3 (z=65.0) (per photo image_6a6f7f39.png) */}
+            <group name="c1-c3-white-corridor" position={[-54.5, 0, 73.4]}>
+              {/* Nền lát gạch nối thẳng giữa hành lang C3 và C1 (tránh chênh đường nhựa z=66.5) */}
+              <mesh position={[0, 0.045, 1.9]} material={mats.pavingStone} receiveShadow={castShad}>
+                <boxGeometry args={[3.1, 0.09, 13.0]} />
+              </mesh>
+              {/* Mái bằng trắng liên hoàn nối liền mái hiên C1 và C3 */}
+              <mesh position={[0, 3.74, 0]} material={mats.stuccoWhite} castShadow={castShad} receiveShadow={castShad}>
+                <boxGeometry args={[3.45, 0.28, 17.0]} />
+              </mesh>
+              <mesh position={[0, 3.96, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                <boxGeometry args={[3.55, 0.16, 17.0]} />
+              </mesh>
+              {/* Hàng cột trắng đôi dọc hành lang (khoảng hở rộng tại z=65..69.2 cho đường ngang z=66.5 đi qua thoải mái) */}
+              {[-8.2, -4.2, -0.2, 4.0, 8.1].map((cz, ci) => (
+                <group key={`c13-col-${ci}`} position={[0, 0, cz]}>
+                  <mesh position={[-1.35, 1.85, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                    <boxGeometry args={[0.28, 3.7, 0.28]} />
+                  </mesh>
+                  <mesh position={[1.35, 1.85, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                    <boxGeometry args={[0.28, 3.7, 0.28]} />
+                  </mesh>
+                </group>
+              ))}
+            </group>
+
             {/* Outdoor student cafe umbrellas outside Căng tin Khu C */}
             {lod !== 'low' &&
               [-2.8, 2.8].map((tz, i) => (

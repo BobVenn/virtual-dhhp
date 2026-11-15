@@ -144,6 +144,20 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
     () => getSignTexture('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', '#0c54aa', '#ffd644'),
     []
   );
+  const congBCrestTex = useMemo(
+    () => getSignTexture('ĐH HẢI PHÒNG', '#0284c7', '#ffffff', '1959'),
+    []
+  );
+  const boulevardBannerTex = useMemo(
+    () =>
+      getSignTexture(
+        'KIẾN TẠO TRI THỨC - KHÁT VỌNG VƯƠN KHƠI',
+        '#0369a1',
+        '#ffffff',
+        'TRƯỜNG ĐẠI HỌC HẢI PHÒNG · 171 PHAN ĐĂNG LƯU'
+      ),
+    []
+  );
   const guardSignTex = useMemo(
     () => getSignTexture('PHÒNG BẢO VỆ', '#0c54aa', '#ffffff', 'CỔNG CHÍNH · KHU ĐỂ XE'),
     []
@@ -173,42 +187,67 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
       >
         {(lod) => (
           <group position={[-18, 0, 114]}>
+            {/* Left & Right A-frame diagonal legs: bright sky-blue outer cladding with white border */}
+            <mesh
+              position={[-5.4, 3.85, 0]}
+              rotation={[0, 0, -0.84]}
+              material={mats.royalBlue}
+              castShadow={castShad}
+              receiveShadow={castShad}
+            >
+              <boxGeometry args={[1.08, 13.6, 1.42]} />
+            </mesh>
             <mesh
               position={[-5.4, 3.85, 0]}
               rotation={[0, 0, -0.84]}
               material={mats.stuccoWhite}
+            >
+              <boxGeometry args={[1.22, 13.4, 1.12]} />
+            </mesh>
+            <mesh
+              position={[5.4, 3.85, 0]}
+              rotation={[0, 0, 0.84]}
+              material={mats.royalBlue}
               castShadow={castShad}
               receiveShadow={castShad}
             >
-              <boxGeometry args={[1.08, 13.6, 1.45]} />
+              <boxGeometry args={[1.08, 13.6, 1.42]} />
             </mesh>
             <mesh
               position={[5.4, 3.85, 0]}
               rotation={[0, 0, 0.84]}
               material={mats.stuccoWhite}
-              castShadow={castShad}
-              receiveShadow={castShad}
             >
-              <boxGeometry args={[1.08, 13.6, 1.45]} />
+              <boxGeometry args={[1.22, 13.4, 1.12]} />
             </mesh>
             <mesh
               position={[0, 8.2, 0]}
               rotation={[0, 0, Math.PI / 4]}
-              material={mats.stuccoWhite}
+              material={mats.royalBlue}
               castShadow={castShad}
             >
-              <boxGeometry args={[1.18, 1.18, 1.48]} />
+              <boxGeometry args={[1.22, 1.22, 1.48]} />
             </mesh>
 
-            {lod !== 'low' &&
-              [-2.2, -1.1, 0, 1.1, 2.2].map((tx, i) => {
-                const h = 1.9 - Math.abs(tx) * 0.68;
-                return (
-                  <mesh key={i} position={[tx, 5.9 + h / 2, 0]} material={mats.metalSteel}>
-                    <cylinderGeometry args={[0.045, 0.045, Math.max(0.4, h), 6]} />
-                  </mesh>
-                );
-              })}
+            {/* Open triangular steel cross-bracing inside apex (per photo image_ce75f0f9) */}
+            {lod !== 'low' && (
+              <>
+                {[-2.2, -1.1, 0, 1.1, 2.2].map((tx, i) => {
+                  const h = 2.05 - Math.abs(tx) * 0.72;
+                  return (
+                    <mesh key={i} position={[tx, 5.9 + h / 2, 0]} material={mats.metalSteel}>
+                      <cylinderGeometry args={[0.045, 0.045, Math.max(0.45, h), 6]} />
+                    </mesh>
+                  );
+                })}
+                <mesh position={[-1.2, 6.75, 0]} rotation={[0, 0, 0.62]} material={mats.metalSteel}>
+                  <cylinderGeometry args={[0.04, 0.04, 2.4, 6]} />
+                </mesh>
+                <mesh position={[1.2, 6.75, 0]} rotation={[0, 0, -0.62]} material={mats.metalSteel}>
+                  <cylinderGeometry args={[0.04, 0.04, 2.4, 6]} />
+                </mesh>
+              </>
+            )}
 
             <mesh position={[0, 5.25, 0]} material={mats.royalBlue} castShadow={castShad}>
               <boxGeometry args={[11.4, 1.25, 0.96]} />
@@ -222,9 +261,20 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
               <meshStandardMaterial map={congBSignTex} roughness={0.42} />
             </mesh>
 
-            <mesh position={[0, 6.45, 0]} material={mats.metalDark}>
-              <boxGeometry args={[5.2, 0.82, 0.56]} />
-            </mesh>
+            {/* Circular HPUni Logo Medallion crowning the A-frame apex */}
+            <group position={[0, 8.45, 0]}>
+              <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                <cylinderGeometry args={[0.88, 0.88, 0.36, 20]} />
+              </mesh>
+              <mesh position={[0, 0, 0.19]}>
+                <circleGeometry args={[0.78, 20]} />
+                <meshStandardMaterial map={congBCrestTex} roughness={0.35} />
+              </mesh>
+              <mesh position={[0, 0, -0.19]} rotation={[0, Math.PI, 0]}>
+                <circleGeometry args={[0.78, 20]} />
+                <meshStandardMaterial map={congBCrestTex} roughness={0.35} />
+              </mesh>
+            </group>
 
             {[-9.0, 9.0].map((wx, idx) => (
               <group key={idx} position={[wx, 0, 0]}>
@@ -280,6 +330,40 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
                 <sphereGeometry args={[0.92, 20, 16]} />
               </mesh>
             </group>
+
+            {/* Dải chân tường xanh & Panô "KIẾN TẠO TRI THỨC - KHÁT VỌNG VƯƠN KHƠI" dọc lề Đông trục cổng chính */}
+            {lod !== 'low' && (
+              <group position={[5.42, 0, -16.5]}>
+                <mesh position={[0, 0.42, 0]} material={mats.royalBlue}>
+                  <boxGeometry args={[0.12, 0.84, 19.2]} />
+                </mesh>
+                {[-5.8, 0, 5.8].map((bz, bi) => (
+                  <mesh key={`bd-banner-${bi}`} position={[-0.08, 1.52, bz]} rotation={[0, -Math.PI / 2, 0]}>
+                    <planeGeometry args={[4.8, 1.85]} />
+                    <meshStandardMaterial map={boulevardBannerTex} roughness={0.45} />
+                  </mesh>
+                ))}
+              </group>
+            )}
+
+            {/* Thanh chắn vạch vàng-đen dọc vỉa hè Tây trục cổng chính (per photo image_e8875b9c) */}
+            {lod !== 'low' && (
+              <group position={[-7.35, 0, -30.5]}>
+                <mesh position={[0, 0.48, 0]} material={mats.goldMetal}>
+                  <boxGeometry args={[0.08, 0.1, 21.0]} />
+                </mesh>
+                {Array.from({ length: 10 }).map((_, hi) => (
+                  <mesh key={`hz-${hi}`} position={[-0.01, 0.48, -9.5 + hi * 2.1]} material={mats.metalDark}>
+                    <boxGeometry args={[0.09, 0.11, 0.85]} />
+                  </mesh>
+                ))}
+                {[-10.2, -5.1, 0, 5.1, 10.2].map((pz, pi) => (
+                  <mesh key={`hp-${pi}`} position={[0, 0.28, pz]} material={mats.metalDark}>
+                    <boxGeometry args={[0.09, 0.56, 0.09]} />
+                  </mesh>
+                ))}
+              </group>
+            )}
           </group>
         )}
       </BuildingLOD>
@@ -614,6 +698,53 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
                   </group>
                 ))}
             </group>
+            {/* Sân vườn bàn ghế gỗ có mái kính xanh giữa Nhà C1 & Nhà C2 (per photo image_9195b10a & image_58fc4275) */}
+            {lod !== 'low' && (
+              <group name="c1-c2-glass-pergolas" position={[-41.5, 0, 0]}>
+                {[86.0, 89.5, 93.0].map((gz, gi) => (
+                  <group key={`c2-perg-${gi}`} position={[0, 0, gz]}>
+                    {/* 4 dark steel vertical posts */}
+                    {[-1.45, 1.45].map((px, pi) =>
+                      [-0.95, 0.95].map((pz, pzi) => (
+                        <mesh
+                          key={`pp-${pi}-${pzi}`}
+                          position={[px, 1.25, pz]}
+                          material={mats.metalDark}
+                          castShadow={castShad}
+                        >
+                          <boxGeometry args={[0.1, 2.5, 0.1]} />
+                        </mesh>
+                      ))
+                    )}
+                    {/* Steel roof support beams */}
+                    {[-0.95, 0.95].map((pz, pzi) => (
+                      <mesh key={`pb-${pzi}`} position={[0, 2.52, pz]} material={mats.metalDark}>
+                        <boxGeometry args={[3.35, 0.1, 0.1]} />
+                      </mesh>
+                    ))}
+                    {/* Translucent teal-blue tempered glass canopy */}
+                    <mesh position={[0, 2.66, 0]} material={mats.glassTeal} castShadow={castShad}>
+                      <boxGeometry args={[3.6, 0.07, 2.6]} />
+                    </mesh>
+                    {/* Long timber table & twin student benches underneath */}
+                    <mesh position={[0, 0.72, 0]} material={mats.metalDark} castShadow={castShad}>
+                      <boxGeometry args={[2.3, 0.08, 0.72]} />
+                    </mesh>
+                    <mesh position={[0, 0.42, -0.62]} material={mats.metalDark}>
+                      <boxGeometry args={[2.3, 0.07, 0.34]} />
+                    </mesh>
+                    <mesh position={[0, 0.42, 0.62]} material={mats.metalDark}>
+                      <boxGeometry args={[2.3, 0.07, 0.34]} />
+                    </mesh>
+                    {[-0.85, 0.85].map((lx, li) => (
+                      <mesh key={`tl-${li}`} position={[lx, 0.36, 0]} material={mats.metalDark}>
+                        <boxGeometry args={[0.08, 0.72, 1.38]} />
+                      </mesh>
+                    ))}
+                  </group>
+                ))}
+              </group>
+            )}
           </group>
         )}
       </BuildingLOD>

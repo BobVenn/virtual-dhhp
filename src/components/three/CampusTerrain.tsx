@@ -35,14 +35,17 @@ const LAMP_POSITIONS: [number, number][] = [
   [32.8, -22],
 ];
 
-// Stone campus benches (ghế đá) placed along avenues, Vườn Sinh Nông & courtyards
+// Stone & avenue classic park benches placed along avenues, Vườn Sinh Nông & courtyards
 const BENCH_POSITIONS: { x: number; z: number; ry: number }[] = [
-  { x: -13.3, z: 92, ry: -Math.PI / 2 },
-  { x: -13.3, z: 76, ry: -Math.PI / 2 },
-  { x: -13.3, z: 48, ry: -Math.PI / 2 },
-  { x: -13.3, z: 22, ry: -Math.PI / 2 },
-  { x: -22.7, z: 66, ry: Math.PI / 2 },
-  { x: -22.7, z: 48, ry: Math.PI / 2 },
+  { x: -13.4, z: 92, ry: -Math.PI / 2 },
+  { x: -13.4, z: 76, ry: -Math.PI / 2 },
+  { x: -13.4, z: 48, ry: -Math.PI / 2 },
+  { x: -13.4, z: 22, ry: -Math.PI / 2 },
+  { x: -23.4, z: 92, ry: Math.PI / 2 },
+  { x: -23.4, z: 84, ry: Math.PI / 2 },
+  { x: -23.4, z: 76, ry: Math.PI / 2 },
+  { x: -23.4, z: 66, ry: Math.PI / 2 },
+  { x: -23.4, z: 48, ry: Math.PI / 2 },
   { x: -49.5, z: 60, ry: Math.PI / 2 },
   { x: -49.5, z: 44, ry: Math.PI / 2 },
   { x: -46.5, z: 16, ry: Math.PI / 2 },
@@ -271,7 +274,7 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           roughness={0.86}
         />
       </mesh>
-      {/* Concrete curbs flanking Central Avenue (with driveway opening at z = 97..106 for Khu để xe Khu C) */}
+      {/* Concrete curbs + West tiled stone sidewalk (per photo image_e8875b9c) + East palm lawn curb (per image_210f4ac8) */}
       {!isLow && (
         <>
           <mesh position={[-22.7, 0.06, 28]} receiveShadow={receiveShad}>
@@ -285,6 +288,20 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           <mesh position={[-13.3, 0.06, 36]} receiveShadow={receiveShad}>
             <boxGeometry args={[0.24, 0.12, 154]} />
             <meshStandardMaterial color="#b9b2a5" roughness={0.86} />
+          </mesh>
+          {/* West stone-tiled sidewalk from Cổng Chính along tree-lined yard (z = 44..97 & 105.5..112.5) */}
+          <mesh position={[-24.15, 0.028, 70.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+            <planeGeometry args={[2.7, 53.0]} />
+            <meshStandardMaterial map={pavingMaps.map} color="#cbc5b9" roughness={0.86} />
+          </mesh>
+          <mesh position={[-24.15, 0.028, 109.0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+            <planeGeometry args={[2.7, 7.0]} />
+            <meshStandardMaterial map={pavingMaps.map} color="#cbc5b9" roughness={0.86} />
+          </mesh>
+          {/* East green palm planting strip along main boulevard curb (z = 72..108) */}
+          <mesh position={[-12.82, 0.032, 90.0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+            <planeGeometry args={[0.85, 36.0]} />
+            <meshStandardMaterial map={lawnMaps.map} color="#63964a" roughness={0.94} />
           </mesh>
         </>
       )}
@@ -368,15 +385,29 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
       {/* =========================================================
           KHU C: KHU ĐỂ XE (SAU PHÒNG BẢO VỆ), SÂN GẠCH C3, SÂN THỂ THAO CỎ XANH & SÂN BÊ TÔNG C5
       ========================================================= */}
-      {/* Nửa Trái/Tây: Bãi đất trống (x = -45.25..-34.5, z = 73.0..94.2) & Nửa Phải/Đông: Bãi đỗ xe lát nhựa có hàng rào đơn sơ (x = -34.5..-23.75, z = 73.0..94.2) */}
-      <mesh position={[-39.875, 0.025, 83.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
-        <planeGeometry args={[10.75, 21.2]} />
+      {/* Nửa Trái/Tây phía Bắc: Bãi đất trống (z = 73..83.8); Phía Nam (z = 83.8..95.6): Vườn cỏ & Sân gạch bàn ghế mái kính trước C1–C2 */}
+      <mesh position={[-39.875, 0.025, 78.4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[10.75, 10.8]} />
         <meshStandardMaterial
           color="#9c896a"
           bumpMap={isLow ? undefined : lawnMaps.bumpMap}
           bumpScale={0.045}
           roughness={0.96}
           metalness={0}
+        />
+      </mesh>
+      <mesh position={[-41.5, 0.026, 89.7]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[12.8, 11.8]} />
+        <meshStandardMaterial map={lawnMaps.map} color="#538b3f" roughness={0.93} />
+      </mesh>
+      <mesh position={[-41.5, 0.032, 89.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[5.4, 10.8]} />
+        <meshStandardMaterial
+          map={pavingMaps.map}
+          bumpMap={isLow ? undefined : pavingMaps.bumpMap}
+          bumpScale={0.025}
+          color="#d5cfc4"
+          roughness={0.85}
         />
       </mesh>
       <group position={[-29.125, 0, 83.6]}>
@@ -437,6 +468,16 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           map={pavingMaps.map}
           bumpMap={isLow ? undefined : pavingMaps.bumpMap}
           bumpScale={0.025}
+          roughness={0.86}
+        />
+      </mesh>
+      {/* Lối dạo lát đá nối dọc hành lang trắng C1–C3 bên cạnh bãi cỏ xanh (per photo image_6a6f7f39.png) */}
+      <mesh position={[-50.5, 0.031, 74.0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[7.2, 22.0]} />
+        <meshStandardMaterial
+          map={pavingMaps.map}
+          bumpMap={isLow ? undefined : pavingMaps.bumpMap}
+          bumpScale={0.022}
           roughness={0.86}
         />
       </mesh>
@@ -632,7 +673,7 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         />
       </instancedMesh>
 
-      {/* Outdoor Campus Stone Benches (Ghế đá sinh viên) */}
+      {/* Outdoor Campus Park Benches (Ghế công viên đen & ghế đá) */}
       {showFurniture && (
         <>
           <instancedMesh
@@ -644,7 +685,7 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
             userData={{ noCastShadow: quality !== 'ultra' }}
           >
             <boxGeometry args={[1.65, 0.1, 0.52]} />
-            <meshStandardMaterial color="#d4cec3" roughness={0.72} metalness={0.05} />
+            <meshStandardMaterial color="#27303b" roughness={0.58} metalness={0.28} />
           </instancedMesh>
           <instancedMesh
             ref={benchBackRef}
@@ -655,7 +696,7 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
             userData={{ noCastShadow: quality !== 'ultra' }}
           >
             <boxGeometry args={[1.65, 0.44, 0.08]} />
-            <meshStandardMaterial color="#cbc5b9" roughness={0.74} metalness={0.05} />
+            <meshStandardMaterial color="#1f2732" roughness={0.6} metalness={0.3} />
           </instancedMesh>
         </>
       )}

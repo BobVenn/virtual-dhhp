@@ -331,7 +331,7 @@ export function GameHUD({
         </div>
       )}
 
-      {footballHUD.goalBanner && (
+      {footballHUD.inStadium && footballHUD.goalBanner && (
         <div className="fixed top-20 md:top-24 left-1/2 -translate-x-1/2 z-30 pointer-events-none max-w-lg w-[92%] sm:w-auto">
           <div
             className={`px-5 py-3 rounded-2xl border-2 shadow-2xl text-center ${
