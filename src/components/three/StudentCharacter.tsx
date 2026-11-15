@@ -17,6 +17,7 @@ import {
 import { GUESTBOOK_HOTSPOTS } from '../../data/guestbook';
 import { NPC_RUNTIME_POSITIONS } from '../../data/npcs';
 import {
+  AccessoryType,
   CameraInteriorHint,
   EmoteType,
   GamePhase,
@@ -26,14 +27,20 @@ import {
   InteriorLocationState,
   OutfitType,
   TouchInputState,
+  VehicleType,
   WorldInteractable,
 } from '../../types/campus';
+import {
+  FOOD_SPEED_MULTIPLIER,
+  SHOP_VEHICLES,
+} from '../../data/campusShop';
 import { playFootstep } from '../../utils/audio';
 import {
   createChatBubbleTexture,
   createEmoteBubbleTexture,
 } from '../../utils/canvasSprites';
 import { FoodDishMesh } from './FoodDishMesh';
+import { GroundVehicleMesh, HeadAccessoryMesh } from './PlayerWearables';
 import { isMobileGpuDevice } from '../../utils/mobile';
 import { getContactShadowTexture } from '../../utils/textures';
 
@@ -51,6 +58,9 @@ interface StudentCharacterProps {
   occupiedSeatIds: Set<string>;
   heldItem: HeldItemType | null;
   diningDish?: HeldItemType | null;
+  accessory?: AccessoryType;
+  vehicle?: VehicleType;
+  foodBuffUntil?: number;
   energyFlashAt: number;
   playerPosRef: MutableRefObject<THREE.Vector3>;
   playerYawRef: MutableRefObject<number>;
@@ -103,6 +113,9 @@ export function StudentCharacter({
   occupiedSeatIds,
   heldItem,
   diningDish = null,
+  accessory = 'none',
+  vehicle = 'foot',
+  foodBuffUntil = 0,
   energyFlashAt,
   playerPosRef,
   playerYawRef,
@@ -124,6 +137,7 @@ export function StudentCharacter({
   const rootRef = useRef<THREE.Group>(null);
   const shadowMeshRef = useRef<THREE.Mesh>(null);
   const auraRingRef = useRef<THREE.Mesh>(null);
+  const vehicleGroupRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
   const hipGroupRef = useRef<THREE.Group>(null);
   const upperBodyRef = useRef<THREE.Group>(null);
@@ -535,6 +549,16 @@ export function StudentCharacter({
           moveZ = -nx * sinY + nz * cosY;
 
           const insideRoom = cameraInteriorHintRef.current.inClosedRoom;
+          const canRideNow =
+            Boolean(vehicle && vehicle !== 'foot') &&
+            !cameraInteriorHintRef.current.insideBuilding &&
+            playerPosRef.current.y < 0.25 &&
+            !heldItem;
+          const rideMult = canRideNow
+            ? SHOP_VEHICLES.find((v) => v.id === vehicle)?.multiplier ?? 1
+            : 1;
+          const buffMult =
+            foodBuffUntil > Date.now() ? FOOD_SPEED_MULTIPLIER : 1;
           const baseSpeed = insideRoom
             ? sprinting
               ? 7.4
@@ -542,7 +566,7 @@ export function StudentCharacter({
             : sprinting
             ? RUN_SPEED
             : WALK_SPEED;
-          const speed = baseSpeed * analogScale;
+          const speed = baseSpeed * rideMult * buffMult * analogScale;
           targetX += moveX * speed * dt;
           targetZ += moveZ * speed * dt;
 
@@ -665,11 +689,31 @@ export function StudentCharacter({
     const isExercise = seatedInteractable?.kind === 'fitness_equipment';
     const exType = isExercise ? seatedInteractable?.exerciseType : undefined;
     const isChairSeated = Boolean(seatedInteractable) && !isExercise;
+    const activeGroundRide: VehicleType | null =
+      vehicle &&
+      vehicle !== 'foot' &&
+      !isFlying &&
+      !seatedInteractable &&
+      !cameraInteriorHintRef.current.insideBuilding &&
+      playerPosRef.current.y < 0.35 &&
+      !heldItem
+        ? vehicle
+        : null;
+
+    if (vehicleGroupRef.current) {
+      vehicleGroupRef.current.visible = Boolean(activeGroundRide);
+      vehicleGroupRef.current.rotation.y = facingYawRef.current;
+    }
+
     const wPhase = workoutPhaseRef.current;
 
     const swing =
-      isChairSeated || isExercise
+      isChairSeated || isExercise || activeGroundRide === 'skateboard'
         ? 0
+        : activeGroundRide === 'bike'
+        ? moving
+          ? Math.sin(walkCycleRef.current) * 0.35
+          : 0
         : isFlying
         ? moving
           ? 0.18
@@ -701,6 +745,12 @@ export function StudentCharacter({
       targetBodyRotX = diningDish
         ? 0.1 + ((Math.sin(performance.now() * 0.0052) + 1) * 0.5) * 0.04
         : 0.04;
+    } else if (activeGroundRide === 'bike') {
+      targetBodyY = 0.18;
+      targetBodyRotX = moving ? 0.22 : 0.14;
+    } else if (activeGroundRide === 'skateboard') {
+      targetBodyY = 0.1;
+      targetBodyRotX = moving ? (sprinting ? 0.14 : 0.08) : 0.02;
     } else if (isFlying) {
       targetBodyY = Math.sin(performance.now() * 0.004) * 0.06;
       targetBodyRotX = moving ? (sprinting ? 0.34 : 0.18) : 0.04;
@@ -733,9 +783,17 @@ export function StudentCharacter({
 
     if (hipGroupRef.current && upperBodyRef.current) {
       const targetHipYaw =
-        exType === 'waist_twister' ? Math.sin(wPhase) * 0.72 : 0;
+        exType === 'waist_twister'
+          ? Math.sin(wPhase) * 0.72
+          : activeGroundRide === 'skateboard'
+          ? 0.55
+          : 0;
       const targetUpperYaw =
-        exType === 'waist_twister' ? -Math.sin(wPhase) * 0.16 : 0;
+        exType === 'waist_twister'
+          ? -Math.sin(wPhase) * 0.16
+          : activeGroundRide === 'skateboard'
+          ? -0.35
+          : 0;
       hipGroupRef.current.rotation.y = THREE.MathUtils.damp(
         hipGroupRef.current.rotation.y,
         targetHipYaw,
@@ -750,8 +808,20 @@ export function StudentCharacter({
       );
     }
 
-    let targetLeftLegX = isChairSeated ? -Math.PI / 2 : isFlying ? 0.28 : swing;
-    let targetRightLegX = isChairSeated ? -Math.PI / 2 : isFlying ? 0.12 : -swing;
+    let targetLeftLegX = isChairSeated
+      ? -Math.PI / 2
+      : activeGroundRide === 'bike'
+      ? -0.72 + swing
+      : isFlying
+      ? 0.28
+      : swing;
+    let targetRightLegX = isChairSeated
+      ? -Math.PI / 2
+      : activeGroundRide === 'bike'
+      ? -0.72 - swing
+      : isFlying
+      ? 0.12
+      : -swing;
     let targetLeftLegY = 0.72;
     let targetRightLegY = 0.72;
 
@@ -811,6 +881,8 @@ export function StudentCharacter({
       ? -0.68
       : isEatingNow
       ? -0.66
+      : activeGroundRide === 'bike'
+      ? -0.96
       : isChairSeated
       ? -0.45
       : isFlying
@@ -822,6 +894,8 @@ export function StudentCharacter({
       ? -0.68
       : isEatingNow
       ? -0.82 - eatWave * 0.82
+      : activeGroundRide === 'bike'
+      ? -0.96
       : isChairSeated
       ? -0.45
       : isFlying
@@ -1071,6 +1145,11 @@ export function StudentCharacter({
           />
         </sprite>
       )}
+
+      {/* Ground Ride (Skateboard / Bike) — visibility toggled in useFrame with 0 React re-renders */}
+      <group ref={vehicleGroupRef} visible={false}>
+        <GroundVehicleMesh vehicle={vehicle} />
+      </group>
 
       <group ref={bodyRef} rotation={[0, Math.PI, 0]}>
         <group ref={hipGroupRef}>
@@ -1528,6 +1607,7 @@ export function StudentCharacter({
               <meshStandardMaterial color="#1c1612" roughness={0.86} />
             </mesh>
           )}
+          <HeadAccessoryMesh accessory={accessory} />
         </group>
       </group>
     </group>

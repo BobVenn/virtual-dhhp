@@ -16,6 +16,7 @@ import {
 } from '../../utils/canvasSprites';
 import { isMobileGpuDevice } from '../../utils/mobile';
 import { FoodDishMesh } from './FoodDishMesh';
+import { GroundVehicleMesh, HeadAccessoryMesh } from './PlayerWearables';
 
 import type { MutableRefObject } from 'react';
 
@@ -165,6 +166,7 @@ function RemotePlayerActor({
   localPlayerPosRef,
 }: RemotePlayerActorProps) {
   const rootRef = useRef<THREE.Group>(null);
+  const vehicleGroupRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
   const hipGroupRef = useRef<THREE.Group>(null);
   const upperBodyRef = useRef<THREE.Group>(null);
@@ -369,6 +371,20 @@ function RemotePlayerActor({
     const isChairSeated = activity === 'seated' || activity === 'eating';
     const exType =
       activity && activity !== 'seated' && activity !== 'eating' ? activity : null;
+    const activeRemoteRide =
+      player.vehicle &&
+      player.vehicle !== 'foot' &&
+      !st.isFlying &&
+      !isChairSeated &&
+      !exType &&
+      !player.heldItem
+        ? player.vehicle
+        : null;
+    if (vehicleGroupRef.current) {
+      vehicleGroupRef.current.visible = Boolean(activeRemoteRide);
+      vehicleGroupRef.current.rotation.y = st.yaw;
+    }
+
     const wPhase = performance.now() * (exType === 'exercise_bike' ? 0.0052 : 0.0044);
 
     let targetBodyY = 0;
@@ -394,6 +410,12 @@ function RemotePlayerActor({
         activity === 'eating'
           ? 0.1 + ((Math.sin(performance.now() * 0.0052) + 1) * 0.5) * 0.04
           : 0.04;
+    } else if (activeRemoteRide === 'bike') {
+      targetBodyY = 0.18;
+      targetBodyRotX = isMoving ? 0.22 : 0.14;
+    } else if (activeRemoteRide === 'skateboard') {
+      targetBodyY = 0.1;
+      targetBodyRotX = isMoving ? 0.08 : 0.02;
     } else if (visibleEmote === 'celebrate' && !isMoving) {
       targetBodyY = Math.abs(Math.sin(emoteT * 1.15)) * 0.24;
       targetBodyRotX = -0.05;
@@ -420,9 +442,17 @@ function RemotePlayerActor({
 
     if (hipGroupRef.current && upperBodyRef.current) {
       const targetHipYaw =
-        exType === 'waist_twister' ? Math.sin(wPhase) * 0.72 : 0;
+        exType === 'waist_twister'
+          ? Math.sin(wPhase) * 0.72
+          : activeRemoteRide === 'skateboard'
+          ? 0.55
+          : 0;
       const targetUpperYaw =
-        exType === 'waist_twister' ? -Math.sin(wPhase) * 0.16 : 0;
+        exType === 'waist_twister'
+          ? -Math.sin(wPhase) * 0.16
+          : activeRemoteRide === 'skateboard'
+          ? -0.35
+          : 0;
       hipGroupRef.current.rotation.y = THREE.MathUtils.damp(
         hipGroupRef.current.rotation.y,
         targetHipYaw,
@@ -439,17 +469,33 @@ function RemotePlayerActor({
 
     const legSwing = st.isFlying
       ? 0.28
+      : activeRemoteRide === 'skateboard'
+      ? 0
       : isMoving && !activity
       ? Math.sin(st.walkPhase) * 0.62
       : 0;
     const armSwing = st.isFlying
       ? -0.35
+      : activeRemoteRide
+      ? 0
       : isMoving && !activity
       ? Math.sin(st.walkPhase) * 0.52
       : 0;
 
-    let targetLeftLegX = isChairSeated ? -Math.PI / 2 : st.isFlying ? 0.28 : legSwing;
-    let targetRightLegX = isChairSeated ? -Math.PI / 2 : st.isFlying ? 0.12 : -legSwing;
+    let targetLeftLegX = isChairSeated
+      ? -Math.PI / 2
+      : activeRemoteRide === 'bike'
+      ? -0.72 + (isMoving ? Math.sin(st.walkPhase) * 0.35 : 0)
+      : st.isFlying
+      ? 0.28
+      : legSwing;
+    let targetRightLegX = isChairSeated
+      ? -Math.PI / 2
+      : activeRemoteRide === 'bike'
+      ? -0.72 - (isMoving ? Math.sin(st.walkPhase) * 0.35 : 0)
+      : st.isFlying
+      ? 0.12
+      : -legSwing;
     let targetLeftLegY = 0.72;
     let targetRightLegY = 0.72;
 
@@ -482,6 +528,8 @@ function RemotePlayerActor({
       ? -0.68
       : isEatingNow
       ? -0.66
+      : activeRemoteRide === 'bike'
+      ? -0.96
       : isChairSeated
       ? -0.45
       : -armSwing;
@@ -489,6 +537,8 @@ function RemotePlayerActor({
       ? -0.68
       : isEatingNow
       ? -0.82 - eatWave * 0.82
+      : activeRemoteRide === 'bike'
+      ? -0.96
       : isChairSeated
       ? -0.45
       : armSwing;
@@ -626,6 +676,11 @@ function RemotePlayerActor({
           />
         </sprite>
       )}
+
+      {/* Remote Ground Ride (Skateboard / Bike) */}
+      <group ref={vehicleGroupRef} visible={false}>
+        <GroundVehicleMesh vehicle={player.vehicle} />
+      </group>
 
       {/* Shared Low-Poly Character Body */}
       <group ref={bodyRef}>
@@ -845,6 +900,9 @@ function RemotePlayerActor({
               position={[0, 1.55, -0.15]}
             />
           )}
+        <group position={[0, 1.59, 0]}>
+          <HeadAccessoryMesh accessory={player.accessory} />
+        </group>
         </group>
       </group>
     </group>

@@ -1,5 +1,13 @@
 import { LANDMARKS } from './campusData';
 import {
+  createFreshDailyQuests,
+  normalizeDailyQuests,
+  SHOP_ACCESSORIES,
+  SHOP_VEHICLES,
+  STARTING_COINS,
+} from './campusShop';
+import {
+  AccessoryType,
   AchievementBadgeDef,
   FacultyId,
   GenderType,
@@ -8,6 +16,7 @@ import {
   QuestStep,
   SavedProgressData,
   StudentProfile,
+  VehicleType,
 } from '../types/campus';
 
 export const HPUNI_CREST_URL = '/assets/aistudio/image_017a48f0.png';
@@ -210,6 +219,8 @@ export function createDefaultProfile(
     gender: overrides?.gender === 'female' ? 'female' : 'male',
     facultyId: overrides?.facultyId ?? 'cntt',
     outfit: overrides?.outfit ?? 'windbreaker',
+    accessory: overrides?.accessory ?? 'none',
+    vehicle: overrides?.vehicle ?? 'foot',
     createdAt: overrides?.createdAt ?? Date.now(),
   };
 }
@@ -300,6 +311,61 @@ export function loadSavedProgress(): SavedProgressData | null {
     const validGender: GenderType =
       parsed.profile.gender === 'female' ? 'female' : 'male';
 
+    const validAccessorySet = new Set<AccessoryType>(SHOP_ACCESSORIES.map((a) => a.id));
+    const validVehicleSet = new Set<VehicleType>(SHOP_VEHICLES.map((v) => v.id));
+
+    const ownedAccessories: AccessoryType[] = Array.from(
+      new Set<AccessoryType>([
+        'none',
+        ...(Array.isArray(parsed.ownedAccessories)
+          ? parsed.ownedAccessories.filter((a): a is AccessoryType =>
+              validAccessorySet.has(a as AccessoryType)
+            )
+          : []),
+      ])
+    );
+    const ownedVehicles: VehicleType[] = Array.from(
+      new Set<VehicleType>([
+        'foot',
+        ...(Array.isArray(parsed.ownedVehicles)
+          ? parsed.ownedVehicles.filter((v): v is VehicleType =>
+              validVehicleSet.has(v as VehicleType)
+            )
+          : []),
+      ])
+    );
+
+    const activeAccessory: AccessoryType =
+      parsed.profile.accessory && ownedAccessories.includes(parsed.profile.accessory)
+        ? parsed.profile.accessory
+        : 'none';
+    const activeVehicle: VehicleType =
+      parsed.profile.vehicle && ownedVehicles.includes(parsed.profile.vehicle)
+        ? parsed.profile.vehicle
+        : 'foot';
+
+    const coins =
+      typeof parsed.coins === 'number' && Number.isFinite(parsed.coins)
+        ? Math.max(0, Math.floor(parsed.coins))
+        : STARTING_COINS;
+    const repPoints =
+      typeof parsed.repPoints === 'number' && Number.isFinite(parsed.repPoints)
+        ? Math.max(0, Math.floor(parsed.repPoints))
+        : 0;
+    const goalsScored =
+      typeof parsed.goalsScored === 'number' && Number.isFinite(parsed.goalsScored)
+        ? Math.max(0, Math.floor(parsed.goalsScored))
+        : 0;
+    const bestLapSec =
+      typeof parsed.bestLapSec === 'number' &&
+      Number.isFinite(parsed.bestLapSec) &&
+      parsed.bestLapSec > 2
+        ? Number(parsed.bestLapSec.toFixed(2))
+        : null;
+    const dailyQuests = parsed.dailyQuests
+      ? normalizeDailyQuests(parsed.dailyQuests)
+      : createFreshDailyQuests();
+
     return {
       profile: {
         studentId: parsed.profile.studentId || generateStudentId(),
@@ -311,6 +377,8 @@ export function loadSavedProgress(): SavedProgressData | null {
         gender: validGender,
         facultyId: validFaculty,
         outfit: validOutfit,
+        accessory: activeAccessory,
+        vehicle: activeVehicle,
         createdAt: parsed.profile.createdAt ?? Date.now(),
       },
       questStep,
@@ -325,6 +393,13 @@ export function loadSavedProgress(): SavedProgressData | null {
         typeof parsed.energy === 'number' && Number.isFinite(parsed.energy)
           ? Math.max(10, Math.min(100, parsed.energy))
           : 72,
+      coins,
+      repPoints,
+      goalsScored,
+      bestLapSec,
+      ownedAccessories,
+      ownedVehicles,
+      dailyQuests,
       playerPos,
       updatedAt: parsed.updatedAt ?? Date.now(),
     };

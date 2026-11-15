@@ -30,6 +30,7 @@ export const firebaseConfig = {
 import { STARTER_GUESTBOOK_ENTRIES } from '../data/guestbook';
 import { FACULTIES, UNIFORM_OUTFITS } from '../data/studentProfile';
 import {
+  AccessoryType,
   ChatMessage,
   EmoteType,
   FacultyId,
@@ -38,12 +39,15 @@ import {
   GenderType,
   GuestbookEntry,
   HeldItemType,
+  LeaderboardEntry,
   MultiplayerStatus,
   OutfitType,
   RemotePlayerState,
+  VehicleType,
 } from '../types/campus';
 
 const LOCAL_GUESTBOOK_STORAGE_KEY = 'dhhp-guestbook-local-v1';
+const LOCAL_LEADERBOARD_STORAGE_KEY = 'dhhp-leaderboard-local-v1';
 
 const FIREBASE_CDN_VERSION = '11.4.0';
 const FIREBASE_APP_CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_CDN_VERSION}/firebase-app.js`;
@@ -115,6 +119,8 @@ export interface LocalSyncPayload {
   activity?: 'idle' | 'seated' | 'eating' | import('../types/campus').ExerciseEquipmentType;
   heldItem?: HeldItemType | null;
   diningDish?: HeldItemType | null;
+  accessory?: AccessoryType;
+  vehicle?: VehicleType;
 }
 
 export interface MultiplayerCallbacks {
@@ -180,6 +186,28 @@ function normalizeHeldItem(raw: unknown): HeldItemType | null {
   return typeof raw === 'string' && VALID_HELD_ITEMS.has(raw as HeldItemType)
     ? (raw as HeldItemType)
     : null;
+}
+
+const VALID_ACCESSORIES = new Set<AccessoryType>([
+  'none',
+  'cap',
+  'sunglasses',
+  'headphones',
+  'grad_hat',
+]);
+
+function normalizeAccessory(raw: unknown): AccessoryType {
+  return typeof raw === 'string' && VALID_ACCESSORIES.has(raw as AccessoryType)
+    ? (raw as AccessoryType)
+    : 'none';
+}
+
+const VALID_VEHICLES = new Set<VehicleType>(['foot', 'skateboard', 'bike']);
+
+function normalizeVehicle(raw: unknown): VehicleType {
+  return typeof raw === 'string' && VALID_VEHICLES.has(raw as VehicleType)
+    ? (raw as VehicleType)
+    : 'foot';
 }
 
 export class CampusMultiplayerClient {
@@ -394,6 +422,8 @@ export class CampusMultiplayerClient {
               activity: normalizeActivity(raw.activity),
               heldItem: normalizeHeldItem(raw.heldItem),
               diningDish: normalizeHeldItem(raw.diningDish),
+              accessory: normalizeAccessory(raw.accessory),
+              vehicle: normalizeVehicle(raw.vehicle),
               updatedAt: updatedAt || now,
               chatMessage: activeBubbleText,
               chatAt: activeBubbleAt,
@@ -482,7 +512,9 @@ export class CampusMultiplayerClient {
     const activityStr = payload.activity ?? 'idle';
     const heldItemStr = payload.heldItem ?? '';
     const diningDishStr = payload.diningDish ?? '';
-    const sig = `${rx}|${ry}|${rz}|${ryaw}|${payload.isFlying ? 1 : 0}|${seatIdStr}|${activityStr}|${heldItemStr}|${diningDishStr}|${payload.gender}|${payload.outfit}|${payload.facultyId}|${payload.name}|${classStr}`;
+    const accessoryStr = payload.accessory ?? 'none';
+    const vehicleStr = payload.vehicle ?? 'foot';
+    const sig = `${rx}|${ry}|${rz}|${ryaw}|${payload.isFlying ? 1 : 0}|${seatIdStr}|${activityStr}|${heldItemStr}|${diningDishStr}|${accessoryStr}|${vehicleStr}|${payload.gender}|${payload.outfit}|${payload.facultyId}|${payload.name}|${classStr}`;
 
     const now = Date.now();
     if (!force && sig === this.lastSyncedSignature && now - this.lastSyncAt < 15_000) {
@@ -506,6 +538,8 @@ export class CampusMultiplayerClient {
       activity: activityStr,
       heldItem: heldItemStr,
       diningDish: diningDishStr,
+      accessory: accessoryStr,
+      vehicle: vehicleStr,
       updatedAt: now,
     };
 
@@ -763,6 +797,8 @@ export class CampusMultiplayerClient {
               typeof rawGoal.scorerName === 'string' && rawGoal.scorerName.trim()
                 ? rawGoal.scorerName.trim().slice(0, 28)
                 : 'Sinh viên ĐHHP',
+            scorerId:
+              typeof rawGoal.scorerId === 'string' ? rawGoal.scorerId : undefined,
             goalSide: rawGoal.goalSide === 'blue' ? 'blue' : 'red',
             at: Number(rawGoal.at ?? 0) || Date.now(),
           };
@@ -832,6 +868,129 @@ export class CampusMultiplayerClient {
     if (state.lastGoal) cleanPayload.lastGoal = state.lastGoal;
 
     this.dbMod.set(ballRef, cleanPayload).catch(() => {});
+  }
+
+  public subscribeLeaderboard(
+    onEntries: (entries: LeaderboardEntry[]) => void
+  ): () => void {
+    const loadLocal = (): LeaderboardEntry[] => {
+      try {
+        const raw = localStorage.getItem(LOCAL_LEADERBOARD_STORAGE_KEY);
+        const list = raw ? (JSON.parse(raw) as LeaderboardEntry[]) : [];
+        return Array.isArray(list)
+          ? list.sort((a, b) => b.repPoints - a.repPoints || b.goalsScored - a.goalsScored)
+          : [];
+      } catch {
+        return [];
+      }
+    };
+
+    if (this.currentStatus !== 'online' || !this.dbMod || !this.db) {
+      onEntries(loadLocal());
+      return () => {};
+    }
+
+    const lbRef = this.dbMod.ref(this.db, 'leaderboard');
+    return this.dbMod.onValue(
+      lbRef,
+      (snap) => {
+        const val = snap.val() as Record<string, Record<string, unknown>> | null;
+        if (!val || typeof val !== 'object') {
+          onEntries([]);
+          return;
+        }
+        const rows: LeaderboardEntry[] = [];
+        for (const [id, raw] of Object.entries(val)) {
+          if (!raw || typeof raw !== 'object') continue;
+          const name =
+            typeof raw.name === 'string' && raw.name.trim()
+              ? raw.name.trim().slice(0, 28)
+              : 'Sinh viên ĐHHP';
+          rows.push({
+            id,
+            name,
+            classGroup:
+              typeof raw.classGroup === 'string' && raw.classGroup.trim()
+                ? raw.classGroup.trim().slice(0, 24)
+                : undefined,
+            facultyId: normalizeFaculty(raw.facultyId),
+            repPoints: Math.max(0, Math.floor(Number(raw.repPoints ?? 0) || 0)),
+            goalsScored: Math.max(0, Math.floor(Number(raw.goalsScored ?? 0) || 0)),
+            bestLapSec:
+              typeof raw.bestLapSec === 'number' && Number.isFinite(raw.bestLapSec)
+                ? Number(raw.bestLapSec.toFixed(2))
+                : null,
+            updatedAt: Number(raw.updatedAt ?? Date.now()) || Date.now(),
+          });
+        }
+        rows.sort(
+          (a, b) =>
+            b.repPoints - a.repPoints ||
+            b.goalsScored - a.goalsScored ||
+            b.updatedAt - a.updatedAt
+        );
+        onEntries(rows.slice(0, 30));
+      },
+      () => {
+        onEntries(loadLocal());
+      }
+    );
+  }
+
+  public async publishLeaderboardEntry(params: {
+    studentId: string;
+    name: string;
+    classGroup?: string;
+    facultyId: FacultyId;
+    repPoints: number;
+    goalsScored: number;
+    bestLapSec?: number | null;
+  }): Promise<void> {
+    const entryId = (params.studentId || this.sessionId || 'local').replace(/[.#$/[\]]/g, '_');
+    const cleanEntry: LeaderboardEntry = {
+      id: entryId,
+      name: params.name.trim().slice(0, 28) || 'Sinh viên ĐHHP',
+      classGroup: (params.classGroup ?? '').trim().slice(0, 24) || undefined,
+      facultyId: params.facultyId,
+      repPoints: Math.max(0, Math.floor(params.repPoints)),
+      goalsScored: Math.max(0, Math.floor(params.goalsScored)),
+      bestLapSec:
+        typeof params.bestLapSec === 'number' && Number.isFinite(params.bestLapSec)
+          ? Number(params.bestLapSec.toFixed(2))
+          : null,
+      updatedAt: Date.now(),
+    };
+
+    try {
+      const raw = localStorage.getItem(LOCAL_LEADERBOARD_STORAGE_KEY);
+      const prev = raw ? (JSON.parse(raw) as LeaderboardEntry[]) : [];
+      const filtered = Array.isArray(prev) ? prev.filter((r) => r.id !== entryId) : [];
+      const next = [cleanEntry, ...filtered]
+        .sort((a, b) => b.repPoints - a.repPoints || b.goalsScored - a.goalsScored)
+        .slice(0, 30);
+      localStorage.setItem(LOCAL_LEADERBOARD_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+
+    if (this.currentStatus !== 'online' || !this.dbMod || !this.db) {
+      return;
+    }
+
+    try {
+      const entryRef = this.dbMod.ref(this.db, `leaderboard/${entryId}`);
+      await this.dbMod.set(entryRef, {
+        name: cleanEntry.name,
+        classGroup: cleanEntry.classGroup ?? '',
+        facultyId: cleanEntry.facultyId,
+        repPoints: cleanEntry.repPoints,
+        goalsScored: cleanEntry.goalsScored,
+        bestLapSec: cleanEntry.bestLapSec ?? null,
+        updatedAt: cleanEntry.updatedAt,
+      });
+    } catch {
+      // Ignore write failures in fallback
+    }
   }
 
   private cleanupListenersOnly() {

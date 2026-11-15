@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
+  AccessoryType,
   CameraInteriorHint,
   DiningOrderState,
   EmoteType,
@@ -18,6 +19,7 @@ import {
   QualityPreset,
   RemotePlayerState,
   TouchInputState,
+  VehicleType,
   WorldInteractable,
 } from '../../types/campus';
 import { isMobileGpuDevice } from '../../utils/mobile';
@@ -30,6 +32,7 @@ import { BanhDaCuaStall } from './BanhDaCuaStall';
 import { GuestbookHotspots } from './GuestbookHotspots';
 import { RemotePlayers } from './RemotePlayers';
 import { StadiumFootball } from './StadiumFootball';
+import { StadiumTrackChallenge } from './StadiumTrackChallenge';
 import { StudentCharacter } from './StudentCharacter';
 import { ThirdPersonCamera } from './ThirdPersonCamera';
 import { TvChannelMap, TvStateContext } from './TvStateContext';
@@ -78,6 +81,12 @@ interface CampusSceneProps {
   shootTriggerRef: MutableRefObject<(() => void) | null>;
   resetMatchTriggerRef: MutableRefObject<(() => void) | null>;
   onFootballHUDChange: (hud: FootballHUDState) => void;
+  accessory?: AccessoryType;
+  vehicle?: VehicleType;
+  foodBuffUntil?: number;
+  trackRaceActive?: boolean;
+  trackCheckpointIdx?: number;
+  onReachTrackCheckpoint?: (nextIdx: number) => void;
 }
 
 interface WebGLProbeResult {
@@ -449,6 +458,12 @@ export function CampusScene({
   shootTriggerRef,
   resetMatchTriggerRef,
   onFootballHUDChange,
+  accessory = 'none',
+  vehicle = 'foot',
+  foodBuffUntil = 0,
+  trackRaceActive = false,
+  trackCheckpointIdx = 0,
+  onReachTrackCheckpoint,
 }: CampusSceneProps) {
   const isSprintingRef = useMemo(() => ({ current: false }), []);
   const moveIntentRef = useRef({ moving: false, isBackwardOnly: false });
@@ -645,6 +660,12 @@ export function CampusScene({
             resetMatchTriggerRef={resetMatchTriggerRef}
             onFootballHUDChange={onFootballHUDChange}
           />
+          <StadiumTrackChallenge
+            playerPosRef={playerPosRef}
+            active={trackRaceActive}
+            checkpointIdx={trackCheckpointIdx}
+            onReachCheckpoint={onReachTrackCheckpoint ?? (() => {})}
+          />
           <RemotePlayers
             players={remotePlayers}
             quality={effectiveQuality}
@@ -664,6 +685,9 @@ export function CampusScene({
             occupiedSeatIds={occupiedSeatIds}
             heldItem={heldItem}
             diningDish={diningOrder?.status === 'eating' ? diningOrder.dishId : null}
+            accessory={accessory}
+            vehicle={vehicle}
+            foodBuffUntil={foodBuffUntil}
             energyFlashAt={energyFlashAt}
             playerPosRef={playerPosRef}
             playerYawRef={playerYawRef}

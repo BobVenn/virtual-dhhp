@@ -18,7 +18,8 @@ export type InteractableKind =
   | 'bookshelf'
   | 'librarian'
   | 'chalkboard'
-  | 'fitness_equipment';
+  | 'fitness_equipment'
+  | 'track_start';
 
 export type ExerciseEquipmentType =
   | 'air_walker'
@@ -55,6 +56,30 @@ export type GenderType = 'male' | 'female';
 
 export type EmoteType = 'wave' | 'celebrate' | 'heart';
 
+export type AccessoryType = 'none' | 'cap' | 'sunglasses' | 'headphones' | 'grad_hat';
+
+export type VehicleType = 'foot' | 'skateboard' | 'bike';
+
+export type DailyQuestId = 'daily_eat' | 'daily_study' | 'daily_sport';
+
+export interface DailyQuestProgress {
+  dateKey: string;
+  eatDone: boolean;
+  studyDone: boolean;
+  sportDone: boolean;
+}
+
+export interface LeaderboardEntry {
+  id: string;
+  name: string;
+  classGroup?: string;
+  facultyId: FacultyId;
+  repPoints: number;
+  goalsScored: number;
+  bestLapSec?: number | null;
+  updatedAt: number;
+}
+
 export type FacultyId =
   | 'cntt'
   | 'kinh_te'
@@ -72,6 +97,8 @@ export interface StudentProfile {
   gender: GenderType;
   facultyId: FacultyId;
   outfit: OutfitType;
+  accessory?: AccessoryType;
+  vehicle?: VehicleType;
   createdAt: number;
 }
 
@@ -94,6 +121,13 @@ export interface SavedProgressData {
   quizSolved: boolean;
   unlockedBadges: string[];
   energy: number;
+  coins?: number;
+  repPoints?: number;
+  goalsScored?: number;
+  bestLapSec?: number | null;
+  ownedAccessories?: AccessoryType[];
+  ownedVehicles?: VehicleType[];
+  dailyQuests?: DailyQuestProgress;
   playerPos?: [number, number, number];
   updatedAt: number;
 }
@@ -308,6 +342,8 @@ export interface RemotePlayerState {
   activity?: 'idle' | 'seated' | 'eating' | ExerciseEquipmentType;
   heldItem?: HeldItemType | null;
   diningDish?: HeldItemType | null;
+  accessory?: AccessoryType;
+  vehicle?: VehicleType;
   updatedAt: number;
   chatMessage?: string;
   chatAt?: number;
@@ -352,6 +388,7 @@ export type FootballGoalSide = 'red' | 'blue';
 export interface FootballGoalEvent {
   id: string;
   scorerName: string;
+  scorerId?: string;
   goalSide: FootballGoalSide;
   at: number;
 }

@@ -993,6 +993,7 @@ export function StadiumFootball({
       const goalEvent: FootballGoalEvent = {
         id: `g_${now}_${Math.random().toString(36).slice(2, 6)}`,
         scorerName: st.lastTouchName || playerName || 'Tân sinh viên',
+        scorerId: st.lastTouchId || '',
         goalSide,
         at: now,
       };

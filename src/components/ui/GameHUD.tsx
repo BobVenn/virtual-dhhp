@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardList,
+  Coins,
   Compass,
   CreditCard,
   Crosshair,
@@ -17,6 +18,7 @@ import {
   Dumbbell,
   Eye,
   EyeOff,
+  Flame,
   Home,
   Keyboard,
   Layers,
@@ -27,13 +29,17 @@ import {
   RotateCcw,
   Settings,
   Shirt,
+  ShoppingBag,
   Sparkles,
+  Timer,
+  Trophy,
   Tv,
   UtensilsCrossed,
   Volume2,
   VolumeX,
   Wind,
   X,
+  Zap,
 } from 'lucide-react';
 import * as THREE from 'three';
 import { LANDMARKS } from '../../data/campusData';
@@ -61,6 +67,7 @@ import {
   WorldInteractable,
 } from '../../types/campus';
 import { CampusMinimap } from './CampusMinimap';
+import type { RewardsModalTab } from './CampusRewardsModal';
 import { QuestTracker } from './QuestTracker';
 
 interface GameHUDProps {
@@ -127,6 +134,18 @@ interface GameHUDProps {
   footballHUD: FootballHUDState;
   onShootBall: () => void;
   onResetFootballMatch: () => void;
+  coins: number;
+  repPoints: number;
+  dailyCompletedCount: number;
+  foodBuffSeconds: number;
+  trackRaceHUD: {
+    active: boolean;
+    checkpointIdx: number;
+    elapsedSec: number;
+    bestLapSec: number | null;
+  };
+  onOpenRewardsTab: (tab: RewardsModalTab) => void;
+  onCancelTrackRace?: () => void;
 }
 
 export function GameHUD({
@@ -193,6 +212,13 @@ export function GameHUD({
   footballHUD,
   onShootBall,
   onResetFootballMatch,
+  coins,
+  repPoints,
+  dailyCompletedCount,
+  foodBuffSeconds,
+  trackRaceHUD,
+  onOpenRewardsTab,
+  onCancelTrackRace,
 }: GameHUDProps) {
   const [statusCompact, setStatusCompact] = useState(
     () => typeof window !== 'undefined' && window.innerWidth < 768
@@ -310,6 +336,9 @@ export function GameHUD({
                   )}
                   {activeInteractablePrompt.kind === 'fitness_equipment' && (
                     <Dumbbell className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  )}
+                  {activeInteractablePrompt.kind === 'track_start' && (
+                    <Timer className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                   )}
                   <span className="truncate">
                     {showTouchControls
@@ -562,7 +591,25 @@ export function GameHUD({
 
       {/* Top Row: Left Collapsible Info + Quests | Center Stadium Score Pill (when in stadium) | Right Minimal 4-Button Cluster + Kho Drawer */}
       <div className="flex items-start justify-between gap-2 md:gap-4 relative z-30">
-        {footballHUD.inStadium && !footballHUD.goalBanner && (
+        {trackRaceHUD.active && (
+          <div className="pointer-events-auto fixed top-14 sm:top-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-950/94 border border-sky-400/70 text-xs font-bold text-white shadow-2xl whitespace-nowrap">
+            <Timer className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+            <span className="tabular-nums">
+              Piste: Chốt {Math.min(4, trackRaceHUD.checkpointIdx + 1)}/4 ·{' '}
+              <strong className="text-amber-300">{trackRaceHUD.elapsedSec.toFixed(1)}s</strong>
+            </span>
+            {onCancelTrackRace && (
+              <button
+                type="button"
+                onClick={onCancelTrackRace}
+                className="px-2 py-0.5 rounded-md bg-white/15 hover:bg-rose-500/80 text-[11px] font-semibold cursor-pointer transition-colors"
+              >
+                Hủy
+              </button>
+            )}
+          </div>
+        )}
+        {footballHUD.inStadium && !footballHUD.goalBanner && !trackRaceHUD.active && (
           <div className="hidden lg:flex pointer-events-auto absolute left-1/2 -translate-x-1/2 top-0 items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/92 border border-white/15 text-xs font-bold text-white shadow-xl">
             <span className="text-red-400">LƯỚI ĐỎ</span>
             <span className="px-1.5 py-0.5 rounded bg-red-600/80 text-white tabular-nums">
@@ -673,6 +720,26 @@ export function GameHUD({
                     <span className="text-[10px] font-semibold text-emerald-300 tabular-nums w-7 text-right">
                       {Math.round(energy)}%
                     </span>
+                  </div>
+
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onOpenRewardsTab('shop')}
+                      title="Mở Cửa hàng phụ kiện & xe đạp ĐHHP"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400/18 hover:bg-amber-400/28 border border-amber-400/45 text-[10px] font-bold text-amber-200 tabular-nums cursor-pointer transition-colors"
+                    >
+                      <Coins className="w-3 h-3 text-amber-300 shrink-0" />
+                      <span>{coins} Xu</span>
+                      <span className="text-white/40">·</span>
+                      <span className="text-sky-200">{repPoints} ĐRL</span>
+                    </button>
+                    {foodBuffSeconds > 0 && (
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/45 text-[10px] font-bold text-emerald-200 tabular-nums">
+                        <Zap className="w-2.5 h-2.5 text-emerald-300 shrink-0" />
+                        <span>+18% {foodBuffSeconds}s</span>
+                      </span>
+                    )}
                   </div>
 
                   {heldItemInfo && (
@@ -919,6 +986,42 @@ export function GameHUD({
                   >
                     <Home className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                     <span className="truncate">Về Cổng B</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloseToolbox();
+                      onOpenRewardsTab('shop');
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/45 text-xs font-semibold text-left cursor-pointer transition-colors"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span className="truncate">Cửa hàng & Đồ</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloseToolbox();
+                      onOpenRewardsTab('daily');
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-orange-500/18 hover:bg-orange-500/28 border border-orange-400/45 text-xs font-semibold text-left cursor-pointer transition-colors"
+                  >
+                    <Flame className="w-3.5 h-3.5 text-orange-300 shrink-0" />
+                    <span className="truncate">NV Ngày ({dailyCompletedCount}/3)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloseToolbox();
+                      onOpenRewardsTab('leaderboard');
+                    }}
+                    className="col-span-2 flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl bg-sky-500/18 hover:bg-sky-500/28 border border-sky-400/40 text-xs font-semibold cursor-pointer transition-colors"
+                  >
+                    <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span>Bảng Vàng ĐHHP ({repPoints} ĐRL)</span>
                   </button>
 
                   <button

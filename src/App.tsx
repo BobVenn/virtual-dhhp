@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { CampusScene } from './components/three/CampusScene';
+import {
+  CampusRewardsModal,
+  RewardsModalTab,
+} from './components/ui/CampusRewardsModal';
 import { CanteenMenuModal, StallServingMode } from './components/ui/CanteenMenuModal';
 import { CommunityChat } from './components/ui/CommunityChat';
 import { GameHUD } from './components/ui/GameHUD';
@@ -21,6 +25,18 @@ import {
   LANDMARKS,
   PLAYER_SPAWN,
 } from './data/campusData';
+import {
+  createFreshDailyQuests,
+  DAILY_QUEST_DEFS,
+  FOOD_SPEED_BUFF_MS,
+  getTodayDateKey,
+  normalizeDailyQuests,
+  parseVndPriceToCoins,
+  SHOP_ACCESSORIES,
+  SHOP_VEHICLES,
+  STADIUM_TRACK_CHECKPOINTS,
+  STARTING_COINS,
+} from './data/campusShop';
 import { GUESTBOOK_HOTSPOTS } from './data/guestbook';
 import {
   BANH_DA_CUA_MENU_ITEMS,
@@ -45,9 +61,12 @@ import {
 } from './data/studentProfile';
 import { multiplayerClient } from './services/multiplayerService';
 import {
+  AccessoryType,
   CampusMemory,
   ChatChannel,
   ChatMessage,
+  DailyQuestId,
+  DailyQuestProgress,
   DiningOrderState,
   EmoteType,
   FacultyId,
@@ -58,6 +77,7 @@ import {
   HeldItemType,
   InteriorLocationState,
   LandmarkData,
+  LeaderboardEntry,
   MultiplayerStatus,
   OutfitType,
   QuestStep,
@@ -65,6 +85,7 @@ import {
   SavedProgressData,
   StudentProfile,
   TouchInputState,
+  VehicleType,
   WorldInteractable,
 } from './types/campus';
 import {
@@ -208,6 +229,48 @@ export default function App() {
     () => savedProgress?.unlockedBadges ?? []
   );
 
+  // Student Life Economy, Wearables, Daily Quests, Speed Buff, Track Race & Leaderboard
+  const [coins, setCoins] = useState<number>(
+    () => savedProgress?.coins ?? STARTING_COINS
+  );
+  const [repPoints, setRepPoints] = useState<number>(
+    () => savedProgress?.repPoints ?? 0
+  );
+  const [goalsScored, setGoalsScored] = useState<number>(
+    () => savedProgress?.goalsScored ?? 0
+  );
+  const [bestLapSec, setBestLapSec] = useState<number | null>(
+    () => savedProgress?.bestLapSec ?? null
+  );
+  const [ownedAccessories, setOwnedAccessories] = useState<AccessoryType[]>(
+    () => savedProgress?.ownedAccessories ?? ['none']
+  );
+  const [ownedVehicles, setOwnedVehicles] = useState<VehicleType[]>(
+    () => savedProgress?.ownedVehicles ?? ['foot']
+  );
+  const [dailyQuests, setDailyQuests] = useState<DailyQuestProgress>(() =>
+    normalizeDailyQuests(savedProgress?.dailyQuests)
+  );
+  const [foodBuffUntil, setFoodBuffUntil] = useState<number>(0);
+  const [foodBuffSeconds, setFoodBuffSeconds] = useState<number>(0);
+  const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntry[]>(
+    []
+  );
+  const [rewardsModalTab, setRewardsModalTab] = useState<RewardsModalTab | null>(
+    null
+  );
+  const [trackRace, setTrackRace] = useState<{
+    active: boolean;
+    checkpointIdx: number;
+    startedAt: number;
+    elapsedSec: number;
+  }>({
+    active: false,
+    checkpointIdx: 0,
+    startedAt: 0,
+    elapsedSec: 0,
+  });
+
   // Photo Check-in Mode State
   const [photoMode, setPhotoMode] = useState(false);
   const [photoFlash, setPhotoFlash] = useState(false);
@@ -292,6 +355,8 @@ export default function App() {
     gender: profile.gender,
     facultyId: profile.facultyId,
     outfit: profile.outfit,
+    accessory: profile.accessory ?? 'none',
+    vehicle: profile.vehicle ?? 'foot',
     isFlying,
     seatId: localSeatId,
     activity: localActivity,
@@ -304,12 +369,22 @@ export default function App() {
     gender: profile.gender,
     facultyId: profile.facultyId,
     outfit: profile.outfit,
+    accessory: profile.accessory ?? 'none',
+    vehicle: profile.vehicle ?? 'foot',
     isFlying,
     seatId: localSeatId,
     activity: localActivity,
     heldItem,
     diningDish: localDiningDish,
   };
+  const dailyQuestsRef = useRef(dailyQuests);
+  dailyQuestsRef.current = dailyQuests;
+  const trackRaceRef = useRef(trackRace);
+  trackRaceRef.current = trackRace;
+  const awardedGoalIdsRef = useRef<Set<string>>(new Set());
+  const lastAttendanceAwardRef = useRef<number>(0);
+  const lastQuizAwardRef = useRef<number>(0);
+  const lastWorkoutAwardRef = useRef<number>(0);
   const lastChatSentAtRef = useRef<number>(0);
   const localBubbleTimerRef = useRef<number | null>(null);
   const localEmoteTimerRef = useRef<number | null>(null);
@@ -364,6 +439,8 @@ export default function App() {
         gender: meta.gender,
         facultyId: meta.facultyId,
         outfit: meta.outfit,
+        accessory: meta.accessory,
+        vehicle: meta.vehicle,
         x: pos.x,
         y: pos.y,
         z: pos.z,
@@ -398,6 +475,8 @@ export default function App() {
         gender: m.gender,
         facultyId: m.facultyId,
         outfit: m.outfit,
+        accessory: m.accessory,
+        vehicle: m.vehicle,
         x: p.x,
         y: p.y,
         z: p.z,
@@ -416,7 +495,7 @@ export default function App() {
     };
   }, [isInWorldSession]);
 
-  // Immediate sync when outfit, gender, name, classGroup, faculty, seat/workout, food, or flight state changes
+  // Immediate sync when outfit, accessory, vehicle, gender, name, classGroup, faculty, seat/workout, food, or flight state changes
   useEffect(() => {
     if (!isInWorldSession) return;
     const p = playerPosRef.current;
@@ -426,6 +505,8 @@ export default function App() {
       gender: profile.gender,
       facultyId: profile.facultyId,
       outfit: profile.outfit,
+      accessory: profile.accessory ?? 'none',
+      vehicle: profile.vehicle ?? 'foot',
       x: p.x,
       y: p.y,
       z: p.z,
@@ -443,11 +524,46 @@ export default function App() {
     localActivity,
     localDiningDish,
     localSeatId,
+    profile.accessory,
     profile.classGroup,
     profile.facultyId,
     profile.gender,
     profile.name,
     profile.outfit,
+    profile.vehicle,
+  ]);
+
+  // Subscribe & publish Live Server Leaderboard
+  useEffect(() => {
+    if (!isInWorldSession) return;
+    return multiplayerClient.subscribeLeaderboard(setLeaderboardEntries);
+  }, [isInWorldSession, multiplayerStatus]);
+
+  useEffect(() => {
+    if (!isInWorldSession || isCreatingCard) return;
+    const timer = window.setTimeout(() => {
+      void multiplayerClient.publishLeaderboardEntry({
+        studentId: profile.studentId,
+        name: profile.name,
+        classGroup: profile.classGroup,
+        facultyId: profile.facultyId,
+        repPoints,
+        goalsScored,
+        bestLapSec,
+      });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [
+    bestLapSec,
+    goalsScored,
+    isCreatingCard,
+    isInWorldSession,
+    multiplayerStatus,
+    profile.classGroup,
+    profile.facultyId,
+    profile.name,
+    profile.studentId,
+    repPoints,
   ]);
 
   const nearbyLandmark = useMemo(
@@ -519,6 +635,117 @@ export default function App() {
     };
   }, []);
 
+  const grantReward = useCallback(
+    ({
+      coins: addCoins,
+      rep,
+      notice,
+      dailyKey,
+    }: {
+      coins: number;
+      rep: number;
+      notice?: string;
+      dailyKey?: DailyQuestId;
+    }) => {
+      let bonusCoins = 0;
+      let bonusRep = 0;
+      let completedQuestTitle: string | null = null;
+
+      if (dailyKey) {
+        const current = normalizeDailyQuests(dailyQuestsRef.current);
+        const alreadyDone =
+          dailyKey === 'daily_eat'
+            ? current.eatDone
+            : dailyKey === 'daily_study'
+            ? current.studyDone
+            : current.sportDone;
+        if (!alreadyDone) {
+          const def = DAILY_QUEST_DEFS.find((d) => d.id === dailyKey);
+          if (def) {
+            bonusCoins = def.rewardCoins;
+            bonusRep = def.rewardRep;
+            completedQuestTitle = def.title;
+          }
+          const updated: DailyQuestProgress = {
+            ...current,
+            dateKey: getTodayDateKey(),
+            eatDone: current.eatDone || dailyKey === 'daily_eat',
+            studyDone: current.studyDone || dailyKey === 'daily_study',
+            sportDone: current.sportDone || dailyKey === 'daily_sport',
+          };
+          dailyQuestsRef.current = updated;
+          setDailyQuests(updated);
+        }
+      }
+
+      const totalCoins = addCoins + bonusCoins;
+      const totalRep = rep + bonusRep;
+      if (totalCoins !== 0) {
+        setCoins((c) => Math.max(0, c + totalCoins));
+      }
+      if (totalRep > 0) {
+        setRepPoints((r) => r + totalRep);
+      }
+
+      if (completedQuestTitle) {
+        playQuestCompleteDing(settings.soundEnabled);
+        showNotice(
+          `Xong NV Ngày "${completedQuestTitle}"! +${totalCoins} Xu, +${totalRep} ĐRL`,
+          'energy'
+        );
+      } else if (notice) {
+        showNotice(notice, 'energy');
+      }
+    },
+    [settings.soundEnabled, showNotice]
+  );
+
+  useEffect(() => {
+    if (foodBuffUntil <= Date.now()) {
+      setFoodBuffSeconds(0);
+      return;
+    }
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((foodBuffUntil - Date.now()) / 1000));
+      setFoodBuffSeconds(rem);
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [foodBuffUntil]);
+
+  useEffect(() => {
+    if (!trackRace.active) return;
+    const id = window.setInterval(() => {
+      setTrackRace((prev) =>
+        prev.active
+          ? {
+              ...prev,
+              elapsedSec: Math.max(0, (Date.now() - prev.startedAt) / 1000),
+            }
+          : prev
+      );
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [trackRace.active]);
+
+  // Award Coins + DRL when local player scores a goal in SVĐ
+  useEffect(() => {
+    const banner = footballHUD.goalBanner;
+    if (!banner) return;
+    if (banner.scorerId !== sessionIdRef.current) return;
+    if (awardedGoalIdsRef.current.has(banner.id)) return;
+    awardedGoalIdsRef.current.add(banner.id);
+    setGoalsScored((g) => g + 1);
+    playQuestCompleteDing(settings.soundEnabled);
+    grantReward({
+      coins: 25,
+      rep: 10,
+      notice: '⚽ Ghi bàn tuyệt đẹp tại SVĐ! +25 Xu, +10 ĐRL',
+      dailyKey: 'daily_sport',
+    });
+  }, [footballHUD.goalBanner, grantReward, settings.soundEnabled]);
+
   useEffect(() => {
     if (!seatedInteractable || gamePhase !== 'playing') return;
     const rate = seatedInteractable.kind === 'fitness_equipment' ? 4 : 3;
@@ -527,6 +754,34 @@ export default function App() {
     }, 1000);
     return () => window.clearInterval(interval);
   }, [gamePhase, seatedInteractable]);
+
+  // 10s Lecture Hall / Library Seat Attendance Reward
+  useEffect(() => {
+    if (!seatedInteractable || gamePhase !== 'playing') return;
+    const isAcademicSeat =
+      seatedInteractable.kind === 'seat' &&
+      !seatedInteractable.id.startsWith(BANH_DA_CUA_SEAT_PREFIX) &&
+      !seatedInteractable.id.startsWith('campus-bench-') &&
+      !seatedInteractable.id.startsWith('c2-pergola-seat-') &&
+      !seatedInteractable.id.startsWith('svd-seat-');
+    if (!isAcademicSeat) return;
+
+    const timer = window.setTimeout(() => {
+      const now = Date.now();
+      if (now - lastAttendanceAwardRef.current < 90_000) return;
+      lastAttendanceAwardRef.current = now;
+      playInspectChime(settings.soundEnabled, true);
+      setEnergyFlashAt(now);
+      grantReward({
+        coins: 20,
+        rep: 10,
+        notice: `Điểm danh ${seatedInteractable.title} thành công! +20 Xu, +10 ĐRL`,
+        dailyKey: 'daily_study',
+      });
+    }, 10_000);
+
+    return () => window.clearTimeout(timer);
+  }, [gamePhase, grantReward, seatedInteractable, settings.soundEnabled]);
 
   // Evaluate achievement badges automatically as student explores & plays
   useEffect(() => {
@@ -584,6 +839,13 @@ export default function App() {
       quizSolved,
       unlockedBadges,
       energy: Math.round(energy),
+      coins,
+      repPoints,
+      goalsScored,
+      bestLapSec,
+      ownedAccessories,
+      ownedVehicles,
+      dailyQuests,
       playerPos: [
         Number(p.x.toFixed(2)),
         Number(p.y.toFixed(2)),
@@ -592,12 +854,19 @@ export default function App() {
       updatedAt: Date.now(),
     };
   }, [
+    bestLapSec,
+    coins,
+    dailyQuests,
     energy,
+    goalsScored,
     hasStudentCard,
+    ownedAccessories,
+    ownedVehicles,
     profile,
     purchasedItems,
     questStep,
     quizSolved,
+    repPoints,
     totalPurchases,
     unlockedBadges,
     visitedIds,
@@ -767,11 +1036,14 @@ export default function App() {
             prev.includes(dishInfo.id) ? prev : [...prev, dishInfo.id]
           );
           setTotalPurchases((prev) => prev + 1);
+          setFoodBuffUntil(Date.now() + FOOD_SPEED_BUFF_MS);
           playInspectChime(settings.soundEnabled, true);
-          showNotice(
-            `Cô bán hàng đã bưng ${dishInfo.name} ra bàn (+${dishInfo.energyRestore} Năng lượng)! Khi dùng xong ấn "Ăn xong".`,
-            'energy'
-          );
+          grantReward({
+            coins: 0,
+            rep: 2,
+            notice: `Cô bán hàng đã bưng ${dishInfo.name} ra bàn (+${dishInfo.energyRestore} NL, +18% tốc độ 2 phút)! Khi dùng xong ấn "Ăn xong".`,
+            dailyKey: 'daily_eat',
+          });
         }
         setDiningOrder({
           dishId: diningOrder.dishId,
@@ -785,20 +1057,38 @@ export default function App() {
     tick();
     const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
-  }, [diningOrder, seatedInteractable, settings.soundEnabled, showNotice]);
+  }, [diningOrder, grantReward, seatedInteractable, settings.soundEnabled]);
 
   const handleRewardEnergy = useCallback(
     (amount: number, message: string) => {
       setEnergy((prev) => Math.min(100, Math.max(10, prev + amount)));
       setEnergyFlashAt(Date.now());
-      showNotice(message, 'energy');
       playInspectChime(settings.soundEnabled, true);
+
+      const now = Date.now();
+      if (now - lastQuizAwardRef.current >= 15_000) {
+        lastQuizAwardRef.current = now;
+        grantReward({
+          coins: 15,
+          rep: 5,
+          notice: `${message} · +15 Xu, +5 ĐRL`,
+          dailyKey: 'daily_study',
+        });
+      } else {
+        showNotice(message, 'energy');
+      }
     },
-    [settings.soundEnabled, showNotice]
+    [grantReward, settings.soundEnabled, showNotice]
   );
 
   const handleBuyCanteenItem = useCallback(
     (item: CanteenMenuItem, servingMode?: StallServingMode) => {
+      const coinCost = parseVndPriceToCoins(item.price);
+      const paidCost = coins >= coinCost ? coinCost : 0;
+      if (paidCost > 0) {
+        setCoins((c) => Math.max(0, c - paidCost));
+      }
+
       const isBanhDaCuaOrder =
         activeCanteenInteractable?.id === BANH_DA_CUA_VENDOR_ID ||
         Boolean(seatedInteractable?.id.startsWith(BANH_DA_CUA_SEAT_PREFIX));
@@ -824,8 +1114,8 @@ export default function App() {
           playUiClick(settings.soundEnabled);
           showNotice(
             alreadySeated
-              ? `Đã gọi ${item.name}! Cô sẽ mang ra bàn sau 15 giây.`
-              : `Đã gọi ${item.name}! Hãy chọn 1 ghế trống trên vỉa hè, cô sẽ mang ra sau 15 giây.`,
+              ? `Đã gọi ${item.name}${paidCost > 0 ? ` (-${paidCost} Xu)` : ' (Suất hỗ trợ SV)'}! Cô sẽ mang ra bàn sau 15 giây.`
+              : `Đã gọi ${item.name}${paidCost > 0 ? ` (-${paidCost} Xu)` : ' (Suất hỗ trợ SV)'}! Hãy chọn 1 ghế trống trên vỉa hè, cô sẽ mang ra sau 15 giây.`,
             'info'
           );
         } else {
@@ -842,7 +1132,7 @@ export default function App() {
           }, 180_000);
           playInspectChime(settings.soundEnabled, true);
           showNotice(
-            `Cô đã múc xong ${item.name}! Hãy bưng ra bàn vỉa hè và bấm [E] để ngồi ăn.`,
+            `Cô đã múc xong ${item.name}${paidCost > 0 ? ` (-${paidCost} Xu)` : ''}! Hãy bưng ra bàn vỉa hè và bấm [E] để ngồi ăn.`,
             'energy'
           );
         }
@@ -855,6 +1145,7 @@ export default function App() {
       setDiningOrder(null);
       setEnergy((prev) => Math.min(100, prev + item.energyRestore));
       setEnergyFlashAt(Date.now());
+      setFoodBuffUntil(Date.now() + FOOD_SPEED_BUFF_MS);
       setHeldItem(item.id);
       setPurchasedItems((prev) =>
         prev.includes(item.id) ? prev : [...prev, item.id]
@@ -875,16 +1166,20 @@ export default function App() {
       if (completedQuest2) {
         setQuestStep(3);
         playQuestCompleteDing(settings.soundEnabled);
-        showNotice(
-          `Đã mua ${item.name} (+${item.energyRestore} Năng lượng) · Hoàn thành Nhiệm vụ 2!`,
-          'energy'
-        );
+        grantReward({
+          coins: 0,
+          rep: 5,
+          notice: `Đã dùng ${item.name} (+${item.energyRestore} NL, +18% tốc độ 2p) · Hoàn thành Nhiệm vụ 2!`,
+          dailyKey: 'daily_eat',
+        });
       } else {
         playInspectChime(settings.soundEnabled, true);
-        showNotice(
-          `Đã mua ${item.name} · +${item.energyRestore} Năng lượng`,
-          'energy'
-        );
+        grantReward({
+          coins: 0,
+          rep: 2,
+          notice: `Đã dùng ${item.name}${paidCost > 0 ? ` (-${paidCost} Xu)` : ' (Suất hỗ trợ)'} · +${item.energyRestore} NL & +18% tốc độ 2 phút!`,
+          dailyKey: 'daily_eat',
+        });
       }
 
       setActiveCanteenInteractable(null);
@@ -892,6 +1187,8 @@ export default function App() {
     },
     [
       activeCanteenInteractable,
+      coins,
+      grantReward,
       questStep,
       seatedInteractable,
       settings.soundEnabled,
@@ -904,12 +1201,113 @@ export default function App() {
     if (questStep === 3) {
       setQuestStep(4);
       playQuestCompleteDing(settings.soundEnabled);
+      grantReward({
+        coins: 25,
+        rep: 10,
+        notice: 'Hoàn thành Nhiệm vụ 3 (+25 Xu, +10 ĐRL) · Hãy tới Phòng học mẫu Nhà A1!',
+        dailyKey: 'daily_study',
+      });
+    } else {
+      grantReward({
+        coins: 15,
+        rep: 5,
+        dailyKey: 'daily_study',
+      });
+    }
+  }, [grantReward, questStep, settings.soundEnabled]);
+
+  const handleReachTrackCheckpoint = useCallback(
+    (nextIdx: number) => {
+      if (!trackRaceRef.current.active) return;
+      if (nextIdx >= STADIUM_TRACK_CHECKPOINTS.length) {
+        const lapSec = Number(
+          ((Date.now() - trackRaceRef.current.startedAt) / 1000).toFixed(2)
+        );
+        setTrackRace({
+          active: false,
+          checkpointIdx: 0,
+          startedAt: 0,
+          elapsedSec: 0,
+        });
+        const isRecord = bestLapSec === null || lapSec < bestLapSec;
+        if (isRecord) {
+          setBestLapSec(lapSec);
+        }
+        playQuestCompleteDing(settings.soundEnabled, true);
+        grantReward({
+          coins: 35,
+          rep: 15,
+          notice: `🏁 Hoàn thành 1 vòng Piste trong ${lapSec.toFixed(1)}s${
+            isRecord ? ' (Kỷ lục mới!)' : ''
+          }! +35 Xu, +15 ĐRL`,
+          dailyKey: 'daily_sport',
+        });
+        return;
+      }
+
+      playUiClick(settings.soundEnabled);
+      const nextCp = STADIUM_TRACK_CHECKPOINTS[nextIdx];
+      setTrackRace((prev) => ({ ...prev, checkpointIdx: nextIdx }));
+      if (nextCp) {
+        showNotice(
+          `Chốt ${nextIdx}/${STADIUM_TRACK_CHECKPOINTS.length} · Hướng tới: ${nextCp.label}`,
+          'info'
+        );
+      }
+    },
+    [bestLapSec, grantReward, settings.soundEnabled, showNotice]
+  );
+
+  const handleBuyOrEquipAccessory = useCallback(
+    (id: AccessoryType) => {
+      const def = SHOP_ACCESSORIES.find((a) => a.id === id);
+      if (!def) return;
+      const owned = def.price === 0 || ownedAccessories.includes(id);
+      if (!owned) {
+        if (coins < def.price) {
+          showNotice(`Cần thêm ${def.price - coins} Xu để mua ${def.name}.`, 'info');
+          return;
+        }
+        setCoins((c) => Math.max(0, c - def.price));
+        setOwnedAccessories((prev) => (prev.includes(id) ? prev : [...prev, id]));
+        setProfile((prev) => ({ ...prev, accessory: id }));
+        playQuestCompleteDing(settings.soundEnabled);
+        showNotice(`Đã mua & đeo ${def.name}!`, 'energy');
+        return;
+      }
+      playUiClick(settings.soundEnabled);
+      setProfile((prev) => ({ ...prev, accessory: id }));
       showNotice(
-        'Hoàn thành Nhiệm vụ 3 · Hãy tới Phòng học mẫu Nhà A1!',
+        id === 'none' ? 'Đã tháo phụ kiện đội đầu.' : `Đang đeo ${def.name}!`,
         'info'
       );
-    }
-  }, [questStep, settings.soundEnabled, showNotice]);
+    },
+    [coins, ownedAccessories, settings.soundEnabled, showNotice]
+  );
+
+  const handleBuyOrEquipVehicle = useCallback(
+    (id: VehicleType) => {
+      const def = SHOP_VEHICLES.find((v) => v.id === id);
+      if (!def) return;
+      const owned = def.price === 0 || ownedVehicles.includes(id);
+      if (!owned) {
+        if (coins < def.price) {
+          showNotice(`Cần thêm ${def.price - coins} Xu để mua ${def.name}.`, 'info');
+          return;
+        }
+        setCoins((c) => Math.max(0, c - def.price));
+        setOwnedVehicles((prev) => (prev.includes(id) ? prev : [...prev, id]));
+        setProfile((prev) => ({ ...prev, vehicle: id }));
+        playQuestCompleteDing(settings.soundEnabled);
+        showNotice(`Đã mua & sử dụng ${def.name}!`, 'energy');
+        return;
+      }
+      playUiClick(settings.soundEnabled);
+      setProfile((prev) => ({ ...prev, vehicle: id }));
+      showNotice(`Đang dùng ${def.name}.`, 'info');
+    },
+    [coins, ownedVehicles, settings.soundEnabled, showNotice]
+  );
 
   const handleRestartQuests = useCallback(() => {
     playUiClick(settings.soundEnabled);
@@ -934,7 +1332,7 @@ export default function App() {
   }, [settings.soundEnabled, showNotice]);
 
   const handleInteract = useCallback(() => {
-    if (settingsOpen || refMapOpen || profileOpen || photoMode) return;
+    if (settingsOpen || refMapOpen || profileOpen || rewardsModalTab || photoMode) return;
 
     if (gamePhase === 'guestbook') {
       playUiClick(settings.soundEnabled);
@@ -1040,13 +1438,16 @@ export default function App() {
                 );
                 setTotalPurchases((prev) => prev + 1);
               }
+              setFoodBuffUntil(Date.now() + FOOD_SPEED_BUFF_MS);
               playInspectChime(settings.soundEnabled, true);
-              showNotice(
-                dishInfo
-                  ? `Đã đặt bát ${dishInfo.name} lên bàn (+${dishInfo.energyRestore} Năng lượng)! Khi dùng xong hãy ấn "Ăn xong".`
+              grantReward({
+                coins: 0,
+                rep: 2,
+                notice: dishInfo
+                  ? `Đã đặt bát ${dishInfo.name} lên bàn (+${dishInfo.energyRestore} NL, +18% tốc độ 2p)! Khi dùng xong ấn "Ăn xong".`
                   : 'Đã ngồi vào bàn ăn! Khi dùng xong hãy ấn "Ăn xong".',
-                'energy'
-              );
+                dailyKey: 'daily_eat',
+              });
               return;
             }
 
@@ -1069,13 +1470,17 @@ export default function App() {
                   );
                   setTotalPurchases((prev) => prev + 1);
                 }
+                setFoodBuffUntil(Date.now() + FOOD_SPEED_BUFF_MS);
                 playInspectChime(settings.soundEnabled, true);
-                showNotice(
-                  dishInfo
-                    ? `Cô đã mang ${dishInfo.name} ra bàn (+${dishInfo.energyRestore} Năng lượng)! Chúc ngon miệng!`
+                grantReward({
+                  coins: 0,
+                  rep: 2,
+                  notice: dishInfo
+                    ? `Cô đã mang ${dishInfo.name} ra bàn (+${dishInfo.energyRestore} NL, +18% tốc độ 2p)! Chúc ngon miệng!`
                     : 'Cô đã mang món ra bàn! Chúc ngon miệng!',
-                  'energy'
-                );
+                  dailyKey: 'daily_eat',
+                });
+                return;
               } else {
                 setDiningOrder({
                   ...diningOrder,
@@ -1132,10 +1537,36 @@ export default function App() {
           setEnergyFlashAt(Date.now());
           setSeatedInteractable(nearbyInteractable);
           setWorkoutsCompleted((prev) => prev + 1);
+          const now = Date.now();
+          if (now - lastWorkoutAwardRef.current >= 60_000) {
+            lastWorkoutAwardRef.current = now;
+            grantReward({
+              coins: 15,
+              rep: 5,
+              notice: `${station?.benefitText ?? `Đang tập ${nearbyInteractable.title}`} · +15 Xu, +5 ĐRL`,
+              dailyKey: 'daily_sport',
+            });
+          } else {
+            showNotice(
+              station?.benefitText ??
+                `Đang tập ${nearbyInteractable.title} · Rèn luyện sức khỏe & hồi năng lượng`,
+              'energy'
+            );
+          }
+          return;
+        }
+        if (nearbyInteractable.kind === 'track_start') {
+          playQuestCompleteDing(settings.soundEnabled);
+          setSeatedInteractable(null);
+          setTrackRace({
+            active: true,
+            checkpointIdx: 0,
+            startedAt: Date.now(),
+            elapsedSec: 0,
+          });
           showNotice(
-            station?.benefitText ??
-              `Đang tập ${nearbyInteractable.title} · Rèn luyện sức khỏe & hồi năng lượng`,
-            'energy'
+            '🏁 Bắt đầu đua 1 vòng đường Piste SVĐ! Chạy qua 4 chốt xanh theo chiều ngược kim đồng hồ.',
+            'info'
           );
           return;
         }
@@ -1188,6 +1619,7 @@ export default function App() {
   }, [
     diningOrder,
     gamePhase,
+    grantReward,
     handleStandUp,
     isFlying,
     markVisited,
@@ -1200,6 +1632,7 @@ export default function App() {
     profileOpen,
     questStep,
     refMapOpen,
+    rewardsModalTab,
     seatedInteractable,
     settings.soundEnabled,
     settingsOpen,
@@ -1271,6 +1704,15 @@ export default function App() {
       setQuizSolved(false);
       setUnlockedBadges([]);
       setEnergy(72);
+      setCoins(STARTING_COINS);
+      setRepPoints(0);
+      setGoalsScored(0);
+      setBestLapSec(null);
+      setOwnedAccessories(['none']);
+      setOwnedVehicles(['foot']);
+      const freshDaily = createFreshDailyQuests();
+      setDailyQuests(freshDaily);
+      setFoodBuffUntil(0);
       setHeldItem(null);
       setSeatedInteractable(null);
       setIsFlying(false);
@@ -1286,6 +1728,13 @@ export default function App() {
         quizSolved: false,
         unlockedBadges: [],
         energy: 72,
+        coins: STARTING_COINS,
+        repPoints: 0,
+        goalsScored: 0,
+        bestLapSec: null,
+        ownedAccessories: ['none'],
+        ownedVehicles: ['foot'],
+        dailyQuests: freshDaily,
         playerPos: [...PLAYER_SPAWN],
         updatedAt: Date.now(),
       };
@@ -1298,7 +1747,7 @@ export default function App() {
       questStartMsRef.current = Date.now();
       setGamePhase('playing');
       showNotice(
-        `Chào mừng tân sinh viên ${nextProfile.name} đến Đại học Hải Phòng!`,
+        `Chào mừng tân sinh viên ${nextProfile.name} đến Đại học Hải Phòng! (+${STARTING_COINS} Xu khởi đầu)`,
         'energy'
       );
     },
@@ -1322,6 +1771,13 @@ export default function App() {
       setQuizSolved(savedProgress.quizSolved);
       setUnlockedBadges(savedProgress.unlockedBadges);
       setEnergy(savedProgress.energy);
+      setCoins(savedProgress.coins ?? STARTING_COINS);
+      setRepPoints(savedProgress.repPoints ?? 0);
+      setGoalsScored(savedProgress.goalsScored ?? 0);
+      setBestLapSec(savedProgress.bestLapSec ?? null);
+      setOwnedAccessories(savedProgress.ownedAccessories ?? ['none']);
+      setOwnedVehicles(savedProgress.ownedVehicles ?? ['foot']);
+      setDailyQuests(normalizeDailyQuests(savedProgress.dailyQuests));
       teleportTargetRef.current = savedProgress.playerPos
         ? [...savedProgress.playerPos]
         : [...PLAYER_SPAWN];
@@ -1352,6 +1808,16 @@ export default function App() {
     setQuizSolved(false);
     setUnlockedBadges([]);
     setEnergy(72);
+    setCoins(STARTING_COINS);
+    setRepPoints(0);
+    setGoalsScored(0);
+    setBestLapSec(null);
+    setOwnedAccessories(['none']);
+    setOwnedVehicles(['foot']);
+    setDailyQuests(createFreshDailyQuests());
+    setFoodBuffUntil(0);
+    setTrackRace({ active: false, checkpointIdx: 0, startedAt: 0, elapsedSec: 0 });
+    setRewardsModalTab(null);
     setHeldItem(null);
     setSeatedInteractable(null);
     setIsFlying(false);
@@ -1600,6 +2066,10 @@ export default function App() {
           setPhotoMode(false);
           return;
         }
+        if (rewardsModalTab) {
+          setRewardsModalTab(null);
+          return;
+        }
         if (profileOpen) {
           setProfileOpen(false);
           return;
@@ -1654,7 +2124,7 @@ export default function App() {
           setGamePhase('playing');
         }
       } else if (e.code === 'KeyP' && !e.repeat) {
-        if (settingsOpen || refMapOpen || profileOpen || photoMode) return;
+        if (settingsOpen || refMapOpen || profileOpen || rewardsModalTab || photoMode) return;
         if (gamePhase === 'playing') {
           setToolboxOpen(false);
           setGamePhase('paused');
@@ -1663,7 +2133,8 @@ export default function App() {
         gamePhase === 'playing' &&
         !settingsOpen &&
         !refMapOpen &&
-        !profileOpen
+        !profileOpen &&
+        !rewardsModalTab
       ) {
         if (e.code === 'KeyH' && !e.repeat) {
           setToolboxOpen(false);
@@ -1700,6 +2171,7 @@ export default function App() {
     photoMode,
     profileOpen,
     refMapOpen,
+    rewardsModalTab,
     settings.soundEnabled,
     settingsOpen,
     toolboxOpen,
@@ -1707,7 +2179,15 @@ export default function App() {
 
   // Lock page scrolling & rubber-banding while actively playing on mobile touch browsers
   useEffect(() => {
-    if (gamePhase !== 'playing' || settingsOpen || refMapOpen || profileOpen) return;
+    if (
+      gamePhase !== 'playing' ||
+      settingsOpen ||
+      refMapOpen ||
+      profileOpen ||
+      rewardsModalTab
+    ) {
+      return;
+    }
     const preventPageScroll = (e: TouchEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest('[data-allow-scroll="true"]')) return;
@@ -1717,10 +2197,18 @@ export default function App() {
     return () => {
       document.removeEventListener('touchmove', preventPageScroll);
     };
-  }, [gamePhase, profileOpen, refMapOpen, settingsOpen]);
+  }, [gamePhase, profileOpen, refMapOpen, rewardsModalTab, settingsOpen]);
 
   const isActiveGameplay =
-    gamePhase === 'playing' && !settingsOpen && !refMapOpen && !profileOpen;
+    gamePhase === 'playing' &&
+    !settingsOpen &&
+    !refMapOpen &&
+    !profileOpen &&
+    !rewardsModalTab;
+  const dailyCompletedCount =
+    (dailyQuests.eatDone ? 1 : 0) +
+    (dailyQuests.studyDone ? 1 : 0) +
+    (dailyQuests.sportDone ? 1 : 0);
   const activeOutfit = gamePhase === 'start' ? previewOutfit : profile.outfit;
   const activeGender = gamePhase === 'start' ? previewGender : profile.gender;
   const startPreviewFocus =
@@ -1814,6 +2302,12 @@ export default function App() {
         shootTriggerRef={shootBallTriggerRef}
         resetMatchTriggerRef={resetMatchTriggerRef}
         onFootballHUDChange={setFootballHUD}
+        accessory={gamePhase === 'start' ? 'none' : profile.accessory ?? 'none'}
+        vehicle={gamePhase === 'start' ? 'foot' : profile.vehicle ?? 'foot'}
+        foodBuffUntil={foodBuffUntil}
+        trackRaceActive={trackRace.active}
+        trackCheckpointIdx={trackRace.checkpointIdx}
+        onReachTrackCheckpoint={handleReachTrackCheckpoint}
       />
 
       {gamePhase === 'start' && (
@@ -1953,6 +2447,30 @@ export default function App() {
           onResetFootballMatch={() => {
             playUiClick(settings.soundEnabled);
             resetMatchTriggerRef.current?.();
+          }}
+          coins={coins}
+          repPoints={repPoints}
+          dailyCompletedCount={dailyCompletedCount}
+          foodBuffSeconds={foodBuffSeconds}
+          trackRaceHUD={{
+            active: trackRace.active,
+            checkpointIdx: trackRace.checkpointIdx,
+            elapsedSec: trackRace.elapsedSec,
+            bestLapSec,
+          }}
+          onOpenRewardsTab={(tab) => {
+            playUiClick(settings.soundEnabled);
+            setRewardsModalTab(tab);
+          }}
+          onCancelTrackRace={() => {
+            playUiClick(settings.soundEnabled);
+            setTrackRace({
+              active: false,
+              checkpointIdx: 0,
+              startedAt: 0,
+              elapsedSec: 0,
+            });
+            showNotice('Đã hủy lượt chạy đường Piste.', 'info');
           }}
         />
       )}
@@ -2148,6 +2666,30 @@ export default function App() {
           onClose={() => {
             playUiClick(settings.soundEnabled);
             setSettingsOpen(false);
+          }}
+        />
+      )}
+
+      {rewardsModalTab && gamePhase === 'playing' && (
+        <CampusRewardsModal
+          initialTab={rewardsModalTab}
+          coins={coins}
+          repPoints={repPoints}
+          goalsScored={goalsScored}
+          bestLapSec={bestLapSec}
+          localStudentId={profile.studentId}
+          localStudentName={profile.name}
+          equippedAccessory={profile.accessory ?? 'none'}
+          equippedVehicle={profile.vehicle ?? 'foot'}
+          ownedAccessories={ownedAccessories}
+          ownedVehicles={ownedVehicles}
+          dailyQuests={dailyQuests}
+          leaderboardEntries={leaderboardEntries}
+          onBuyOrEquipAccessory={handleBuyOrEquipAccessory}
+          onBuyOrEquipVehicle={handleBuyOrEquipVehicle}
+          onClose={() => {
+            playUiClick(settings.soundEnabled);
+            setRewardsModalTab(null);
           }}
         />
       )}

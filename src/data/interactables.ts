@@ -20,6 +20,7 @@ import {
 } from './cZoneLayout';
 import { OUTDOOR_FITNESS_INTERACTABLES } from './fitnessEquipment';
 import { BANH_DA_CUA_INTERACTABLES } from './banhDaCuaStall';
+import { TRACK_START_POS } from './campusShop';
 import { buildStadiumSeatInteractables } from './stadium';
 
 export interface CanteenMenuItem {
@@ -669,6 +670,17 @@ function buildCampusInteractables(): WorldInteractable[] {
   items.push(...OUTDOOR_FITNESS_INTERACTABLES);
   items.push(...BANH_DA_CUA_INTERACTABLES);
   items.push(...buildStadiumSeatInteractables());
+  items.push({
+    id: 'svd-track-start',
+    kind: 'track_start',
+    title: 'Đường chạy Piste · SVĐ ĐHHP',
+    promptLabel: 'Đua chạy 1 vòng Piste (+35 Xu)',
+    buildingId: 'svd-tt',
+    floorIdx: 0,
+    x: TRACK_START_POS[0],
+    y: 0,
+    z: TRACK_START_POS[2],
+  });
 
   return items;
 }
