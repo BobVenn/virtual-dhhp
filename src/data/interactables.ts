@@ -114,7 +114,7 @@ export const TV_CHANNELS: Record<number, TvChannelInfo> = {
       '• Kết nối thực tập doanh nghiệp Cảng & Khu công nghiệp',
       '• Đăng ký tín chỉ trực tuyến tại Cổng thông tin ĐHHP',
     ],
-    tickerText: 'THÔNG BÁO: Tuần lễ Nghiên cứu Khoa học Sinh viên tổ chức tại Giảng đường B3',
+    tickerText: 'THÔNG BÁO: Tuần lễ Nghiên cứu Khoa học Sinh viên tổ chức tại Giảng đường B5',
     bgStart: '#064e3b',
     bgEnd: '#0f766e',
     accentColor: '#f59e0b',

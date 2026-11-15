@@ -76,6 +76,22 @@ const SHARED_CEILING_LIGHT = new THREE.MeshStandardMaterial({
   emissiveIntensity: 0.55,
   roughness: 0.3,
 });
+const SHARED_B5_NAVY_CLAD = new THREE.MeshStandardMaterial({
+  color: '#1e3448',
+  roughness: 0.45,
+  metalness: 0.14,
+});
+const SHARED_B5_DARK_GLASS = new THREE.MeshStandardMaterial({
+  color: '#103752',
+  roughness: 0.14,
+  metalness: 0.28,
+  transparent: true,
+  opacity: 0.88,
+});
+const SHARED_GRANITE_DARK = new THREE.MeshStandardMaterial({
+  color: '#1e2530',
+  roughness: 0.72,
+});
 
 function PitchedHippedRoof({
   width,
@@ -188,7 +204,7 @@ export function WalkableCampusBuilding({
   const winFrameMat =
     def.style === 'gdqp_gold'
       ? SHARED_GDQP_DARK_GREEN
-      : def.style === 'c5_foreign'
+      : def.style === 'c5_foreign' || def.id === 'bld-b5'
       ? SHARED_WOOD
       : def.style === 'b_red_band'
       ? mats.crimsonRed
@@ -218,8 +234,8 @@ export function WalkableCampusBuilding({
         ? getSignTexture('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', '#a61c1c', '#fef08a')
         : def.id === 'bld-c2'
         ? getSignTexture('XÂY DỰNG TRƯỜNG ĐH HẢI PHÒNG', '#1d56b0', '#ffffff', 'KHOA TOÁN & KHTN · C1–C2')
-        : def.id === 'bld-b3'
-        ? getSignTexture('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', '#0d56ad', '#ffffff', 'GIẢNG ĐƯỜNG KHU B · B3–B7')
+        : def.id === 'bld-b5'
+        ? getSignTexture('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', '#253c52', '#ffffff')
         : null,
     [def.hasGdqpEmblem, def.id]
   );
@@ -735,34 +751,73 @@ export function WalkableCampusBuilding({
             <boxGeometry args={[stairW + 0.2, totalHeight - 0.2, 0.08]} />
           </mesh>
 
-          {/* Iconic Front Upper Glass Stairwell Bay on Floors 2..N (image_165538ca & image_b440ebfa) */}
+          {/* Iconic Front Upper Glass Stairwell Bay on Floors 2..N (image_165538ca, image_b440ebfa & image_8974c1b7 B5) */}
           {(def.hasGdqpEmblem || def.style === 'c5_foreign' || def.style === 'white_modern') &&
             def.floors >= 2 && (
               <group position={[0, 0, halfD + 0.06]}>
-                {/* Sleek framing pillars flanking stairwell glass */}
-                {[-stairW / 2 - 0.16, stairW / 2 + 0.16].map((fx, fi) => (
-                  <mesh
-                    key={fi}
-                    position={[fx, WORLD_PLINTH_H + totalHeight / 2, 0]}
-                    material={
-                      def.style === 'c5_foreign' ? mats.metalDark : mats.stuccoWhite
-                    }
-                    castShadow={castShad}
-                  >
-                    <boxGeometry args={[0.34, totalHeight + 0.4, 0.34]} />
-                  </mesh>
-                ))}
-                {/* Upper semi-transparent teal glass curtain above ground portico */}
-                <mesh
-                  position={[
-                    0,
-                    WORLD_PLINTH_H + WORLD_FLOOR_H + (totalHeight - WORLD_FLOOR_H) / 2,
-                    0,
-                  ]}
-                  material={SHARED_GLASS_CLEAR}
-                >
-                  <boxGeometry args={[stairW, totalHeight - WORLD_FLOOR_H - 0.2, 0.08]} />
-                </mesh>
+                {def.id === 'bld-b5' ? (
+                  <>
+                    {/* Dark navy-slate vertical flanking piers around central glass tower (per B5 photo) */}
+                    {[-stairW / 2 - 0.32, stairW / 2 + 0.32].map((fx, fi) => (
+                      <mesh
+                        key={fi}
+                        position={[fx, WORLD_PLINTH_H + totalHeight / 2 + 0.16, 0.04]}
+                        material={SHARED_B5_NAVY_CLAD}
+                        castShadow={castShad}
+                      >
+                        <boxGeometry args={[0.62, totalHeight + 0.45, 0.28]} />
+                      </mesh>
+                    ))}
+                    {/* Deep navy-teal reflective curtain glass spanning floors 2–4 */}
+                    <mesh
+                      position={[
+                        0,
+                        WORLD_PLINTH_H + WORLD_FLOOR_H + (totalHeight - WORLD_FLOOR_H) / 2,
+                        0.03,
+                      ]}
+                      material={SHARED_B5_DARK_GLASS}
+                    >
+                      <boxGeometry args={[stairW + 0.14, totalHeight - WORLD_FLOOR_H - 0.05, 0.08]} />
+                    </mesh>
+                    {/* Crisp horizontal curtain-wall mullions */}
+                    {Array.from({ length: def.floors }).map((_, mi) => (
+                      <mesh
+                        key={`b5-mul-${mi}`}
+                        position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + mi * (WORLD_FLOOR_H * 0.96), 0.09]}
+                        material={SHARED_B5_NAVY_CLAD}
+                      >
+                        <boxGeometry args={[stairW + 0.2, 0.08, 0.06]} />
+                      </mesh>
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    {/* Sleek framing pillars flanking stairwell glass */}
+                    {[-stairW / 2 - 0.16, stairW / 2 + 0.16].map((fx, fi) => (
+                      <mesh
+                        key={fi}
+                        position={[fx, WORLD_PLINTH_H + totalHeight / 2, 0]}
+                        material={
+                          def.style === 'c5_foreign' ? mats.metalDark : mats.stuccoWhite
+                        }
+                        castShadow={castShad}
+                      >
+                        <boxGeometry args={[0.34, totalHeight + 0.4, 0.34]} />
+                      </mesh>
+                    ))}
+                    {/* Upper semi-transparent teal glass curtain above ground portico */}
+                    <mesh
+                      position={[
+                        0,
+                        WORLD_PLINTH_H + WORLD_FLOOR_H + (totalHeight - WORLD_FLOOR_H) / 2,
+                        0,
+                      ]}
+                      material={SHARED_GLASS_CLEAR}
+                    >
+                      <boxGeometry args={[stairW, totalHeight - WORLD_FLOOR_H - 0.2, 0.08]} />
+                    </mesh>
+                  </>
+                )}
               </group>
             )}
         </group>
@@ -791,13 +846,26 @@ export function WalkableCampusBuilding({
               castShad={castShad}
             />
           ) : (
-            <mesh
-              position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + 0.15, -0.25]}
-              material={mats.stuccoWhite}
-              castShadow={castShad}
-            >
-              <boxGeometry args={[5.4, 0.36, 2.3]} />
-            </mesh>
+            <group>
+              <mesh
+                position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + 0.14, -0.22]}
+                material={mats.stuccoWhite}
+                castShadow={castShad}
+              >
+                <boxGeometry args={[def.id === 'bld-b5' ? 6.2 : 5.4, def.id === 'bld-b5' ? 0.42 : 0.36, 2.45]} />
+              </mesh>
+              {def.id === 'bld-b5' && (
+                <>
+                  {/* Granite front steps leading into B5 portico */}
+                  <mesh position={[0, 0.12, 0.65]} material={SHARED_GRANITE_DARK} receiveShadow={castShad}>
+                    <boxGeometry args={[5.4, 0.24, 1.35]} />
+                  </mesh>
+                  <mesh position={[0, 0.26, 0.22]} material={SHARED_GRANITE_DARK} receiveShadow={castShad}>
+                    <boxGeometry args={[5.1, 0.16, 0.65]} />
+                  </mesh>
+                </>
+              )}
+            </group>
           )}
           {[-2.2, 2.2].map((px, i) => (
             <mesh
@@ -812,20 +880,50 @@ export function WalkableCampusBuilding({
         </group>
       )}
 
-      {/* 7. GDQP Emblem + Slogan Banners (per image_165538ca.png & image_43b71a38.png) */}
+      {/* 7. GDQP / B5 Crown Sign + Slogan Banners */}
       {emblemTex && (
-        <mesh
-          position={[
-            0,
-            def.hasGdqpEmblem
-              ? WORLD_PLINTH_H + totalHeight - 2.1
-              : WORLD_PLINTH_H + totalHeight + 0.42,
-            halfD + 0.28,
-          ]}
-        >
-          <planeGeometry args={[def.hasGdqpEmblem ? 3.2 : 5.4, def.hasGdqpEmblem ? 1.5 : 0.88]} />
-          <meshStandardMaterial map={emblemTex} roughness={0.42} />
-        </mesh>
+        <group>
+          <mesh
+            position={[
+              0,
+              def.hasGdqpEmblem
+                ? WORLD_PLINTH_H + totalHeight - 2.1
+                : def.id === 'bld-b5'
+                ? WORLD_PLINTH_H + totalHeight + 0.56
+                : WORLD_PLINTH_H + totalHeight + 0.42,
+              def.id === 'bld-b5' ? halfD + 0.38 : halfD + 0.28,
+            ]}
+          >
+            <planeGeometry
+              args={[
+                def.hasGdqpEmblem ? 3.2 : def.id === 'bld-b5' ? 5.6 : 5.4,
+                def.hasGdqpEmblem ? 1.5 : 0.86,
+              ]}
+            />
+            <meshStandardMaterial map={emblemTex} roughness={0.42} />
+          </mesh>
+          {def.id === 'bld-b5' && (
+            <>
+              {/* Dark slate fascia backing behind B5 roof sign */}
+              <mesh
+                position={[0, WORLD_PLINTH_H + totalHeight + 0.56, halfD + 0.25]}
+                material={SHARED_B5_NAVY_CLAD}
+              >
+                <boxGeometry args={[5.8, 0.94, 0.24]} />
+              </mesh>
+              {/* 6 slender white rooftop finials/flagpole rods per B5 photo */}
+              {[-2.25, -1.35, -0.45, 0.45, 1.35, 2.25].map((rx, ri) => (
+                <mesh
+                  key={`b5-rod-${ri}`}
+                  position={[rx, WORLD_PLINTH_H + totalHeight + 1.36, halfD + 0.16]}
+                  material={mats.stuccoWhite}
+                >
+                  <boxGeometry args={[0.06, 0.72, 0.06]} />
+                </mesh>
+              ))}
+            </>
+          )}
+        </group>
       )}
 
       {def.hasBanners && bannerBlueTex && bannerRedTex && def.floors >= 3 && (
@@ -847,20 +945,41 @@ export function WalkableCampusBuilding({
           <mesh position={[0, 0.22, 0]} material={mats.stuccoWhite} castShadow={castShad}>
             <boxGeometry args={[def.width + 0.7, 0.42, def.depth + 0.7]} />
           </mesh>
-          <mesh position={[0, 0.95, halfD - 0.3]} material={mats.metalDark} castShadow={castShad}>
-            <boxGeometry args={[def.width, 0.16, 0.16]} />
+          <mesh
+            position={[0, 0.95, halfD - 0.18]}
+            material={def.id === 'bld-b5' ? mats.stuccoWhite : mats.metalDark}
+            castShadow={castShad}
+          >
+            <boxGeometry args={[def.width + 0.3, 0.16, 0.16]} />
           </mesh>
-          <mesh position={[0, 0.95, halfD - 2.0]} material={mats.metalDark} castShadow={castShad}>
-            <boxGeometry args={[def.width, 0.16, 0.16]} />
+          <mesh
+            position={[0, 0.95, halfD - 1.65]}
+            material={def.id === 'bld-b5' ? mats.stuccoWhite : mats.metalDark}
+            castShadow={castShad}
+          >
+            <boxGeometry args={[def.width + 0.1, 0.16, 0.16]} />
           </mesh>
           {showDetailed &&
             colXs.map((cx, idx) => (
               <mesh
                 key={`perg-${idx}`}
-                position={[cx, 0.65, halfD - 1.15]}
-                material={mats.metalDark}
+                position={[cx, 0.65, halfD - 0.92]}
+                material={def.id === 'bld-b5' ? mats.stuccoWhite : mats.metalDark}
               >
-                <boxGeometry args={[0.14, 0.65, 1.9]} />
+                <boxGeometry args={[0.16, 0.62, 1.65]} />
+              </mesh>
+            ))}
+          {/* Outer corner architectural side-stair framing fins on B5 */}
+          {def.id === 'bld-b5' &&
+            showDetailed &&
+            [-halfW - 0.14, halfW + 0.14].map((ex, ei) => (
+              <mesh
+                key={`b5-fin-${ei}`}
+                position={[ex, -totalHeight * 0.5 + 0.1, halfD - 0.45]}
+                material={mats.stuccoWhite}
+                castShadow={castShad}
+              >
+                <boxGeometry args={[0.24, totalHeight + 0.85, 0.44]} />
               </mesh>
             ))}
         </group>

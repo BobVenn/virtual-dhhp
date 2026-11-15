@@ -476,7 +476,7 @@ export function GameHUD({
         {/* Top-Left Column */}
         <div className="flex flex-col items-start min-w-0">
           {showStatusPanel && (
-            <div className="pointer-events-auto rounded-xl bg-slate-950/90 text-white px-2.5 py-1.5 md:px-3.5 md:py-2 border border-white/15 shadow-lg w-[184px] sm:w-[235px] md:w-auto md:min-w-[240px]">
+            <div className="pointer-events-auto rounded-xl bg-slate-950/90 text-white px-2 py-1.5 sm:px-3 md:px-3.5 md:py-2 border border-white/15 shadow-lg w-[144px] sm:w-[230px] md:w-auto md:min-w-[240px]">
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
@@ -613,8 +613,8 @@ export function GameHUD({
         </div>
 
         {/* Top-Right Compact Bar (4 clean controls) + Collapsible Kho Tiện Ích Drawer */}
-        <div className="flex flex-col items-end gap-1.5 relative">
-          <div className="pointer-events-auto flex items-center justify-end gap-1.5">
+        <div className="flex flex-col items-end gap-1.5 relative shrink-0">
+          <div className="pointer-events-auto flex items-center justify-end gap-1 sm:gap-1.5">
             {/* Online Status Pill */}
             <div
               title={
@@ -624,7 +624,7 @@ export function GameHUD({
                   ? 'Đang kết nối máy chủ Firebase...'
                   : 'Chế độ Offline'
               }
-              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border shadow-lg whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold border shadow-lg whitespace-nowrap shrink-0 ${
                 multiplayerStatus === 'online'
                   ? 'bg-emerald-950/92 text-emerald-200 border-emerald-400/50'
                   : multiplayerStatus === 'connecting'
@@ -660,7 +660,7 @@ export function GameHUD({
               onClick={onToggleMinimap}
               title={showMinimap ? 'Ẩn Radar Bản đồ (Phím M)' : 'Hiện Radar Bản đồ (Phím M)'}
               aria-pressed={showMinimap}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-2 sm:px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg ${
+              className={`inline-flex items-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg ${
                 showMinimap
                   ? 'bg-emerald-500 text-slate-950 border-emerald-300 hover:bg-emerald-400'
                   : 'bg-slate-950/90 text-slate-200 border-white/15 hover:bg-slate-900'
@@ -678,14 +678,15 @@ export function GameHUD({
               onClick={onToggleToolbox}
               title="Mở Kho tiện ích (Thẻ SV, Chụp ảnh, Bay, Biểu cảm, Ẩn/Hiện UI, Đồ họa)"
               aria-expanded={toolboxOpen}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-2 sm:px-3.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg ${
+              className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg ${
                 toolboxOpen
                   ? 'bg-amber-400 text-slate-950 border-amber-200'
                   : 'bg-[#0c3570] text-white border-sky-400/50 hover:bg-[#124a98]'
               }`}
             >
               <Backpack className="w-3.5 h-3.5 shrink-0" />
-              <span>Kho tiện ích</span>
+              <span className="sm:hidden">Tiện ích</span>
+              <span className="hidden sm:inline">Kho tiện ích</span>
               {toolboxOpen ? (
                 <ChevronUp className="w-3.5 h-3.5 shrink-0" />
               ) : (
@@ -699,7 +700,7 @@ export function GameHUD({
               onClick={onToggleHudHidden}
               title="Ẩn toàn bộ giao diện để nhìn thoáng (Phím U)"
               aria-label="Ẩn toàn bộ giao diện"
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-950/90 text-slate-200 hover:text-white border border-white/15 hover:bg-slate-900 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
+              className="inline-flex items-center gap-1 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl bg-slate-950/90 text-slate-200 hover:text-white border border-white/15 hover:bg-slate-900 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
             >
               <EyeOff className="w-3.5 h-3.5" />
               <span className="hidden md:inline">Ẩn UI</span>

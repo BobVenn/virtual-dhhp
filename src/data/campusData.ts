@@ -386,9 +386,9 @@ export const LANDMARKS: LandmarkData[] = [
     spawnFocusPosition: [5, 0, 106],
     footprint: { x: 6, z: 92, width: 32, depth: 30, color: '#c25943', shortLabel: 'B3–B7' },
     summary:
-      'Nằm ngay phía Đông trục đường chính sau Cổng Chính, cụm B3–B7 tạo thành một tổ hợp bàn cờ gọn gàng: B4 và B3 ở mặt Nam, B5 ở trung tâm và hai dãy B6, B7 song song ở phía Bắc, nối nhau bằng hành lang hai bên.',
+      'Nằm ngay phía Đông trục đường chính sau Cổng Chính, cụm B3–B7 gồm: Nhà B5 4 tầng mặt tiền trắng hiện đại với vách kính trung tâm ở chính giữa sân, Nhà B4 cánh Tây, Nhà B3 cánh Đông và Nhà B7 ở phía Bắc.',
     architectureNote:
-      'Tổ hợp 5 khối nhà song song tường kem ấm – viền gạch đất nung – mái ngói đỏ sẫm và dãy B7 2 tầng trắng xám phía Bắc theo ảnh flycam thực tế.',
+      'Nhà B5 nổi bật với 4 tầng sơn trắng hiện đại, sảnh phẳng 2 cột vuông, vách kính xanh trung tâm cao vút cùng hàng cây cảnh cắt tỉa tròn và hai bồn cây viền gạch đỏ giữa sân.',
     photoUrl: '/assets/aistudio/image_b736f7f0.png',
     photoCaption: 'Ảnh thực tế lối đi rộng trồng hàng cau cảnh giữa Nhà B7 (trái) và cụm B8–B9 (phải).',
     needsRealPhoto: false,
@@ -640,11 +640,11 @@ export const TREE_PLACEMENTS: TreePlacement[] = [
   { id: 'ka-t1', x: 44.5, z: 102.5, scale: 0.9, variant: 'pine', zone: 'south_gates' },
   { id: 'ka-t2', x: 61.5, z: 102.5, scale: 0.9, variant: 'pine', zone: 'south_gates' },
 
-  // Khu B (B3-B7 & B8-B10) Courtyard Trees
-  { id: 'kb-f1', x: -1.5, z: 103.5, scale: 0.62, variant: 'oak', zone: 'zone_b_east' },
-  { id: 'kb-f2', x: 9.5, z: 103.5, scale: 0.62, variant: 'oak', zone: 'zone_b_east' },
-  { id: 'kb-f3', x: -1.5, z: 108.2, scale: 0.62, variant: 'maple', zone: 'zone_b_east' },
-  { id: 'kb-f4', x: 9.5, z: 108.2, scale: 0.62, variant: 'maple', zone: 'zone_b_east' },
+  // Khu B (B3-B7 & B8-B10) Courtyard Trees — 2 cây giữa sân nằm đúng bồn gạch tròn trước B5
+  { id: 'kb-f1', x: -1.2, z: 105.6, scale: 0.94, variant: 'oak', zone: 'zone_b_east' },
+  { id: 'kb-f2', x: 12.2, z: 105.6, scale: 0.94, variant: 'oak', zone: 'zone_b_east' },
+  { id: 'kb-f3', x: -13.8, z: 106.0, scale: 0.85, variant: 'maple', zone: 'zone_b_east' },
+  { id: 'kb-f4', x: 18.6, z: 105.5, scale: 0.85, variant: 'maple', zone: 'zone_b_east' },
   { id: 'kb-in1', x: -3.5, z: 86.8, scale: 1.02, variant: 'oak', zone: 'zone_b_east' },
   { id: 'kb-in2', x: 4.5, z: 86.2, scale: 1.04, variant: 'maple', zone: 'zone_b_east' },
   { id: 'kb-in3', x: 12.0, z: 87.2, scale: 1.0, variant: 'oak', zone: 'zone_b_east' },
@@ -757,15 +757,15 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
     maxY: 2.32,
   })),
 
-  // Cây cảnh hình nón trước Nhà B3 (ZoneBEast)
-  ...[-2.2, 0.6, 10.4, 13.2].map((sx, idx) => ({
-    id: `col-b3-shrub-${idx}`,
+  // Bụi cây cắt tỉa bo tròn trước mặt tiền Nhà B5 (ZoneBEast)
+  ...[-2.4, 0.4, 10.6, 13.4].map((sx, idx) => ({
+    id: `col-b5-shrub-${idx}`,
     type: 'circle' as const,
     x: sx,
     z: 100.3,
-    radius: 0.82,
+    radius: 0.95,
     minY: 0,
-    maxY: 1.95,
+    maxY: 2.3,
   })),
 
   // Trung tâm GDQP-AN: Hàng rào bao quanh (có maxY = 2.2m để bay/nhảy qua thoải mái)

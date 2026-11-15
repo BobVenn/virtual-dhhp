@@ -638,28 +638,32 @@ export function ZoneBEast({ quality, gamePhase, playerPosRef }: ZoneProps) {
               />
             ))}
 
-            {/* Cây cảnh cắt tỉa hình nón & bồn cỏ viền gạch đỏ trước Nhà B3 (theo ảnh drone image_c22f1ebe.png) */}
+            {/* Bụi cây cắt tỉa bo tròn & 2 bồn cây gạch đỏ hình tròn trước Nhà B5 (theo ảnh thực tế B5) */}
             {lod !== 'low' && (
-              <group name="b3-front-landscaping">
-                {[-2.2, 0.6, 10.4, 13.2].map((sx, idx) => (
-                  <group key={`b3-shrub-${idx}`} position={[sx, 0, 100.3]}>
+              <group name="b5-front-landscaping">
+                {[-2.4, 0.4, 10.6, 13.4].map((sx, idx) => (
+                  <group key={`b5-shrub-${idx}`} position={[sx, 0, 100.3]}>
                     <mesh position={[0, 0.12, 0]} material={mats.brickRed}>
-                      <cylinderGeometry args={[0.78, 0.84, 0.24, 10]} />
+                      <cylinderGeometry args={[0.88, 0.94, 0.24, 12]} />
                     </mesh>
-                    <mesh position={[0, 1.05, 0]} castShadow={castShad}>
-                      <coneGeometry args={[0.72, 1.75, 10]} />
-                      <meshStandardMaterial color="#346e32" roughness={0.86} />
+                    <mesh
+                      position={[0, 1.18, 0]}
+                      scale={[1.0, 1.42, 1.0]}
+                      castShadow={castShad}
+                    >
+                      <sphereGeometry args={[0.88, 12, 10]} />
+                      <meshStandardMaterial color="#1f4d24" roughness={0.88} />
                     </mesh>
                   </group>
                 ))}
-                {[-3.0, 13.6].map((lx, idx) => (
-                  <group key={`b3-lawn-${idx}`} position={[lx, 0, 106.2]}>
-                    <mesh position={[0, 0.05, 0]} material={mats.brickRed} receiveShadow={castShad}>
-                      <boxGeometry args={[5.4, 0.1, 4.4]} />
+                {[-1.2, 12.2].map((lx, idx) => (
+                  <group key={`b5-planter-${idx}`} position={[lx, 0, 105.6]}>
+                    <mesh position={[0, 0.18, 0]} material={mats.brickRed} receiveShadow={castShad}>
+                      <cylinderGeometry args={[1.95, 2.02, 0.36, 20]} />
                     </mesh>
-                    <mesh position={[0, 0.105, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                      <planeGeometry args={[5.0, 4.0]} />
-                      <meshStandardMaterial color="#4e8a3e" roughness={0.92} />
+                    <mesh position={[0, 0.37, 0]} receiveShadow={castShad}>
+                      <cylinderGeometry args={[1.76, 1.8, 0.06, 20]} />
+                      <meshStandardMaterial color="#3f7a32" roughness={0.92} />
                     </mesh>
                   </group>
                 ))}
