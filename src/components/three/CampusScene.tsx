@@ -320,28 +320,28 @@ function AdaptivePixelRatio({
   const maxDpr = useMemo(() => {
     if (isSoftwareGl || quality === 'low') return 1;
     if (isMobileDevice) {
-      return Math.min(window.devicePixelRatio || 1, 1.4);
+      return Math.min(window.devicePixelRatio || 1, 1.5);
     }
-    const device = Math.min(window.devicePixelRatio || 1, 1.75);
-    return quality === 'ultra' ? device : Math.min(1.25, device);
+    const device = Math.min(window.devicePixelRatio || 1, 1.85);
+    return quality === 'ultra' ? device : Math.min(1.4, device);
   }, [isMobileDevice, isSoftwareGl, quality]);
 
   useEffect(() => {
     scaleRef.current = 1.0;
     gl.setPixelRatio(
-      isMobileDevice ? Math.min(window.devicePixelRatio || 1, 1.4, maxDpr) : maxDpr
+      isMobileDevice ? Math.min(window.devicePixelRatio || 1, 1.5, maxDpr) : maxDpr
     );
   }, [gl, isMobileDevice, maxDpr]);
 
   useEffect(() => {
     const persp = camera as THREE.PerspectiveCamera;
     const targetFar = isMobileDevice
-      ? 220
+      ? 265
       : quality === 'low'
-      ? 280
+      ? 340
       : quality === 'high'
-      ? 380
-      : 480;
+      ? 450
+      : 540;
     if (persp.far !== targetFar) {
       persp.far = targetFar;
       persp.updateProjectionMatrix();
@@ -354,17 +354,18 @@ function AdaptivePixelRatio({
     acc.frames += 1;
     acc.time += rawDelta;
 
-    if (acc.frames >= 30) {
+    if (acc.frames >= 32) {
       const avgFps = acc.frames / Math.max(0.001, acc.time);
       acc.frames = 0;
       acc.time = 0;
+      const floorDpr = isMobileDevice ? 0.85 : 1.0;
 
-      if (avgFps < 34 && scaleRef.current > 0.72) {
-        scaleRef.current = Math.max(0.72, scaleRef.current - 0.15);
-        gl.setPixelRatio(Math.max(0.75, maxDpr * scaleRef.current));
+      if (avgFps < 29 && scaleRef.current > 0.72) {
+        scaleRef.current = Math.max(0.72, scaleRef.current - 0.14);
+        gl.setPixelRatio(Math.max(floorDpr, maxDpr * scaleRef.current));
       } else if (avgFps > 54 && scaleRef.current < 1.0) {
         scaleRef.current = Math.min(1.0, scaleRef.current + 0.08);
-        gl.setPixelRatio(Math.max(0.75, maxDpr * scaleRef.current));
+        gl.setPixelRatio(Math.max(floorDpr, maxDpr * scaleRef.current));
       }
     }
   });
@@ -444,15 +445,22 @@ export function CampusScene({
   const enableShadows =
     !isMobileDevice && !isSoftwareGl && !safeMode && effectiveQuality !== 'low';
   const mobileCap =
-    typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.4) : 1.4;
+    typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1.5;
   const dpr: [number, number] =
     isSoftwareGl || safeMode || effectiveQuality === 'low'
       ? [1, 1]
       : isMobileDevice
       ? [1, mobileCap]
       : effectiveQuality === 'high'
-      ? [1, 1.25]
-      : [1, 1.75];
+      ? [1, 1.4]
+      : [1, 1.85];
+  const fogRange: [number, number] = isMobileDevice
+    ? [135, 280]
+    : effectiveQuality === 'low'
+    ? [160, 340]
+    : effectiveQuality === 'high'
+    ? [195, 450]
+    : [230, 540];
 
   const handleRetryWebGL = (useSafeMode: boolean) => {
     setSafeMode(useSafeMode);
@@ -503,7 +511,7 @@ export function CampusScene({
           camera={{
             fov: 50,
             near: 0.25,
-            far: isMobileDevice ? 240 : 540,
+            far: isMobileDevice ? 265 : 540,
             position: [0, 48, 128],
           }}
           gl={{
@@ -536,7 +544,7 @@ export function CampusScene({
           }}
         >
         <color attach="background" args={['#cfe1f0']} />
-        <fogExp2 attach="fog" args={['#cfe1f0', isMobileDevice ? 0.0044 : 0.0021]} />
+        <fog attach="fog" args={['#d8e7f4', fogRange[0], fogRange[1]]} />
 
         <Sky
           distance={4500}

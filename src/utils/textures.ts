@@ -27,9 +27,9 @@ export function configureRendererAnisotropy(maxAniso: number) {
 }
 
 function getAnisoForQuality(quality: QualityPreset): number {
-  if (quality === 'low') return Math.min(2, currentMaxAnisotropy);
-  if (quality === 'high') return Math.min(4, currentMaxAnisotropy);
-  return Math.min(8, currentMaxAnisotropy);
+  if (quality === 'low') return Math.min(4, currentMaxAnisotropy);
+  if (quality === 'high') return Math.min(8, currentMaxAnisotropy);
+  return Math.min(16, currentMaxAnisotropy);
 }
 
 function getResForQuality(quality: QualityPreset, hero = false): number {
