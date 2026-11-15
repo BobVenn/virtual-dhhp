@@ -361,7 +361,10 @@ function RemotePlayerActor({
       targetBodyRotX = -0.04;
     } else if (isChairSeated) {
       targetBodyY = -0.22;
-      targetBodyRotX = 0.04;
+      targetBodyRotX =
+        activity === 'eating'
+          ? 0.1 + ((Math.sin(performance.now() * 0.0052) + 1) * 0.5) * 0.04
+          : 0.04;
     } else if (visibleEmote === 'celebrate' && !isMoving) {
       targetBodyY = Math.abs(Math.sin(emoteT * 1.15)) * 0.24;
       targetBodyRotX = -0.05;
@@ -443,10 +446,25 @@ function RemotePlayerActor({
       player.heldItem === 'bun_ca' ||
       player.heldItem === 'mien_tron';
 
-    let targetLeftArmX = isCarryingBowl ? -0.68 : isChairSeated ? -0.45 : -armSwing;
-    let targetRightArmX = player.heldItem ? -0.68 : isChairSeated ? -0.45 : armSwing;
-    let targetLeftArmZ = 0;
-    let targetRightArmZ = 0;
+    const isEatingNow = activity === 'eating';
+    const eatWave = isEatingNow ? (Math.sin(performance.now() * 0.0052) + 1) * 0.5 : 0;
+
+    let targetLeftArmX = isCarryingBowl
+      ? -0.68
+      : isEatingNow
+      ? -0.66
+      : isChairSeated
+      ? -0.45
+      : -armSwing;
+    let targetRightArmX = player.heldItem
+      ? -0.68
+      : isEatingNow
+      ? -0.82 - eatWave * 0.82
+      : isChairSeated
+      ? -0.45
+      : armSwing;
+    let targetLeftArmZ = isEatingNow ? 0.18 : 0;
+    let targetRightArmZ = isEatingNow ? -0.22 - eatWave * 0.14 : 0;
 
     if (exType === 'air_walker') {
       targetLeftArmX = -0.82 - Math.sin(wPhase) * 0.44;
@@ -712,6 +730,21 @@ function RemotePlayerActor({
               <FoodDishMesh dishId={player.heldItem} />
             </group>
           )}
+          {player.activity === 'eating' &&
+            !player.heldItem &&
+            player.diningDish &&
+            player.diningDish !== 'tra_da' && (
+              <group position={[-0.02, -0.42, 0.15]} rotation={[Math.PI / 2 - 0.18, 0.15, 0]}>
+                <mesh position={[-0.012, 0, 0]}>
+                  <cylinderGeometry args={[0.005, 0.004, 0.26, 6]} />
+                  <meshStandardMaterial color="#78350f" roughness={0.65} />
+                </mesh>
+                <mesh position={[0.012, 0, 0]} rotation={[0, 0, 0.08]}>
+                  <cylinderGeometry args={[0.005, 0.004, 0.26, 6]} />
+                  <meshStandardMaterial color="#78350f" roughness={0.65} />
+                </mesh>
+              </group>
+            )}
         </group>
 
         {/* Neck & Head */}

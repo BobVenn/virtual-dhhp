@@ -659,6 +659,7 @@ export function CampusScene({
             preventMoveStandUp={preventMoveStandUp}
             occupiedSeatIds={occupiedSeatIds}
             heldItem={heldItem}
+            diningDish={diningOrder?.status === 'eating' ? diningOrder.dishId : null}
             energyFlashAt={energyFlashAt}
             playerPosRef={playerPosRef}
             playerYawRef={playerYawRef}

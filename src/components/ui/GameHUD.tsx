@@ -260,8 +260,8 @@ export function GameHUD({
 
   const renderInteractOverlays = () => (
     <>
-      {!isFlying && (
-        <div className="fixed inset-0 pointer-events-none flex flex-col items-center justify-center">
+      {!isFlying && !seatedInteractable && (
+        <div className="fixed inset-0 pointer-events-none flex items-center justify-center">
           <div
             className={`w-2 h-2 rounded-full border border-white/80 transition-transform duration-150 ${
               activeInteractablePrompt
@@ -269,11 +269,25 @@ export function GameHUD({
                 : 'bg-white/60 scale-100'
             }`}
           />
+        </div>
+      )}
 
+      {!isFlying && (
+        <div
+          className={`fixed left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center gap-1.5 max-w-[92vw] ${
+            hudHidden
+              ? showTouchControls
+                ? 'bottom-24 md:bottom-5'
+                : 'bottom-5'
+              : showTouchControls
+              ? 'bottom-28 md:bottom-12'
+              : 'bottom-12'
+          }`}
+        >
           {activeInteractablePrompt && (
             <button
               onClick={onInspect}
-              className="pointer-events-auto mt-3 sm:mt-4 max-w-[82vw] flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-slate-950/92 text-white border border-amber-400/70 shadow-2xl hover:bg-slate-900 active:scale-[0.98] transition-all cursor-pointer"
+              className="pointer-events-auto flex items-center gap-2 sm:gap-2.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-slate-950/92 text-white border border-amber-400/70 shadow-2xl hover:bg-slate-900 active:scale-[0.98] transition-all cursor-pointer"
             >
               <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 rounded-md bg-amber-400 text-slate-950 text-xs font-bold shrink-0">
                 E
@@ -311,38 +325,38 @@ export function GameHUD({
           )}
 
           {!seatedInteractable && diningOrder?.status === 'carrying' && diningDishInfo && (
-            <div className="pointer-events-none mt-2 px-3 py-1.5 rounded-xl bg-amber-950/90 text-amber-100 border border-amber-400/60 shadow-lg text-[11px] sm:text-xs font-medium">
+            <div className="pointer-events-none px-3 py-1.5 rounded-xl bg-amber-950/90 text-amber-100 border border-amber-400/60 shadow-lg text-[11px] sm:text-xs font-medium text-center">
               Đang bưng <strong>{diningDishInfo.name}</strong> · Lại ghế trống trên vỉa hè bấm{' '}
               <strong className="text-amber-300">[E]</strong> để ngồi ăn
             </div>
           )}
 
           {!seatedInteractable && diningOrder?.status === 'waiting_15s' && diningDishInfo && (
-            <div className="pointer-events-none mt-2 px-3 py-1.5 rounded-xl bg-sky-950/90 text-sky-100 border border-sky-400/60 shadow-lg text-[11px] sm:text-xs font-medium">
+            <div className="pointer-events-none px-3 py-1.5 rounded-xl bg-sky-950/90 text-sky-100 border border-sky-400/60 shadow-lg text-[11px] sm:text-xs font-medium text-center">
               Cô đang làm <strong>{diningDishInfo.name}</strong> ({diningWaitSeconds}s) · Chọn ghế trống trên vỉa hè bấm{' '}
               <strong className="text-sky-300">[E]</strong> để ngồi chờ!
             </div>
           )}
 
           {seatedInteractable && isSidewalkDiningSeat ? (
-            <div className="pointer-events-auto mt-4 sm:mt-5 max-w-[90vw] flex flex-wrap items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-slate-950/92 text-white border border-amber-400/60 shadow-2xl">
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/90 text-white border border-amber-400/55 shadow-xl">
               {diningOrder?.status === 'eating' && diningDishInfo ? (
                 <>
-                  <UtensilsCrossed className="w-4 h-4 text-amber-300 shrink-0" />
+                  <UtensilsCrossed className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                   <span className="text-[11px] sm:text-xs font-semibold">
-                    Đang thưởng thức <strong className="text-amber-300">{diningDishInfo.name}</strong>!
+                    Đang thưởng thức <strong className="text-amber-300">{diningDishInfo.name}</strong>
                   </span>
                   <button
                     type="button"
                     onClick={onFinishEating ?? onStandUp}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer transition-colors shadow"
+                    className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] sm:text-xs font-extrabold cursor-pointer transition-colors shadow"
                   >
                     Ăn xong (Rời vị trí · E)
                   </button>
                 </>
               ) : diningOrder?.status === 'waiting_15s' && diningDishInfo ? (
                 <>
-                  <UtensilsCrossed className="w-4 h-4 text-sky-300 shrink-0 animate-pulse" />
+                  <UtensilsCrossed className="w-3.5 h-3.5 text-sky-300 shrink-0 animate-pulse" />
                   <span className="text-[11px] sm:text-xs font-semibold">
                     Cô đang làm <strong>{diningDishInfo.name}</strong> · Mang ra sau{' '}
                     <strong className="text-amber-300 tabular-nums">{diningWaitSeconds}s</strong>
@@ -357,9 +371,9 @@ export function GameHUD({
                 </>
               ) : (
                 <>
-                  <Armchair className="w-4 h-4 text-emerald-300 shrink-0" />
+                  <Armchair className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                   <span className="text-[11px] sm:text-xs font-semibold">
-                    Đang ngồi bàn vỉa hè Quán Bánh Đa Cua
+                    Bàn vỉa hè Quán Bánh Đa Cua
                   </span>
                   {onOpenSeatOrderMenu && (
                     <button
@@ -383,7 +397,7 @@ export function GameHUD({
           ) : seatedInteractable ? (
             <button
               onClick={onStandUp}
-              className="pointer-events-auto mt-4 sm:mt-5 max-w-[85vw] flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl bg-emerald-950/92 text-white border border-emerald-400/60 shadow-2xl hover:bg-emerald-900 transition-all cursor-pointer"
+              className="pointer-events-auto flex items-center gap-2 sm:gap-2.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-emerald-950/92 text-white border border-emerald-400/60 shadow-2xl hover:bg-emerald-900 transition-all cursor-pointer"
             >
               {seatedInteractable.kind === 'fitness_equipment' ? (
                 <Dumbbell className="w-4 h-4 text-emerald-300 shrink-0" />

@@ -50,6 +50,7 @@ interface StudentCharacterProps {
   preventMoveStandUp?: boolean;
   occupiedSeatIds: Set<string>;
   heldItem: HeldItemType | null;
+  diningDish?: HeldItemType | null;
   energyFlashAt: number;
   playerPosRef: MutableRefObject<THREE.Vector3>;
   playerYawRef: MutableRefObject<number>;
@@ -101,6 +102,7 @@ export function StudentCharacter({
   preventMoveStandUp = false,
   occupiedSeatIds,
   heldItem,
+  diningDish = null,
   energyFlashAt,
   playerPosRef,
   playerYawRef,
@@ -696,7 +698,9 @@ export function StudentCharacter({
       targetBodyRotX = -0.04;
     } else if (isChairSeated) {
       targetBodyY = -0.22;
-      targetBodyRotX = 0.04;
+      targetBodyRotX = diningDish
+        ? 0.1 + ((Math.sin(performance.now() * 0.0052) + 1) * 0.5) * 0.04
+        : 0.04;
     } else if (isFlying) {
       targetBodyY = Math.sin(performance.now() * 0.004) * 0.06;
       targetBodyRotX = moving ? (sprinting ? 0.34 : 0.18) : 0.04;
@@ -800,8 +804,13 @@ export function StudentCharacter({
       heldItem === 'bun_ca' ||
       heldItem === 'mien_tron';
 
+    const isEatingNow = isChairSeated && Boolean(diningDish);
+    const eatWave = isEatingNow ? (Math.sin(performance.now() * 0.0052) + 1) * 0.5 : 0;
+
     let targetLeftArmX = isCarryingBowl
       ? -0.68
+      : isEatingNow
+      ? -0.66
       : isChairSeated
       ? -0.45
       : isFlying
@@ -811,6 +820,8 @@ export function StudentCharacter({
       : -swing * 0.85;
     let targetRightArmX = heldItem
       ? -0.68
+      : isEatingNow
+      ? -0.82 - eatWave * 0.82
       : isChairSeated
       ? -0.45
       : isFlying
@@ -853,12 +864,16 @@ export function StudentCharacter({
         ? 0.25
         : localEmote === 'heart'
         ? -0.35
+        : isEatingNow
+        ? -0.22 - eatWave * 0.14
         : 0;
     const targetLeftArmZ =
       localEmote === 'celebrate'
         ? -0.25
         : localEmote === 'heart'
         ? 0.35
+        : isEatingNow
+        ? 0.18
         : 0;
 
     if (leftArmRef.current && rightArmRef.current) {
@@ -1428,6 +1443,23 @@ export function StudentCharacter({
               rotation={[0.62, 0, 0]}
             >
               <FoodDishMesh dishId={heldItem} withSteam={heldItem !== 'tra_da'} />
+            </group>
+          )}
+
+          {seatedInteractable &&
+            seatedInteractable.kind !== 'fitness_equipment' &&
+            !heldItem &&
+            diningDish &&
+            diningDish !== 'tra_da' && (
+            <group position={[-0.02, -0.44, 0.15]} rotation={[Math.PI / 2 - 0.18, 0.15, 0]}>
+              <mesh position={[-0.012, 0, 0]}>
+                <cylinderGeometry args={[0.005, 0.004, 0.26, 6]} />
+                <meshStandardMaterial color="#78350f" roughness={0.65} />
+              </mesh>
+              <mesh position={[0.012, 0, 0]} rotation={[0, 0, 0.08]}>
+                <cylinderGeometry args={[0.005, 0.004, 0.26, 6]} />
+                <meshStandardMaterial color="#78350f" roughness={0.65} />
+              </mesh>
             </group>
           )}
         </group>
