@@ -19,6 +19,7 @@ import {
   LECTURE_HALL_SPEC,
 } from './cZoneLayout';
 import { OUTDOOR_FITNESS_INTERACTABLES } from './fitnessEquipment';
+import { BANH_DA_CUA_INTERACTABLES } from './banhDaCuaStall';
 import { buildStadiumSeatInteractables } from './stadium';
 
 export interface CanteenMenuItem {
@@ -666,6 +667,7 @@ function buildCampusInteractables(): WorldInteractable[] {
   });
 
   items.push(...OUTDOOR_FITNESS_INTERACTABLES);
+  items.push(...BANH_DA_CUA_INTERACTABLES);
   items.push(...buildStadiumSeatInteractables());
 
   return items;

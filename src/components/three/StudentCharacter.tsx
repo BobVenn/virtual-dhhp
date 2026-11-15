@@ -33,6 +33,7 @@ import {
   createChatBubbleTexture,
   createEmoteBubbleTexture,
 } from '../../utils/canvasSprites';
+import { FoodDishMesh } from './FoodDishMesh';
 import { isMobileGpuDevice } from '../../utils/mobile';
 import { getContactShadowTexture } from '../../utils/textures';
 
@@ -46,6 +47,7 @@ interface StudentCharacterProps {
   startPreviewFocus: boolean;
   isFlying: boolean;
   seatedInteractable: WorldInteractable | null;
+  preventMoveStandUp?: boolean;
   occupiedSeatIds: Set<string>;
   heldItem: HeldItemType | null;
   energyFlashAt: number;
@@ -96,6 +98,7 @@ export function StudentCharacter({
   startPreviewFocus,
   isFlying,
   seatedInteractable,
+  preventMoveStandUp = false,
   occupiedSeatIds,
   heldItem,
   energyFlashAt,
@@ -410,10 +413,11 @@ export function StudentCharacter({
 
       if (seatedInteractable) {
         if (
-          hasKbMove ||
-          Math.abs(ti.moveX) > 0.25 ||
-          Math.abs(ti.moveY) > 0.25 ||
-          wantJump
+          !preventMoveStandUp &&
+          (hasKbMove ||
+            Math.abs(ti.moveX) > 0.25 ||
+            Math.abs(ti.moveY) > 0.25 ||
+            wantJump)
         ) {
           WORKOUT_RUNTIME.activeId = null;
           onStandUp();
@@ -790,7 +794,15 @@ export function StudentCharacter({
       );
     }
 
-    let targetLeftArmX = isChairSeated
+    const isCarryingBowl =
+      heldItem === 'banh_da_cua' ||
+      heldItem === 'pho_tai' ||
+      heldItem === 'bun_ca' ||
+      heldItem === 'mien_tron';
+
+    let targetLeftArmX = isCarryingBowl
+      ? -0.68
+      : isChairSeated
       ? -0.45
       : isFlying
       ? 0.45
@@ -1403,6 +1415,19 @@ export function StudentCharacter({
                 <boxGeometry args={[0.07, 0.02, 0.05]} />
                 <meshStandardMaterial color="#22c55e" roughness={0.78} />
               </mesh>
+            </group>
+          )}
+
+          {(heldItem === 'banh_da_cua' ||
+            heldItem === 'pho_tai' ||
+            heldItem === 'bun_ca' ||
+            heldItem === 'mien_tron' ||
+            heldItem === 'tra_da') && (
+            <group
+              position={[heldItem === 'tra_da' ? 0 : -0.18, -0.45, 0.16]}
+              rotation={[0.62, 0, 0]}
+            >
+              <FoodDishMesh dishId={heldItem} withSteam={heldItem !== 'tra_da'} />
             </group>
           )}
         </group>

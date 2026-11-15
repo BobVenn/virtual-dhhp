@@ -15,6 +15,7 @@ import {
   createNameplateTexture,
 } from '../../utils/canvasSprites';
 import { isMobileGpuDevice } from '../../utils/mobile';
+import { FoodDishMesh } from './FoodDishMesh';
 
 interface RemotePlayersProps {
   players: RemotePlayerState[];
@@ -336,9 +337,9 @@ function RemotePlayerActor({
 
     const emoteT = performance.now() * 0.008;
     const activity = player.activity && player.activity !== 'idle' ? player.activity : null;
-    const isChairSeated = activity === 'seated';
+    const isChairSeated = activity === 'seated' || activity === 'eating';
     const exType =
-      activity && activity !== 'seated' ? activity : null;
+      activity && activity !== 'seated' && activity !== 'eating' ? activity : null;
     const wPhase = performance.now() * (exType === 'exercise_bike' ? 0.0052 : 0.0044);
 
     let targetBodyY = 0;
@@ -436,8 +437,14 @@ function RemotePlayerActor({
       targetRightLegX = -Math.PI / 2;
     }
 
-    let targetLeftArmX = isChairSeated ? -0.45 : -armSwing;
-    let targetRightArmX = isChairSeated ? -0.45 : armSwing;
+    const isCarryingBowl =
+      player.heldItem === 'banh_da_cua' ||
+      player.heldItem === 'pho_tai' ||
+      player.heldItem === 'bun_ca' ||
+      player.heldItem === 'mien_tron';
+
+    let targetLeftArmX = isCarryingBowl ? -0.68 : isChairSeated ? -0.45 : -armSwing;
+    let targetRightArmX = player.heldItem ? -0.68 : isChairSeated ? -0.45 : armSwing;
     let targetLeftArmZ = 0;
     let targetRightArmZ = 0;
 
@@ -693,6 +700,18 @@ function RemotePlayerActor({
             material={shared.skinMat}
             position={[0, -0.4, 0]}
           />
+          {(player.heldItem === 'banh_da_cua' ||
+            player.heldItem === 'pho_tai' ||
+            player.heldItem === 'bun_ca' ||
+            player.heldItem === 'mien_tron' ||
+            player.heldItem === 'tra_da') && (
+            <group
+              position={[player.heldItem === 'tra_da' ? 0 : -0.18, -0.42, 0.16]}
+              rotation={[0.62, 0, 0]}
+            >
+              <FoodDishMesh dishId={player.heldItem} />
+            </group>
+          )}
         </group>
 
         {/* Neck & Head */}

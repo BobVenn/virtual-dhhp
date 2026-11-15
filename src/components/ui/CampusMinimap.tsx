@@ -17,12 +17,12 @@ interface CampusMinimapProps {
   onHide?: () => void;
 }
 
-// Map world coordinates [-80..80] x [-132..126] -> SVG [0..160] x [0..258]
+// Map world coordinates [-80..80] x [-132..140] -> SVG [0..168] x [0..272]
 function toSvgX(wx: number): number {
   return Math.max(4, Math.min(164, wx + 80));
 }
 function toSvgY(wz: number): number {
-  return Math.max(4, Math.min(254, wz + 132));
+  return Math.max(4, Math.min(268, wz + 132));
 }
 
 export function CampusMinimap({
@@ -118,14 +118,20 @@ export function CampusMinimap({
         )}
 
         <svg
-          viewBox="0 0 168 258"
+          viewBox="0 0 168 272"
           className="w-full h-auto block rounded-md bg-[#3c6333]"
           aria-label="Radar bản đồ Đại học Hải Phòng — Bấm địa điểm để dịch chuyển nhanh"
         >
           {/* Perimeter Streets */}
           <rect x={1} y={0} width={6} height={252} fill="#334155" />
           <rect x={159} y={42} width={7} height={210} fill="#334155" />
-          <rect x={0} y={248} width={168} height={10} fill="#334155" />
+          <rect x={0} y={247} width={168} height={10} fill="#334155" />
+          {/* South Sidewalk & Quán Bánh Đa Cua */}
+          <rect x={0} y={257} width={168} height={13} fill="#94a3b8" opacity={0.55} />
+          <rect x={53} y={258} width={22} height={11} rx={1.5} fill="#c2410c" stroke="#fef08a" strokeWidth={0.7} />
+          <text x={64} y={265.2} textAnchor="middle" fontSize="4.6" fontWeight="700" fill="#ffffff">
+            Bánh Đa Cua
+          </text>
 
           {/* Internal Roads */}
           <rect x={58.5} y={90} width={7} height={158} fill="#525a65" />

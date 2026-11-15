@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   CameraInteriorHint,
+  DiningOrderState,
   EmoteType,
   FootballHUDState,
   GamePhase,
@@ -25,6 +26,7 @@ import { CampusBuildings } from './CampusBuildings';
 import { CampusFoliage } from './CampusFoliage';
 import { CampusNpcs } from './CampusNpcs';
 import { CampusTerrain } from './CampusTerrain';
+import { BanhDaCuaStall } from './BanhDaCuaStall';
 import { GuestbookHotspots } from './GuestbookHotspots';
 import { RemotePlayers } from './RemotePlayers';
 import { StadiumFootball } from './StadiumFootball';
@@ -46,7 +48,10 @@ interface CampusSceneProps {
   nearbyLandmarkId: string | null;
   nearbyNpcId: string | null;
   nearbyGuestbookId: string | null;
+  nearbyInteractableId?: string | null;
   seatedInteractable: WorldInteractable | null;
+  preventMoveStandUp?: boolean;
+  diningOrder?: DiningOrderState | null;
   occupiedSeatIds: Set<string>;
   heldItem: HeldItemType | null;
   energyFlashAt: number;
@@ -414,7 +419,10 @@ export function CampusScene({
   nearbyLandmarkId,
   nearbyNpcId,
   nearbyGuestbookId,
+  nearbyInteractableId = null,
   seatedInteractable,
+  preventMoveStandUp = false,
+  diningOrder = null,
   occupiedSeatIds,
   heldItem,
   energyFlashAt,
@@ -598,6 +606,13 @@ export function CampusScene({
           />
 
           <CampusTerrain quality={effectiveQuality} />
+          <BanhDaCuaStall
+            quality={effectiveQuality}
+            remotePlayers={remotePlayers}
+            seatedInteractable={seatedInteractable}
+            diningOrder={diningOrder}
+            nearbyInteractableId={nearbyInteractableId}
+          />
           <CampusFoliage quality={effectiveQuality} />
           <TvStateContext.Provider value={tvChannels}>
             <CampusBuildings
@@ -641,6 +656,7 @@ export function CampusScene({
             startPreviewFocus={startPreviewFocus}
             isFlying={isFlying}
             seatedInteractable={seatedInteractable}
+            preventMoveStandUp={preventMoveStandUp}
             occupiedSeatIds={occupiedSeatIds}
             heldItem={heldItem}
             energyFlashAt={energyFlashAt}

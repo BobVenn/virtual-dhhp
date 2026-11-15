@@ -5,6 +5,7 @@ import {
   TreePlacement,
 } from '../types/campus';
 import { OUTDOOR_FITNESS_COLLIDERS } from './fitnessEquipment';
+import { BANH_DA_CUA_COLLIDERS } from './banhDaCuaStall';
 import { getSkybridgeStaticColliders } from './cZoneLayout';
 
 export const REFERENCE_MAP_URL = '/assets/aistudio/image_c6631ba9.png';
@@ -25,7 +26,7 @@ export const CAMPUS_BOUNDS = {
   minX: -78,
   maxX: 85,
   minZ: -134,
-  maxZ: 125,
+  maxZ: 134.4,
 };
 
 // Spawn right outside Cổng Chính (Cổng B) on Đường Phan Đăng Lưu facing north along Central Avenue (x = -18)
@@ -595,6 +596,9 @@ export const TREE_PLACEMENTS: TreePlacement[] = [
   { id: 'st-2', x: -4, z: 112.2, scale: 1.12, variant: 'maple', zone: 'south_gates' },
   { id: 'st-3', x: 24, z: 112.2, scale: 1.08, variant: 'oak', zone: 'south_gates' },
   { id: 'st-4', x: 60, z: 112.2, scale: 1.06, variant: 'oak', zone: 'south_gates' },
+  // Cây bóng mát vỉa hè đối diện Cổng B cạnh Quán Bánh Đa Cua
+  { id: 'st-bdc-1', x: -26.2, z: 126.8, scale: 1.05, variant: 'oak', zone: 'south_gates' },
+  { id: 'st-bdc-2', x: -5.8, z: 126.8, scale: 1.08, variant: 'maple', zone: 'south_gates' },
 
   // Shade trees ringing the open-air Khu để xe Khu C & bãi đất trống
   { id: 'pk-1', x: -46.2, z: 73.2, scale: 1.16, variant: 'oak', zone: 'south_gates' },
@@ -880,6 +884,9 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
 
   // Outdoor Fitness Stations on B8 courtyard
   ...OUTDOOR_FITNESS_COLLIDERS,
+
+  // Quán Bánh Đa Cua vỉa hè đối diện Cổng B
+  ...BANH_DA_CUA_COLLIDERS,
 
   // Tree trunk colliders (height-bounded so you can fly cleanly above treetops)
   ...TREE_PLACEMENTS.map((t) => ({

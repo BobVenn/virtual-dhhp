@@ -26,7 +26,23 @@ export type ExerciseEquipmentType =
   | 'waist_twister'
   | 'chest_press';
 
-export type HeldItemType = 'banh_mi' | 'tra_cuc' | 'com_suat' | 'nuoc_mia';
+export type HeldItemType =
+  | 'banh_mi'
+  | 'tra_cuc'
+  | 'com_suat'
+  | 'nuoc_mia'
+  | 'banh_da_cua'
+  | 'pho_tai'
+  | 'bun_ca'
+  | 'mien_tron'
+  | 'tra_da';
+
+export interface DiningOrderState {
+  dishId: HeldItemType;
+  status: 'carrying' | 'waiting_15s' | 'eating';
+  readyAt: number;
+  seatId?: string;
+}
 
 export type OutfitType =
   | 'white_shirt'
@@ -289,7 +305,9 @@ export interface RemotePlayerState {
   yaw: number;
   isFlying: boolean;
   seatId?: string;
-  activity?: 'idle' | 'seated' | ExerciseEquipmentType;
+  activity?: 'idle' | 'seated' | 'eating' | ExerciseEquipmentType;
+  heldItem?: HeldItemType | null;
+  diningDish?: HeldItemType | null;
   updatedAt: number;
   chatMessage?: string;
   chatAt?: number;

@@ -6,6 +6,7 @@ interface MobileTouchControlsProps {
   visible: boolean;
   isFlying: boolean;
   isSeated: boolean;
+  isEating?: boolean;
   hasInteractTarget: boolean;
   interactHintLabel?: string | null;
   nearBall?: boolean;
@@ -23,6 +24,7 @@ export function MobileTouchControls({
   visible,
   isFlying,
   isSeated,
+  isEating = false,
   hasInteractTarget,
   interactHintLabel,
   nearBall = false,
@@ -469,7 +471,9 @@ export function MobileTouchControls({
             </div>
             <span className="text-[10px] font-bold leading-tight max-w-[58px] truncate">
               {isSeated
-                ? 'Đứng dậy'
+                ? isEating
+                  ? 'Ăn xong'
+                  : 'Đứng dậy'
                 : canInteractNow && interactHintLabel
                 ? interactHintLabel
                 : 'Tương tác'}

@@ -65,11 +65,11 @@ export const BENCH_POSITIONS: { x: number; z: number; ry: number }[] = [
 
 // Surrounding Kiến An urban blocks beyond campus boundary walls (realistic skyline context)
 const SURROUNDING_CONTEXT: { x: number; z: number; w: number; h: number; d: number; color: string }[] = [
-  { x: -95, z: 136, w: 18, h: 9, d: 12, color: '#dcd4c5' },
-  { x: -62, z: 138, w: 22, h: 11, d: 12, color: '#e3dcd0' },
-  { x: -26, z: 139, w: 18, h: 8, d: 11, color: '#d6cfc2' },
-  { x: 18, z: 138, w: 24, h: 10, d: 12, color: '#e0d8c8' },
-  { x: 64, z: 137, w: 20, h: 9, d: 12, color: '#d8d0c2' },
+  { x: -95, z: 141, w: 18, h: 9, d: 12, color: '#dcd4c5' },
+  { x: -62, z: 142, w: 22, h: 11, d: 12, color: '#e3dcd0' },
+  { x: -30, z: 143.5, w: 18, h: 8, d: 10, color: '#d6cfc2' },
+  { x: 18, z: 143, w: 24, h: 10, d: 10, color: '#e0d8c8' },
+  { x: 64, z: 141, w: 20, h: 9, d: 12, color: '#d8d0c2' },
   { x: -92, z: 80, w: 14, h: 10, d: 24, color: '#ded6c7' },
   { x: -93, z: 20, w: 14, h: 9, d: 30, color: '#d7cfc1' },
   { x: -94, z: -45, w: 15, h: 12, d: 28, color: '#e2d9c9' },
@@ -220,15 +220,43 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           [-2.4, -1.2, 0, 1.2, 2.4].map((ox, j) => (
             <mesh
               key={`cw-${cx}-${j}`}
-              position={[cx + ox, 0.032, 117.4]}
+              position={[cx + ox, 0.032, cx === -18 ? 120 : 117.4]}
               rotation={[-Math.PI / 2, 0, 0]}
               receiveShadow={receiveShad}
             >
-              <planeGeometry args={[0.55, 2.4]} />
+              <planeGeometry args={[0.55, cx === -18 ? 7.8 : 2.4]} />
               <meshStandardMaterial color="#e5e7eb" roughness={0.78} />
             </mesh>
           ))
         )}
+
+      {/* Vỉa hè phía Nam đường Phan Đăng Lưu (đối diện cổng trường) */}
+      <mesh position={[0, 0.034, 127.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[210, 5.0]} />
+        <meshStandardMaterial
+          map={pavingMaps.map}
+          bumpMap={isLow ? undefined : pavingMaps.bumpMap}
+          bumpScale={0.028}
+          color="#cfc9bd"
+          roughness={0.86}
+        />
+      </mesh>
+      {/* Sân vỉa hè lát gạch rộng khu vực Quán Bánh Đa Cua đối diện Cổng B */}
+      <mesh position={[-16.0, 0.037, 130.4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[23.5, 10.6]} />
+        <meshStandardMaterial
+          map={pavingMaps.map}
+          bumpMap={isLow ? undefined : pavingMaps.bumpMap}
+          bumpScale={0.028}
+          color="#d5cfc3"
+          roughness={0.85}
+        />
+      </mesh>
+      {/* Bó vỉa hè phía Nam */}
+      <mesh position={[0, 0.04, 125.12]} receiveShadow={receiveShad}>
+        <boxGeometry args={[210, 0.08, 0.24]} />
+        <meshStandardMaterial color="#b5afa3" roughness={0.86} />
+      </mesh>
 
       {/* Đường Đại Hồng Môn (West perimeter) */}
       <mesh position={[-76, 0.02, -4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>

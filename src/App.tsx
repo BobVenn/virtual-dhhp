@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { CampusScene } from './components/three/CampusScene';
-import { CanteenMenuModal } from './components/ui/CanteenMenuModal';
+import { CanteenMenuModal, StallServingMode } from './components/ui/CanteenMenuModal';
 import { CommunityChat } from './components/ui/CommunityChat';
 import { GameHUD } from './components/ui/GameHUD';
 import { GuestbookModal } from './components/ui/GuestbookModal';
@@ -23,6 +23,11 @@ import {
 } from './data/campusData';
 import { GUESTBOOK_HOTSPOTS } from './data/guestbook';
 import {
+  BANH_DA_CUA_MENU_ITEMS,
+  BANH_DA_CUA_SEAT_PREFIX,
+  BANH_DA_CUA_VENDOR_ID,
+} from './data/banhDaCuaStall';
+import {
   CanteenMenuItem,
   INTERACTABLE_BY_ID,
   TV_CHANNELS,
@@ -42,6 +47,7 @@ import { multiplayerClient } from './services/multiplayerService';
 import {
   CampusMemory,
   ChatMessage,
+  DiningOrderState,
   EmoteType,
   FacultyId,
   FootballHUDState,
@@ -161,6 +167,8 @@ export default function App() {
   const [energy, setEnergy] = useState<number>(() => savedProgress?.energy ?? 72);
   const [energyFlashAt, setEnergyFlashAt] = useState<number>(0);
   const [heldItem, setHeldItem] = useState<HeldItemType | null>(null);
+  const [diningOrder, setDiningOrder] = useState<DiningOrderState | null>(null);
+  const [diningWaitSeconds, setDiningWaitSeconds] = useState<number>(0);
   const [hudNotice, setHudNotice] = useState<{
     id: number;
     text: string;
@@ -266,8 +274,16 @@ export default function App() {
   const localActivity: NonNullable<RemotePlayerState['activity']> = seatedInteractable
     ? seatedInteractable.kind === 'fitness_equipment'
       ? seatedInteractable.exerciseType ?? 'seated'
+      : seatedInteractable.id.startsWith(BANH_DA_CUA_SEAT_PREFIX) &&
+        diningOrder?.status === 'eating'
+      ? 'eating'
       : 'seated'
     : 'idle';
+  const localDiningDish: HeldItemType | null =
+    seatedInteractable?.id.startsWith(BANH_DA_CUA_SEAT_PREFIX) &&
+    diningOrder?.status === 'eating'
+      ? diningOrder.dishId
+      : null;
 
   const latestSyncMetaRef = useRef({
     name: profile.name,
@@ -278,6 +294,8 @@ export default function App() {
     isFlying,
     seatId: localSeatId,
     activity: localActivity,
+    heldItem,
+    diningDish: localDiningDish,
   });
   latestSyncMetaRef.current = {
     name: profile.name,
@@ -288,6 +306,8 @@ export default function App() {
     isFlying,
     seatId: localSeatId,
     activity: localActivity,
+    heldItem,
+    diningDish: localDiningDish,
   };
   const lastChatSentAtRef = useRef<number>(0);
   const localBubbleTimerRef = useRef<number | null>(null);
@@ -350,6 +370,8 @@ export default function App() {
         isFlying: meta.isFlying,
         seatId: meta.seatId,
         activity: meta.activity,
+        heldItem: meta.heldItem,
+        diningDish: meta.diningDish,
       },
       {
         onStatusChange: setMultiplayerStatus,
@@ -382,6 +404,8 @@ export default function App() {
         isFlying: m.isFlying,
         seatId: m.seatId,
         activity: m.activity,
+        heldItem: m.heldItem,
+        diningDish: m.diningDish,
       });
     }, 100);
 
@@ -391,7 +415,7 @@ export default function App() {
     };
   }, [isInWorldSession]);
 
-  // Immediate sync when outfit, gender, name, classGroup, faculty, seat/workout, or flight state changes
+  // Immediate sync when outfit, gender, name, classGroup, faculty, seat/workout, food, or flight state changes
   useEffect(() => {
     if (!isInWorldSession) return;
     const p = playerPosRef.current;
@@ -408,11 +432,15 @@ export default function App() {
       isFlying,
       seatId: localSeatId,
       activity: localActivity,
+      heldItem,
+      diningDish: localDiningDish,
     });
   }, [
+    heldItem,
     isFlying,
     isInWorldSession,
     localActivity,
+    localDiningDish,
     localSeatId,
     profile.classGroup,
     profile.facultyId,
@@ -683,8 +711,80 @@ export default function App() {
   }, []);
 
   const handleStandUp = useCallback(() => {
+    if (
+      seatedInteractable?.id.startsWith(BANH_DA_CUA_SEAT_PREFIX) &&
+      diningOrder &&
+      (diningOrder.status === 'eating' || diningOrder.status === 'waiting_15s')
+    ) {
+      const wasEating = diningOrder.status === 'eating';
+      setDiningOrder(null);
+      setDiningWaitSeconds(0);
+      setSeatedInteractable(null);
+      showNotice(
+        wasEating
+          ? 'Đã ăn xong · Cảm ơn quý khách đã ghé Quán Bánh Đa Cua!'
+          : 'Đã rời vị trí bàn ăn.',
+        'info'
+      );
+      return;
+    }
     setSeatedInteractable(null);
-  }, []);
+  }, [diningOrder, seatedInteractable, showNotice]);
+
+  const handleOpenSeatOrderMenu = useCallback(() => {
+    if (!seatedInteractable?.id.startsWith(BANH_DA_CUA_SEAT_PREFIX)) return;
+    playUiClick(settings.soundEnabled);
+    setActiveCanteenInteractable(
+      INTERACTABLE_BY_ID.get(BANH_DA_CUA_VENDOR_ID) ?? seatedInteractable
+    );
+    setGamePhase('canteen_menu');
+  }, [seatedInteractable, settings.soundEnabled]);
+
+  useEffect(() => {
+    if (!diningOrder || diningOrder.status !== 'waiting_15s') {
+      setDiningWaitSeconds(0);
+      return;
+    }
+
+    const tick = () => {
+      const remainingMs = diningOrder.readyAt - Date.now();
+      const secs = Math.max(0, Math.ceil(remainingMs / 1000));
+      setDiningWaitSeconds(secs);
+
+      if (
+        remainingMs <= 0 &&
+        seatedInteractable &&
+        seatedInteractable.id.startsWith(BANH_DA_CUA_SEAT_PREFIX)
+      ) {
+        const dishInfo = BANH_DA_CUA_MENU_ITEMS.find(
+          (i) => i.id === diningOrder.dishId
+        );
+        if (dishInfo) {
+          setEnergy((prev) => Math.min(100, prev + dishInfo.energyRestore));
+          setEnergyFlashAt(Date.now());
+          setPurchasedItems((prev) =>
+            prev.includes(dishInfo.id) ? prev : [...prev, dishInfo.id]
+          );
+          setTotalPurchases((prev) => prev + 1);
+          playInspectChime(settings.soundEnabled, true);
+          showNotice(
+            `Cô bán hàng đã bưng ${dishInfo.name} ra bàn (+${dishInfo.energyRestore} Năng lượng)! Khi dùng xong ấn "Ăn xong".`,
+            'energy'
+          );
+        }
+        setDiningOrder({
+          dishId: diningOrder.dishId,
+          status: 'eating',
+          readyAt: Date.now(),
+          seatId: seatedInteractable.id,
+        });
+      }
+    };
+
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [diningOrder, seatedInteractable, settings.soundEnabled, showNotice]);
 
   const handleRewardEnergy = useCallback(
     (amount: number, message: string) => {
@@ -697,7 +797,61 @@ export default function App() {
   );
 
   const handleBuyCanteenItem = useCallback(
-    (item: CanteenMenuItem) => {
+    (item: CanteenMenuItem, servingMode?: StallServingMode) => {
+      const isBanhDaCuaOrder =
+        activeCanteenInteractable?.id === BANH_DA_CUA_VENDOR_ID ||
+        Boolean(seatedInteractable?.id.startsWith(BANH_DA_CUA_SEAT_PREFIX));
+
+      if (isBanhDaCuaOrder) {
+        if (heldItemTimerRef.current !== null) {
+          window.clearTimeout(heldItemTimerRef.current);
+          heldItemTimerRef.current = null;
+        }
+
+        if (servingMode === 'wait_15s') {
+          setHeldItem(null);
+          const alreadySeated = seatedInteractable?.id.startsWith(BANH_DA_CUA_SEAT_PREFIX)
+            ? seatedInteractable.id
+            : undefined;
+          setDiningOrder({
+            dishId: item.id,
+            status: 'waiting_15s',
+            readyAt: Date.now() + 15_000,
+            seatId: alreadySeated,
+          });
+          setDiningWaitSeconds(15);
+          playUiClick(settings.soundEnabled);
+          showNotice(
+            alreadySeated
+              ? `Đã gọi ${item.name}! Cô sẽ mang ra bàn sau 15 giây.`
+              : `Đã gọi ${item.name}! Hãy chọn 1 ghế trống trên vỉa hè, cô sẽ mang ra sau 15 giây.`,
+            'info'
+          );
+        } else {
+          setHeldItem(item.id);
+          setDiningOrder({
+            dishId: item.id,
+            status: 'carrying',
+            readyAt: Date.now(),
+          });
+          heldItemTimerRef.current = window.setTimeout(() => {
+            setHeldItem(null);
+            setDiningOrder((prev) => (prev?.status === 'carrying' ? null : prev));
+            heldItemTimerRef.current = null;
+          }, 180_000);
+          playInspectChime(settings.soundEnabled, true);
+          showNotice(
+            `Cô đã múc xong ${item.name}! Hãy bưng ra bàn vỉa hè và bấm [E] để ngồi ăn.`,
+            'energy'
+          );
+        }
+
+        setActiveCanteenInteractable(null);
+        setGamePhase('playing');
+        return;
+      }
+
+      setDiningOrder(null);
       setEnergy((prev) => Math.min(100, prev + item.energyRestore));
       setEnergyFlashAt(Date.now());
       setHeldItem(item.id);
@@ -735,7 +889,13 @@ export default function App() {
       setActiveCanteenInteractable(null);
       setGamePhase('playing');
     },
-    [questStep, settings.soundEnabled, showNotice]
+    [
+      activeCanteenInteractable,
+      questStep,
+      seatedInteractable,
+      settings.soundEnabled,
+      showNotice,
+    ]
   );
 
   const handleLibraryChallengeComplete = useCallback(() => {
@@ -758,6 +918,8 @@ export default function App() {
     setQuestElapsedSeconds(0);
     questStartMsRef.current = Date.now();
     setSeatedInteractable(null);
+    setDiningOrder(null);
+    setDiningWaitSeconds(0);
     setHeldItem(null);
     setIsFlying(false);
     setInspectingId(null);
@@ -811,7 +973,7 @@ export default function App() {
 
     if (gamePhase === 'playing' && seatedInteractable) {
       playUiClick(settings.soundEnabled);
-      setSeatedInteractable(null);
+      handleStandUp();
       return;
     }
 
@@ -852,6 +1014,90 @@ export default function App() {
             return;
           }
           setSeatedInteractable(nearbyInteractable);
+
+          if (nearbyInteractable.id.startsWith(BANH_DA_CUA_SEAT_PREFIX)) {
+            if (diningOrder?.status === 'carrying') {
+              const dishInfo = BANH_DA_CUA_MENU_ITEMS.find(
+                (i) => i.id === diningOrder.dishId
+              );
+              if (heldItemTimerRef.current !== null) {
+                window.clearTimeout(heldItemTimerRef.current);
+                heldItemTimerRef.current = null;
+              }
+              setHeldItem(null);
+              setDiningOrder({
+                dishId: diningOrder.dishId,
+                status: 'eating',
+                readyAt: Date.now(),
+                seatId: nearbyInteractable.id,
+              });
+              if (dishInfo) {
+                setEnergy((prev) => Math.min(100, prev + dishInfo.energyRestore));
+                setEnergyFlashAt(Date.now());
+                setPurchasedItems((prev) =>
+                  prev.includes(dishInfo.id) ? prev : [...prev, dishInfo.id]
+                );
+                setTotalPurchases((prev) => prev + 1);
+              }
+              playInspectChime(settings.soundEnabled, true);
+              showNotice(
+                dishInfo
+                  ? `Đã đặt bát ${dishInfo.name} lên bàn (+${dishInfo.energyRestore} Năng lượng)! Khi dùng xong hãy ấn "Ăn xong".`
+                  : 'Đã ngồi vào bàn ăn! Khi dùng xong hãy ấn "Ăn xong".',
+                'energy'
+              );
+              return;
+            }
+
+            if (diningOrder?.status === 'waiting_15s') {
+              const dishInfo = BANH_DA_CUA_MENU_ITEMS.find(
+                (i) => i.id === diningOrder.dishId
+              );
+              if (Date.now() >= diningOrder.readyAt) {
+                setDiningOrder({
+                  dishId: diningOrder.dishId,
+                  status: 'eating',
+                  readyAt: Date.now(),
+                  seatId: nearbyInteractable.id,
+                });
+                if (dishInfo) {
+                  setEnergy((prev) => Math.min(100, prev + dishInfo.energyRestore));
+                  setEnergyFlashAt(Date.now());
+                  setPurchasedItems((prev) =>
+                    prev.includes(dishInfo.id) ? prev : [...prev, dishInfo.id]
+                  );
+                  setTotalPurchases((prev) => prev + 1);
+                }
+                playInspectChime(settings.soundEnabled, true);
+                showNotice(
+                  dishInfo
+                    ? `Cô đã mang ${dishInfo.name} ra bàn (+${dishInfo.energyRestore} Năng lượng)! Chúc ngon miệng!`
+                    : 'Cô đã mang món ra bàn! Chúc ngon miệng!',
+                  'energy'
+                );
+              } else {
+                setDiningOrder({
+                  ...diningOrder,
+                  seatId: nearbyInteractable.id,
+                });
+                playUiClick(settings.soundEnabled);
+                showNotice(
+                  dishInfo
+                    ? `Đang ngồi chờ cô mang ${dishInfo.name} ra...`
+                    : 'Đang ngồi chờ cô mang món ra...',
+                  'info'
+                );
+              }
+              return;
+            }
+
+            playUiClick(settings.soundEnabled);
+            showNotice(
+              'Đang ngồi bàn vỉa hè Quán Bánh Đa Cua · Bạn có thể bấm "Gọi món (15s)" ngay tại chỗ!',
+              'info'
+            );
+            return;
+          }
 
           // Quest 4: Sit in an empty chair inside Model Classroom A1
           if (questStep === 4 && nearbyInteractable.id.startsWith('bld-a1-seat-')) {
@@ -939,7 +1185,9 @@ export default function App() {
       }
     }
   }, [
+    diningOrder,
     gamePhase,
+    handleStandUp,
     isFlying,
     markVisited,
     nearbyGuestbookId,
@@ -1278,6 +1526,7 @@ export default function App() {
       playUiClick(settings.soundEnabled);
       setIsFlying(false);
       setSeatedInteractable(null);
+      setDiningOrder((prev) => (prev?.status === 'eating' ? null : prev));
       teleportTargetRef.current = [...landmark.spawnFocusPosition];
       setInspectingId(null);
       setChattingNpcId(null);
@@ -1294,6 +1543,7 @@ export default function App() {
     (friend: RemotePlayerState) => {
       playUiClick(settings.soundEnabled);
       setSeatedInteractable(null);
+      setDiningOrder((prev) => (prev?.status === 'eating' ? null : prev));
       setIsFlying(friend.y > 4.0);
       const tx = THREE.MathUtils.clamp(
         friend.x + 1.4,
@@ -1522,7 +1772,14 @@ export default function App() {
         nearbyLandmarkId={nearbyLandmarkId}
         nearbyNpcId={nearbyNpcId}
         nearbyGuestbookId={nearbyGuestbookId}
+        nearbyInteractableId={nearbyInteractableId}
         seatedInteractable={seatedInteractable}
+        preventMoveStandUp={Boolean(
+          seatedInteractable?.id.startsWith(BANH_DA_CUA_SEAT_PREFIX) &&
+            diningOrder &&
+            (diningOrder.status === 'eating' || diningOrder.status === 'waiting_15s')
+        )}
+        diningOrder={diningOrder}
         occupiedSeatIds={occupiedSeatIds}
         heldItem={heldItem}
         energyFlashAt={energyFlashAt}
@@ -1596,6 +1853,8 @@ export default function App() {
           nearbyGuestbook={nearbyGuestbook}
           nearbyInteractable={effectiveNearbyInteractable}
           seatedInteractable={seatedInteractable}
+          diningOrder={diningOrder}
+          diningWaitSeconds={diningWaitSeconds}
           interiorLocation={interiorLocation}
           visitedIds={visitedIds}
           playerPosRef={playerPosRef}
@@ -1608,6 +1867,8 @@ export default function App() {
           showStatusPanel={showStatusPanel}
           onInspect={handleInteract}
           onStandUp={handleStandUp}
+          onOpenSeatOrderMenu={handleOpenSeatOrderMenu}
+          onFinishEating={handleStandUp}
           onToggleFly={handleToggleFly}
           onReturnToGate={handleReturnToGate}
           onPause={handlePause}
@@ -1706,6 +1967,10 @@ export default function App() {
           visible={showTouchControls && !photoMode}
           isFlying={isFlying}
           isSeated={Boolean(seatedInteractable)}
+          isEating={Boolean(
+            seatedInteractable?.id.startsWith(BANH_DA_CUA_SEAT_PREFIX) &&
+              diningOrder?.status === 'eating'
+          )}
           hasInteractTarget={hasInteractTarget}
           interactHintLabel={interactHintLabel}
           nearBall={footballHUD.nearBall}
@@ -1760,9 +2025,13 @@ export default function App() {
 
       {gamePhase === 'canteen_menu' && activeCanteenInteractable && (
         <CanteenMenuModal
+          interactableId={activeCanteenInteractable.id}
           buildingTitle={activeCanteenInteractable.title}
           energy={energy}
           questStep={questStep}
+          isSeatedAtSidewalk={Boolean(
+            seatedInteractable?.id.startsWith(BANH_DA_CUA_SEAT_PREFIX)
+          )}
           onBuyItem={handleBuyCanteenItem}
           onClose={() => {
             playUiClick(settings.soundEnabled);

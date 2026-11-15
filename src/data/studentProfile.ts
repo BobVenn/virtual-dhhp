@@ -258,9 +258,20 @@ export function loadSavedProgress(): SavedProgressData | null {
       ? parsed.visitedIds.filter((id): id is string => typeof id === 'string')
       : [];
 
+    const validFoodIds = new Set<HeldItemType>([
+      'banh_mi',
+      'tra_cuc',
+      'com_suat',
+      'nuoc_mia',
+      'banh_da_cua',
+      'pho_tai',
+      'bun_ca',
+      'mien_tron',
+      'tra_da',
+    ]);
     const purchasedItems = Array.isArray(parsed.purchasedItems)
       ? (parsed.purchasedItems.filter((id) =>
-          id === 'banh_mi' || id === 'tra_cuc' || id === 'com_suat' || id === 'nuoc_mia'
+          validFoodIds.has(id as HeldItemType)
         ) as HeldItemType[])
       : [];
 

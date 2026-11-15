@@ -37,6 +37,7 @@ import {
   FootballSyncState,
   GenderType,
   GuestbookEntry,
+  HeldItemType,
   MultiplayerStatus,
   OutfitType,
   RemotePlayerState,
@@ -111,7 +112,9 @@ export interface LocalSyncPayload {
   yaw: number;
   isFlying: boolean;
   seatId?: string;
-  activity?: 'idle' | 'seated' | import('../types/campus').ExerciseEquipmentType;
+  activity?: 'idle' | 'seated' | 'eating' | import('../types/campus').ExerciseEquipmentType;
+  heldItem?: HeldItemType | null;
+  diningDish?: HeldItemType | null;
 }
 
 export interface MultiplayerCallbacks {
@@ -148,6 +151,7 @@ type PlayerActivityType = NonNullable<LocalSyncPayload['activity']>;
 const VALID_ACTIVITIES = new Set<PlayerActivityType>([
   'idle',
   'seated',
+  'eating',
   'air_walker',
   'exercise_bike',
   'waist_twister',
@@ -158,6 +162,24 @@ function normalizeActivity(raw: unknown): PlayerActivityType {
   return typeof raw === 'string' && VALID_ACTIVITIES.has(raw as PlayerActivityType)
     ? (raw as PlayerActivityType)
     : 'idle';
+}
+
+const VALID_HELD_ITEMS = new Set<HeldItemType>([
+  'banh_mi',
+  'tra_cuc',
+  'com_suat',
+  'nuoc_mia',
+  'banh_da_cua',
+  'pho_tai',
+  'bun_ca',
+  'mien_tron',
+  'tra_da',
+]);
+
+function normalizeHeldItem(raw: unknown): HeldItemType | null {
+  return typeof raw === 'string' && VALID_HELD_ITEMS.has(raw as HeldItemType)
+    ? (raw as HeldItemType)
+    : null;
 }
 
 export class CampusMultiplayerClient {
@@ -370,6 +392,8 @@ export class CampusMultiplayerClient {
                   ? raw.seatId.trim().slice(0, 64)
                   : undefined,
               activity: normalizeActivity(raw.activity),
+              heldItem: normalizeHeldItem(raw.heldItem),
+              diningDish: normalizeHeldItem(raw.diningDish),
               updatedAt: updatedAt || now,
               chatMessage: activeBubbleText,
               chatAt: activeBubbleAt,
@@ -456,7 +480,9 @@ export class CampusMultiplayerClient {
     const classStr = (payload.classGroup ?? '').trim().slice(0, 24);
     const seatIdStr = (payload.seatId ?? '').trim().slice(0, 64);
     const activityStr = payload.activity ?? 'idle';
-    const sig = `${rx}|${ry}|${rz}|${ryaw}|${payload.isFlying ? 1 : 0}|${seatIdStr}|${activityStr}|${payload.gender}|${payload.outfit}|${payload.facultyId}|${payload.name}|${classStr}`;
+    const heldItemStr = payload.heldItem ?? '';
+    const diningDishStr = payload.diningDish ?? '';
+    const sig = `${rx}|${ry}|${rz}|${ryaw}|${payload.isFlying ? 1 : 0}|${seatIdStr}|${activityStr}|${heldItemStr}|${diningDishStr}|${payload.gender}|${payload.outfit}|${payload.facultyId}|${payload.name}|${classStr}`;
 
     const now = Date.now();
     if (!force && sig === this.lastSyncedSignature && now - this.lastSyncAt < 15_000) {
@@ -478,6 +504,8 @@ export class CampusMultiplayerClient {
       isFlying: payload.isFlying,
       seatId: seatIdStr,
       activity: activityStr,
+      heldItem: heldItemStr,
+      diningDish: diningDishStr,
       updatedAt: now,
     };
 

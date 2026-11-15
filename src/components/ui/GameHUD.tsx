@@ -37,10 +37,15 @@ import {
 } from 'lucide-react';
 import * as THREE from 'three';
 import { LANDMARKS } from '../../data/campusData';
+import {
+  BANH_DA_CUA_MENU_ITEMS,
+  BANH_DA_CUA_SEAT_PREFIX,
+} from '../../data/banhDaCuaStall';
 import { CANTEEN_MENU_ITEMS } from '../../data/interactables';
 import { CampusNpcDef } from '../../data/npcs';
 import { ACHIEVEMENT_BADGES, UNIFORM_OUTFITS } from '../../data/studentProfile';
 import {
+  DiningOrderState,
   EmoteType,
   FootballHUDState,
   GameSettings,
@@ -79,6 +84,8 @@ interface GameHUDProps {
   nearbyGuestbook: GuestbookHotspot | null;
   nearbyInteractable: WorldInteractable | null;
   seatedInteractable: WorldInteractable | null;
+  diningOrder?: DiningOrderState | null;
+  diningWaitSeconds?: number;
   interiorLocation: InteriorLocationState;
   visitedIds: Set<string>;
   playerPosRef: MutableRefObject<THREE.Vector3>;
@@ -91,6 +98,8 @@ interface GameHUDProps {
   showStatusPanel: boolean;
   onInspect: () => void;
   onStandUp: () => void;
+  onOpenSeatOrderMenu?: () => void;
+  onFinishEating?: () => void;
   onToggleFly: () => void;
   onReturnToGate: () => void;
   onPause: () => void;
@@ -141,6 +150,8 @@ export function GameHUD({
   nearbyGuestbook,
   nearbyInteractable,
   seatedInteractable,
+  diningOrder = null,
+  diningWaitSeconds = 0,
   interiorLocation,
   visitedIds,
   playerPosRef,
@@ -153,6 +164,8 @@ export function GameHUD({
   showStatusPanel,
   onInspect,
   onStandUp,
+  onOpenSeatOrderMenu,
+  onFinishEating,
   onToggleFly,
   onReturnToGate,
   onPause,
@@ -234,7 +247,14 @@ export function GameHUD({
       ? nearbyLandmark
       : null;
 
-  const heldItemInfo = heldItem ? CANTEEN_MENU_ITEMS.find((i) => i.id === heldItem) : null;
+  const allFoodItems = [...CANTEEN_MENU_ITEMS, ...BANH_DA_CUA_MENU_ITEMS];
+  const heldItemInfo = heldItem ? allFoodItems.find((i) => i.id === heldItem) : null;
+  const diningDishInfo = diningOrder
+    ? allFoodItems.find((i) => i.id === diningOrder.dishId) ?? null
+    : null;
+  const isSidewalkDiningSeat = Boolean(
+    seatedInteractable?.id.startsWith(BANH_DA_CUA_SEAT_PREFIX)
+  );
   const currentOutfitInfo =
     UNIFORM_OUTFITS.find((o) => o.id === studentProfile.outfit) ?? UNIFORM_OUTFITS[0];
 
@@ -290,7 +310,77 @@ export function GameHUD({
             </button>
           )}
 
-          {seatedInteractable && (
+          {!seatedInteractable && diningOrder?.status === 'carrying' && diningDishInfo && (
+            <div className="pointer-events-none mt-2 px-3 py-1.5 rounded-xl bg-amber-950/90 text-amber-100 border border-amber-400/60 shadow-lg text-[11px] sm:text-xs font-medium">
+              Đang bưng <strong>{diningDishInfo.name}</strong> · Lại ghế trống trên vỉa hè bấm{' '}
+              <strong className="text-amber-300">[E]</strong> để ngồi ăn
+            </div>
+          )}
+
+          {!seatedInteractable && diningOrder?.status === 'waiting_15s' && diningDishInfo && (
+            <div className="pointer-events-none mt-2 px-3 py-1.5 rounded-xl bg-sky-950/90 text-sky-100 border border-sky-400/60 shadow-lg text-[11px] sm:text-xs font-medium">
+              Cô đang làm <strong>{diningDishInfo.name}</strong> ({diningWaitSeconds}s) · Chọn ghế trống trên vỉa hè bấm{' '}
+              <strong className="text-sky-300">[E]</strong> để ngồi chờ!
+            </div>
+          )}
+
+          {seatedInteractable && isSidewalkDiningSeat ? (
+            <div className="pointer-events-auto mt-4 sm:mt-5 max-w-[90vw] flex flex-wrap items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-slate-950/92 text-white border border-amber-400/60 shadow-2xl">
+              {diningOrder?.status === 'eating' && diningDishInfo ? (
+                <>
+                  <UtensilsCrossed className="w-4 h-4 text-amber-300 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-semibold">
+                    Đang thưởng thức <strong className="text-amber-300">{diningDishInfo.name}</strong>!
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onFinishEating ?? onStandUp}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer transition-colors shadow"
+                  >
+                    Ăn xong (Rời vị trí · E)
+                  </button>
+                </>
+              ) : diningOrder?.status === 'waiting_15s' && diningDishInfo ? (
+                <>
+                  <UtensilsCrossed className="w-4 h-4 text-sky-300 shrink-0 animate-pulse" />
+                  <span className="text-[11px] sm:text-xs font-semibold">
+                    Cô đang làm <strong>{diningDishInfo.name}</strong> · Mang ra sau{' '}
+                    <strong className="text-amber-300 tabular-nums">{diningWaitSeconds}s</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onStandUp}
+                    className="px-2.5 py-1 rounded-lg bg-white/12 hover:bg-white/22 text-slate-200 text-[11px] font-semibold cursor-pointer transition-colors"
+                  >
+                    Hủy / Rời chỗ (E)
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Armchair className="w-4 h-4 text-emerald-300 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-semibold">
+                    Đang ngồi bàn vỉa hè Quán Bánh Đa Cua
+                  </span>
+                  {onOpenSeatOrderMenu && (
+                    <button
+                      type="button"
+                      onClick={onOpenSeatOrderMenu}
+                      className="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-bold cursor-pointer transition-colors"
+                    >
+                      Gọi món (15s)
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onStandUp}
+                    className="px-2.5 py-1 rounded-lg bg-white/12 hover:bg-white/22 text-slate-200 text-[11px] font-semibold cursor-pointer transition-colors"
+                  >
+                    Đứng dậy (E)
+                  </button>
+                </>
+              )}
+            </div>
+          ) : seatedInteractable ? (
             <button
               onClick={onStandUp}
               className="pointer-events-auto mt-4 sm:mt-5 max-w-[85vw] flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl bg-emerald-950/92 text-white border border-emerald-400/60 shadow-2xl hover:bg-emerald-900 transition-all cursor-pointer"
@@ -318,7 +408,7 @@ export function GameHUD({
                 </span>
               </div>
             </button>
-          )}
+          ) : null}
         </div>
       )}
 
