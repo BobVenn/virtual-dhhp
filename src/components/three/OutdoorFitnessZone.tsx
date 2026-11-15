@@ -38,9 +38,12 @@ function AirWalkerModel({
 
   useFrame((_, dt) => {
     if (!leftSwingRef.current || !rightSwingRef.current) return;
-    const isActive = WORKOUT_RUNTIME.activeId === station.id;
-    const targetL = isActive ? Math.sin(WORKOUT_RUNTIME.phase) * 0.44 : 0;
-    const targetR = isActive ? -Math.sin(WORKOUT_RUNTIME.phase) * 0.44 : 0;
+    const isLocal = WORKOUT_RUNTIME.activeId === station.id;
+    const isRemote = !isLocal && WORKOUT_RUNTIME.remoteActiveIds.has(station.id);
+    const phase = isLocal ? WORKOUT_RUNTIME.phase : performance.now() * 0.0044;
+    const isActive = isLocal || isRemote;
+    const targetL = isActive ? Math.sin(phase) * 0.44 : 0;
+    const targetR = isActive ? -Math.sin(phase) * 0.44 : 0;
     leftSwingRef.current.rotation.x = THREE.MathUtils.damp(
       leftSwingRef.current.rotation.x,
       targetL,
@@ -152,13 +155,16 @@ function ExerciseBikeModel({
   const flywheelRef = useRef<THREE.Mesh>(null);
 
   useFrame((_, dt) => {
-    const isActive = WORKOUT_RUNTIME.activeId === station.id;
+    const isLocal = WORKOUT_RUNTIME.activeId === station.id;
+    const isRemote = !isLocal && WORKOUT_RUNTIME.remoteActiveIds.has(station.id);
+    const isActive = isLocal || isRemote;
+    const phase = isLocal ? WORKOUT_RUNTIME.phase : performance.now() * 0.0052;
     if (!crankRef.current || !leftPedalRef.current || !rightPedalRef.current) return;
 
     if (isActive) {
-      crankRef.current.rotation.x = -WORKOUT_RUNTIME.phase;
-      leftPedalRef.current.rotation.x = WORKOUT_RUNTIME.phase;
-      rightPedalRef.current.rotation.x = WORKOUT_RUNTIME.phase;
+      crankRef.current.rotation.x = -phase;
+      leftPedalRef.current.rotation.x = phase;
+      rightPedalRef.current.rotation.x = phase;
       if (flywheelRef.current) {
         flywheelRef.current.rotation.z -= dt * 9.5;
       }
@@ -260,18 +266,27 @@ function WaistTwisterModel({
   fMats: FitnessMaterials;
   castShad: boolean;
 }) {
-  const frontDiscRef = useRef<THREE.Group>(null);
+  const discRefs = useRef<(THREE.Group | null)[]>([null, null, null]);
+  const slotIds = useMemo(
+    () => [station.id, `${station.id}-2`, `${station.id}-3`],
+    [station.id]
+  );
 
   useFrame((_, dt) => {
-    if (!frontDiscRef.current) return;
-    const isActive = WORKOUT_RUNTIME.activeId === station.id;
-    const targetRot = isActive ? Math.sin(WORKOUT_RUNTIME.phase) * 0.72 : 0;
-    frontDiscRef.current.rotation.y = THREE.MathUtils.damp(
-      frontDiscRef.current.rotation.y,
-      targetRot,
-      14,
-      dt
-    );
+    const remotePhase = performance.now() * 0.0044;
+    for (let i = 0; i < 3; i++) {
+      const disc = discRefs.current[i];
+      if (!disc) continue;
+      const slotId = slotIds[i];
+      const isLocal = WORKOUT_RUNTIME.activeId === slotId;
+      const isRemote = !isLocal && WORKOUT_RUNTIME.remoteActiveIds.has(slotId);
+      const targetRot = isLocal
+        ? Math.sin(WORKOUT_RUNTIME.phase) * 0.72
+        : isRemote
+        ? Math.sin(remotePhase) * 0.72
+        : 0;
+      disc.rotation.y = THREE.MathUtils.damp(disc.rotation.y, targetRot, 14, dt);
+    }
   });
 
   const angles = [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3];
@@ -299,9 +314,11 @@ function WaistTwisterModel({
           <mesh position={[0, 0.09, 0.38]} material={fMats.yellowSteel} castShadow={castShad}>
             <boxGeometry args={[0.12, 0.05, 0.72]} />
           </mesh>
-          {/* Rotating Turntable Disc (Station 0 spins synced with player) */}
+          {/* Rotating Turntable Disc (All 3 stations spin independently for local or remote players) */}
           <group
-            ref={idx === 0 ? frontDiscRef : undefined}
+            ref={(el) => {
+              discRefs.current[idx] = el;
+            }}
             position={[0, 0.135, 0.72]}
           >
             <mesh material={fMats.blueSteel} castShadow={castShad} receiveShadow={castShad}>
@@ -346,8 +363,11 @@ function ChestPressModel({
 
   useFrame((_, dt) => {
     if (!pressArmRef.current) return;
-    const isActive = WORKOUT_RUNTIME.activeId === station.id;
-    const push = isActive ? (Math.sin(WORKOUT_RUNTIME.phase) + 1) * 0.5 : 0;
+    const isLocal = WORKOUT_RUNTIME.activeId === station.id;
+    const isRemote = !isLocal && WORKOUT_RUNTIME.remoteActiveIds.has(station.id);
+    const isActive = isLocal || isRemote;
+    const phase = isLocal ? WORKOUT_RUNTIME.phase : performance.now() * 0.0044;
+    const push = isActive ? (Math.sin(phase) + 1) * 0.5 : 0;
     const targetRot = -0.1 + push * 0.34;
     pressArmRef.current.rotation.x = THREE.MathUtils.damp(
       pressArmRef.current.rotation.x,

@@ -46,6 +46,7 @@ interface StudentCharacterProps {
   startPreviewFocus: boolean;
   isFlying: boolean;
   seatedInteractable: WorldInteractable | null;
+  occupiedSeatIds: Set<string>;
   heldItem: HeldItemType | null;
   energyFlashAt: number;
   playerPosRef: MutableRefObject<THREE.Vector3>;
@@ -95,6 +96,7 @@ export function StudentCharacter({
   startPreviewFocus,
   isFlying,
   seatedInteractable,
+  occupiedSeatIds,
   heldItem,
   energyFlashAt,
   playerPosRef,
@@ -945,7 +947,10 @@ export function StudentCharacter({
     if (!isFlying && !seatedInteractable) {
       const lookX = -Math.sin(cameraYawRef.current);
       const lookZ = -Math.cos(cameraYawRef.current);
-      let bestScore = Infinity;
+      let bestFreeScore = Infinity;
+      let bestFreeId: string | null = null;
+      let bestAnyScore = Infinity;
+      let bestAnyId: string | null = null;
 
       for (let i = 0; i < CAMPUS_INTERACTABLES.length; i++) {
         const item = CAMPUS_INTERACTABLES[i];
@@ -964,11 +969,19 @@ export function StudentCharacter({
         const inv = dist > 0.001 ? 1 / dist : 0;
         const dot = (dx * lookX + dz * lookZ) * inv;
         const score = dist + dy * 1.6 - dot * 0.45;
-        if (score < bestScore) {
-          bestScore = score;
-          closestInteractableId = item.id;
+        const isOccupied =
+          (item.kind === 'seat' || item.kind === 'fitness_equipment') &&
+          occupiedSeatIds.has(item.id);
+        if (!isOccupied && score < bestFreeScore) {
+          bestFreeScore = score;
+          bestFreeId = item.id;
+        }
+        if (score < bestAnyScore) {
+          bestAnyScore = score;
+          bestAnyId = item.id;
         }
       }
+      closestInteractableId = bestFreeId ?? bestAnyId;
     }
 
     if (closestId !== lastNearbyIdRef.current) {

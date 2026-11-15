@@ -8,13 +8,24 @@ import {
 } from '../../data/inWorldBuildings';
 import { GamePhase, WalkableBuildingDef } from '../../types/campus';
 import { CampusMaterialPalette } from '../../utils/materials';
-import { getChalkboardTexture, getSignTexture } from '../../utils/textures';
+import {
+  getChalkboardTexture,
+  getDoanTnHeaderTexture,
+  getDoanTnSloganTexture,
+  getSignTexture,
+} from '../../utils/textures';
 import { DetailLevel, useNearBuilding } from './BuildingLOD';
 import { BuildingSign } from './BuildingSign';
 import { AcademicClassroomsInterior } from './AcademicClassroomsInterior';
 import { CanteenInterior } from './CanteenInterior';
 import { ModelClassroomInterior } from './ModelClassroomInterior';
+import { TieredLectureHallInterior } from './TieredLectureHallInterior';
 import { isAcademicClassroomRoom } from '../../data/classroomLayout';
+import {
+  getSkybridgeBalconyGaps,
+  isInsideSkybridgeBalconyGap,
+  isLectureHallBuilding,
+} from '../../data/cZoneLayout';
 
 interface WalkableCampusBuildingProps {
   def: WalkableBuildingDef;
@@ -204,7 +215,9 @@ export function WalkableCampusBuilding({
       : mats.stuccoWhite;
 
   const winFrameMat =
-    def.style === 'gdqp_gold'
+    def.style === 'gdqp_gold' ||
+    isLectureHallBuilding(def.id) ||
+    def.id === 'bld-b8'
       ? SHARED_GDQP_DARK_GREEN
       : def.style === 'c5_foreign' || def.id === 'bld-b5'
       ? SHARED_WOOD
@@ -255,6 +268,15 @@ export function WalkableCampusBuilding({
         ? getSignTexture('KỶ LUẬT LÀ SỨC MẠNH QUÂN ĐỘI', '#a82222', '#fef08a')
         : null,
     [def.hasBanners]
+  );
+
+  const doanTnHeaderTex = useMemo(
+    () => (def.id === 'bld-b8' ? getDoanTnHeaderTexture() : null),
+    [def.id]
+  );
+  const doanTnSloganTex = useMemo(
+    () => (def.id === 'bld-b8' ? getDoanTnSloganTexture() : null),
+    [def.id]
   );
 
   const signY = Math.min(WORLD_PLINTH_H + totalHeight - 0.7, Math.max(3.6, totalHeight * 0.54));
@@ -360,47 +382,72 @@ export function WalkableCampusBuilding({
               </mesh>
             )}
 
-            {/* Open Front Balcony Railing / Parapet on Upper Floors (Floors 2+) */}
-            {fIdx > 0 && (
-              <group position={[0, 0, halfD - 0.1]}>
-                {def.style === 'c5_foreign' || def.style === 'white_modern' ? (
-                  <>
-                    {/* Sleek open horizontal bar railings matching image_b440ebfa.png */}
-                    <mesh position={[0, 0.92, 0]} material={mats.metalDark}>
-                      <boxGeometry args={[def.width, 0.06, 0.08]} />
-                    </mesh>
-                    <mesh position={[0, 0.56, 0]} material={mats.metalDark}>
-                      <boxGeometry args={[def.width, 0.04, 0.05]} />
-                    </mesh>
-                    <mesh position={[0, 0.24, 0]} material={mats.metalDark}>
-                      <boxGeometry args={[def.width, 0.04, 0.05]} />
-                    </mesh>
-                    {showDetailed &&
-                      Array.from({ length: Math.min(22, Math.floor(def.width / 1.1)) }).map(
-                        (_, bi, arr) => {
-                          const bx =
-                            -halfW + 0.5 + ((def.width - 1.0) * bi) / Math.max(1, arr.length - 1);
-                          return (
-                            <mesh key={bi} position={[bx, 0.46, 0]} material={mats.metalDark}>
-                              <boxGeometry args={[0.04, 0.9, 0.04]} />
+            {/* Open Front Balcony Railing / Parapet on Upper Floors (Floors 2+, split around skybridge connections) */}
+            {fIdx > 0 && (() => {
+              const gaps = fIdx === 1 ? getSkybridgeBalconyGaps(def.id) : [];
+              const spans: [number, number][] = [];
+              let cursor = -halfW;
+              gaps.forEach((g) => {
+                if (g.minX - cursor > 0.15) spans.push([cursor, g.minX]);
+                cursor = Math.max(cursor, g.maxX);
+              });
+              if (halfW - cursor > 0.15) spans.push([cursor, halfW]);
+
+              const isC8C9Rail = isLectureHallBuilding(def.id);
+              const isModernRail = isC8C9Rail || def.style === 'c5_foreign' || def.style === 'white_modern';
+              const barMat = isC8C9Rail ? mats.stuccoWhite : mats.metalDark;
+
+              return (
+                <group position={[0, 0, halfD - 0.1]}>
+                  {spans.map(([sx1, sx2], sIdx) => {
+                    const segW = sx2 - sx1;
+                    const segCx = (sx1 + sx2) / 2;
+                    return (
+                      <group key={`rail-seg-${sIdx}`} position={[segCx, 0, 0]}>
+                        {isModernRail ? (
+                          <>
+                            {/* Horizontal slatted railings matching C5 & C9 photos */}
+                            <mesh position={[0, 0.92, 0]} material={barMat}>
+                              <boxGeometry args={[segW, 0.06, 0.08]} />
                             </mesh>
-                          );
-                        }
-                      )}
-                  </>
-                ) : (
-                  <>
-                    {/* Classic Vietnamese University lower masonry parapet + upper open rail */}
-                    <mesh position={[0, 0.34, 0]} material={railMat} castShadow={castShad}>
-                      <boxGeometry args={[def.width, 0.68, 0.14]} />
-                    </mesh>
-                    <mesh position={[0, 0.94, 0]} material={mats.stuccoWhite}>
-                      <boxGeometry args={[def.width, 0.07, 0.16]} />
-                    </mesh>
-                  </>
-                )}
-              </group>
-            )}
+                            <mesh position={[0, 0.7, 0]} material={barMat}>
+                              <boxGeometry args={[segW, 0.04, 0.05]} />
+                            </mesh>
+                            <mesh position={[0, 0.48, 0]} material={barMat}>
+                              <boxGeometry args={[segW, 0.04, 0.05]} />
+                            </mesh>
+                            <mesh position={[0, 0.24, 0]} material={barMat}>
+                              <boxGeometry args={[segW, 0.04, 0.05]} />
+                            </mesh>
+                            {showDetailed &&
+                              Array.from({ length: Math.max(2, Math.min(22, Math.floor(segW / 1.05))) }).map(
+                                (_, bi, arr) => {
+                                  const bx =
+                                    -segW / 2 + 0.18 + ((segW - 0.36) * bi) / Math.max(1, arr.length - 1);
+                                  return (
+                                    <mesh key={bi} position={[bx, 0.46, 0]} material={barMat}>
+                                      <boxGeometry args={[0.045, 0.9, 0.045]} />
+                                    </mesh>
+                                  );
+                                }
+                              )}
+                          </>
+                        ) : (
+                          <>
+                            <mesh position={[0, 0.34, 0]} material={railMat} castShadow={castShad}>
+                              <boxGeometry args={[segW, 0.68, 0.14]} />
+                            </mesh>
+                            <mesh position={[0, 0.94, 0]} material={mats.stuccoWhite}>
+                              <boxGeometry args={[segW, 0.07, 0.16]} />
+                            </mesh>
+                          </>
+                        )}
+                      </group>
+                    );
+                  })}
+                </group>
+              );
+            })()}
 
             {/* Crimson horizontal fascia trim strips for B3 & C1–C2 buildings */}
             {def.style === 'b_red_band' && (
@@ -735,18 +782,23 @@ export function WalkableCampusBuilding({
 
       {/* Batched Academic Classrooms Furniture (< 30m LOD, excludes Military/GDQP zone) */}
       {showFurniture && <AcademicClassroomsInterior def={def} castShad={castShad} />}
+      {showFurniture && <TieredLectureHallInterior def={def} castShad={castShad} />}
 
-      {/* 3. Continuous Vertical Colonnade Pillars along Open Front Corridor */}
-      {colXs.map((cx, cIdx) => (
-        <mesh
-          key={`p-${cIdx}`}
-          position={[cx, WORLD_PLINTH_H + totalHeight / 2, halfD - 0.15]}
-          material={def.style === 'gdqp_gold' ? SHARED_GOLD_WALL : mats.stuccoWhite}
-          castShadow={castShad}
-        >
-          <boxGeometry args={[0.32, totalHeight, 0.3]} />
-        </mesh>
-      ))}
+      {/* 3. Continuous Vertical Colonnade Pillars along Open Front Corridor (truncated at Floor 1 if inside Floor 2 skybridge mouth) */}
+      {colXs.map((cx, cIdx) => {
+        const truncateForSkybridge = isInsideSkybridgeBalconyGap(def.id, cx, 0.35);
+        const colH = truncateForSkybridge ? WORLD_FLOOR_H : totalHeight;
+        return (
+          <mesh
+            key={`p-${cIdx}`}
+            position={[cx, WORLD_PLINTH_H + colH / 2, halfD - 0.15]}
+            material={def.style === 'gdqp_gold' ? SHARED_GOLD_WALL : mats.stuccoWhite}
+            castShadow={castShad}
+          >
+            <boxGeometry args={[0.32, colH, 0.3]} />
+          </mesh>
+        );
+      })}
 
       {/* 4. Top Ceiling Slab */}
       <mesh
@@ -843,7 +895,58 @@ export function WalkableCampusBuilding({
       {/* 6. Front Entrance Portico Canopy (Mái sảnh đón tầng 1) */}
       {def.hasFrontPortico && (
         <group position={[0, 0, halfD + 1.15]}>
-          {def.roofType === 'canteen_pitched' ? (
+          {def.id === 'bld-b8' ? (
+            <group>
+              {/* Nền tam cấp sảnh đón Đoàn TN */}
+              <mesh position={[0, 0.12, 0.1]} material={mats.concretePlinth} receiveShadow={castShad}>
+                <boxGeometry args={[9.4, 0.24, 2.2]} />
+              </mesh>
+              {/* 2 Cột gạch đỏ đặc trưng hai bên cổng Đoàn Thanh niên (ảnh thực tế) */}
+              {[-4.85, 4.85].map((bx, bi) => (
+                <group key={`b8-brick-${bi}`} position={[bx, 0, 0.38]}>
+                  <mesh position={[0, 2.25, 0]} material={mats.brickRed} castShadow={castShad}>
+                    <boxGeometry args={[0.72, 4.5, 0.72]} />
+                  </mesh>
+                  <mesh position={[0, 4.58, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                    <boxGeometry args={[0.88, 0.22, 0.88]} />
+                  </mesh>
+                </group>
+              ))}
+              {/* Dầm khẩu hiệu xanh dương "TUỔI TRẺ TRƯỜNG ĐHHP ĐOÀN KẾT - TIÊN PHONG..." */}
+              <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H - 0.14, 0.2]} material={mats.stuccoWhite} castShadow={castShad}>
+                <boxGeometry args={[9.2, 0.68, 0.42]} />
+              </mesh>
+              {doanTnSloganTex && (
+                <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H - 0.14, 0.43]}>
+                  <planeGeometry args={[9.05, 0.62]} />
+                  <meshStandardMaterial map={doanTnSloganTex} roughness={0.44} />
+                </mesh>
+              )}
+              {/* Mái sảnh che phẳng nối từ thân tòa nhà ra dầm khẩu hiệu */}
+              <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + 0.16, -0.45]} material={mats.stuccoWhite} castShadow={castShad}>
+                <boxGeometry args={[9.2, 0.18, 1.85]} />
+              </mesh>
+              {/* Trán tường trắng & đỉnh tam giác "ĐOÀN THANH NIÊN - HỘI SINH VIÊN / TRƯỜNG ĐẠI HỌC HẢI PHÒNG" */}
+              <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + 0.92, 0.2]} material={mats.stuccoWhite} castShadow={castShad}>
+                <boxGeometry args={[6.4, 1.48, 0.34]} />
+              </mesh>
+              <mesh
+                position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + 2.02, 0.2]}
+                rotation={[0, Math.PI / 4, 0]}
+                scale={[1.45, 0.56, 0.22]}
+                material={mats.stuccoWhite}
+                castShadow={castShad}
+              >
+                <coneGeometry args={[3.2, 1.4, 4]} />
+              </mesh>
+              {doanTnHeaderTex && (
+                <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + 0.96, 0.39]}>
+                  <planeGeometry args={[6.15, 1.38]} />
+                  <meshStandardMaterial map={doanTnHeaderTex} roughness={0.4} />
+                </mesh>
+              )}
+            </group>
+          ) : def.roofType === 'canteen_pitched' ? (
             <mesh
               position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H - 0.25, -0.15]}
               rotation={[0.14, 0, 0]}
@@ -887,7 +990,7 @@ export function WalkableCampusBuilding({
           {[-2.2, 2.2].map((px, i) => (
             <mesh
               key={`port-p-${i}`}
-              position={[px, WORLD_PLINTH_H + WORLD_FLOOR_H / 2, 0.65]}
+              position={[px, WORLD_PLINTH_H + WORLD_FLOOR_H / 2, def.id === 'bld-b8' ? 0.22 : 0.65]}
               material={def.style === 'gdqp_gold' ? SHARED_GOLD_WALL : mats.stuccoWhite}
               castShadow={castShad}
             >
@@ -1042,14 +1145,22 @@ export function WalkableCampusBuilding({
       {/* 9. Building Code Plaques (placed cleanly on exterior corners/pillars) */}
       {sides.map((side) => {
         if (side === 'front') {
+          const isC8C9 = isLectureHallBuilding(def.id);
+          const isB8Sign = def.id === 'bld-b8';
           return (
             <BuildingSign
               key={side}
               code={def.code}
               sublabel={def.sublabel}
               position={[
-                def.stairSide === 'center' ? def.width * 0.28 : 0,
-                signY,
+                isC8C9
+                  ? -halfW + 1.35
+                  : isB8Sign
+                  ? halfW - 1.2
+                  : def.stairSide === 'center'
+                  ? def.width * 0.28
+                  : 0,
+                isC8C9 || isB8Sign ? WORLD_PLINTH_H + WORLD_FLOOR_H + 0.56 : signY,
                 halfD + 0.24,
               ]}
               rotationY={0}

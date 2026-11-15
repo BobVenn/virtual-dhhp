@@ -5,6 +5,7 @@ import {
   getAcademicRoomPlan,
   isAcademicClassroomRoom,
 } from '../../data/classroomLayout';
+import { isLectureHallBuilding } from '../../data/cZoneLayout';
 import {
   getBuildingLayout,
   WORLD_FLOOR_H,
@@ -83,7 +84,8 @@ export function AcademicClassroomsInterior({
   castShad,
 }: AcademicClassroomsInteriorProps) {
   const layout = useMemo(() => getBuildingLayout(def), [def]);
-  const tvChannel = useTvChannel(`${def.id}-tv`, 0);
+  const isC8C9 = isLectureHallBuilding(def.id);
+  const tvChannel = useTvChannel(`${def.id}-tv`, isC8C9 ? 1 : 0);
   const tvTex = useMemo(() => getTvChannelTexture(tvChannel, def.code), [tvChannel, def.code]);
   const wbTex = useMemo(() => getWhiteboardTexture(), []);
 
@@ -446,6 +448,25 @@ export function AcademicClassroomsInterior({
         args={[UNIT_BOX, MAT_TUBE_LIGHT, totalRooms * 2]}
         frustumCulled={false}
       />
+
+      {/* Ceiling Projector on C8/C9 Floor 2 */}
+      {isC8C9 &&
+        roomInstances.map(({ floorY, plan }, idx) => (
+          <group
+            key={`c89-proj-${idx}`}
+            position={[plan.frontWallX + 2.8, floorY + WORLD_FLOOR_H - 0.62, plan.tvZ]}
+          >
+            <mesh position={[0, 0.22, 0]} material={MAT_STEEL_FRAME}>
+              <cylinderGeometry args={[0.03, 0.03, 0.44, 6]} />
+            </mesh>
+            <mesh material={MAT_FAN_WHITE}>
+              <boxGeometry args={[0.36, 0.12, 0.32]} />
+            </mesh>
+            <mesh position={[-0.19, -0.01, 0]} material={MAT_TV_FRAME}>
+              <boxGeometry args={[0.05, 0.06, 0.08]} />
+            </mesh>
+          </group>
+        ))}
     </group>
   );
 }

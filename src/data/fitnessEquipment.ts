@@ -99,9 +99,19 @@ export const OUTDOOR_FITNESS_STATIONS: OutdoorFitnessStationDef[] = [
   },
 ];
 
-export const FITNESS_STATION_BY_ID = new Map<string, OutdoorFitnessStationDef>(
-  OUTDOOR_FITNESS_STATIONS.map((s) => [s.id, s])
-);
+const WAIST_TWISTER_ANGLES = [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3] as const;
+
+const waistTwisterStation = OUTDOOR_FITNESS_STATIONS.find((s) => s.id === 'fit-waist-twister');
+
+export const FITNESS_STATION_BY_ID = new Map<string, OutdoorFitnessStationDef>([
+  ...OUTDOOR_FITNESS_STATIONS.map((s) => [s.id, s] as [string, OutdoorFitnessStationDef]),
+  ...(waistTwisterStation
+    ? [
+        ['fit-waist-twister-2', waistTwisterStation] as [string, OutdoorFitnessStationDef],
+        ['fit-waist-twister-3', waistTwisterStation] as [string, OutdoorFitnessStationDef],
+      ]
+    : []),
+]);
 
 export const OUTDOOR_FITNESS_COLLIDERS: CampusCollider[] =
   OUTDOOR_FITNESS_STATIONS.map((s) => ({
@@ -117,33 +127,59 @@ export const OUTDOOR_FITNESS_COLLIDERS: CampusCollider[] =
   }));
 
 export const OUTDOOR_FITNESS_INTERACTABLES: WorldInteractable[] =
-  OUTDOOR_FITNESS_STATIONS.map((s) => ({
-    id: s.id,
-    kind: 'fitness_equipment',
-    exerciseType: s.exerciseType,
-    title: s.title,
-    promptLabel: s.promptLabel,
-    buildingId: 'outdoor-fitness-b8',
-    floorIdx: 0,
-    x: s.x,
-    y: 0,
-    z: s.z,
-    seatPos: localToWorld(
-      s.x,
-      s.z,
-      s.rotationY,
-      s.localSeatPos[0],
-      s.localSeatPos[1],
-      s.localSeatPos[2]
-    ),
-    seatYaw: s.rotationY + s.localSeatYaw,
-  }));
+  OUTDOOR_FITNESS_STATIONS.flatMap((s) => {
+    if (s.id === 'fit-waist-twister') {
+      return WAIST_TWISTER_ANGLES.map((ang, idx) => {
+        const lx = Math.sin(ang) * 0.72;
+        const lz = Math.cos(ang) * 0.72;
+        const worldSeat = localToWorld(s.x, s.z, s.rotationY, lx, 0.16, lz);
+        return {
+          id: idx === 0 ? 'fit-waist-twister' : `fit-waist-twister-${idx + 1}`,
+          kind: 'fitness_equipment' as const,
+          exerciseType: s.exerciseType,
+          title: `${s.title} · Vị trí ${idx + 1}`,
+          promptLabel: `Tập xoay eo (${idx + 1})`,
+          buildingId: 'outdoor-fitness-b8',
+          floorIdx: 0,
+          x: worldSeat[0],
+          y: 0,
+          z: worldSeat[2],
+          seatPos: worldSeat,
+          seatYaw: s.rotationY + ang + Math.PI,
+        };
+      });
+    }
+    return [
+      {
+        id: s.id,
+        kind: 'fitness_equipment' as const,
+        exerciseType: s.exerciseType,
+        title: s.title,
+        promptLabel: s.promptLabel,
+        buildingId: 'outdoor-fitness-b8',
+        floorIdx: 0,
+        x: s.x,
+        y: 0,
+        z: s.z,
+        seatPos: localToWorld(
+          s.x,
+          s.z,
+          s.rotationY,
+          s.localSeatPos[0],
+          s.localSeatPos[1],
+          s.localSeatPos[2]
+        ),
+        seatYaw: s.rotationY + s.localSeatYaw,
+      },
+    ];
+  });
 
 /**
- * Shared frame-synced workout state updated inside StudentCharacter useFrame
+ * Shared frame-synced workout state updated inside StudentCharacter / RemotePlayers
  * and consumed by OutdoorFitnessZone machinery pivots with zero React re-renders.
  */
 export const WORKOUT_RUNTIME = {
   activeId: null as string | null,
   phase: 0,
+  remoteActiveIds: new Set<string>(),
 };

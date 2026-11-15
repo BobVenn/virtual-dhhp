@@ -6,6 +6,7 @@ import { getCampusMaterials } from '../../../utils/materials';
 import { getSignTexture } from '../../../utils/textures';
 import { BuildingLOD } from '../BuildingLOD';
 import { BuildingSign } from '../BuildingSign';
+import { SkybridgesCZone } from '../SkybridgesCZone';
 import { WalkableCampusBuilding } from '../WalkableCampusBuilding';
 import { WalkableLibraryC4 } from '../WalkableLibraryC4';
 
@@ -113,7 +114,7 @@ export function ZoneCWest({ quality, gamePhase, playerPosRef }: ZoneProps) {
             {/* Outdoor student cafe umbrellas outside Căng tin Khu C */}
             {lod !== 'low' &&
               [-2.8, 2.8].map((tz, i) => (
-                <group key={`ctc-tbl-${i}`} position={[-48.6, 0.04, 32.5 + tz]}>
+                <group key={`ctc-tbl-${i}`} position={[-51.4, 0.04, 32.5 + tz]}>
                   <mesh position={[0, 0.38, 0]} material={mats.stuccoCream} castShadow={castShad}>
                     <cylinderGeometry args={[0.62, 0.62, 0.08, 12]} />
                   </mesh>
@@ -198,30 +199,8 @@ export function ZoneCWest({ quality, gamePhase, playerPosRef }: ZoneProps) {
               <BuildingSign code="C6" position={[2.82, 6.6, 0]} rotationY={Math.PI / 2} />
             </group>
 
-            {/* Hành lang có mái ngói đỏ nối C5 ↔ C9 ↔ C8 ↔ C6 (ảnh drone image_3a0c0210.png) */}
-            {[-52.3, -41.7, -31.6].map((wx, idx) => {
-              const span = idx === 0 ? 4.2 : idx === 1 ? 3.6 : 3.8;
-              return (
-                <group key={`c-bridge-${idx}`} position={[wx, 0, 2.0]}>
-                  {[-span * 0.36, span * 0.36].map((px, pi) => (
-                    <group key={`cbp-${pi}`} position={[px, 0, 0]}>
-                      <mesh position={[0, 1.4, -1.0]} material={mats.stuccoWhite} castShadow={castShad}>
-                        <boxGeometry args={[0.2, 2.8, 0.2]} />
-                      </mesh>
-                      <mesh position={[0, 1.4, 1.0]} material={mats.stuccoWhite} castShadow={castShad}>
-                        <boxGeometry args={[0.2, 2.8, 0.2]} />
-                      </mesh>
-                    </group>
-                  ))}
-                  <mesh position={[0, 2.9, 0]} material={mats.stuccoWhite} castShadow={castShad}>
-                    <boxGeometry args={[span, 0.2, 2.3]} />
-                  </mesh>
-                  <mesh position={[0, 3.28, 0]} material={mats.roofRedTile} castShadow={castShad}>
-                    <boxGeometry args={[span + 0.25, 0.56, 2.45]} />
-                  </mesh>
-                </group>
-              );
-            })}
+            {/* Hệ thống hành lang cầu tầng 2 lát gạch nối thông C5 ↔ C9 ↔ C8 ↔ C6 và C3 ↔ C5 */}
+            <SkybridgesCZone mats={mats} castShad={castShad} />
 
             {/* Nhà tròn / Giếng tròn phía Tây Nhà C6 */}
             <group position={[-33.5, 0, -9.5]}>

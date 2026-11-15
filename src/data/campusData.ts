@@ -5,6 +5,7 @@ import {
   TreePlacement,
 } from '../types/campus';
 import { OUTDOOR_FITNESS_COLLIDERS } from './fitnessEquipment';
+import { getSkybridgeStaticColliders } from './cZoneLayout';
 
 export const REFERENCE_MAP_URL = '/assets/aistudio/image_c6631ba9.png';
 export const AERIAL_MAP_URL = '/assets/aistudio/image_cd28afe9.png';
@@ -196,11 +197,11 @@ export const LANDMARKS: LandmarkData[] = [
     departments: ['Căng tin & Giải khát Khu C', 'Sân nghỉ giữa giờ sinh viên C3–C4–C5'],
     zone: 'zone_c_west',
     category: 'Dịch vụ & Sinh viên',
-    position: [-55.5, 0, 32.5],
-    interactPosition: [-48.0, 0, 32.5],
-    interactRadius: 7.5,
-    spawnFocusPosition: [-46.5, 0, 32.5],
-    footprint: { x: -55.5, z: 32.5, width: 8.6, depth: 10.6, color: '#0ea5e9', shortLabel: 'Căng tin C' },
+    position: [-63.0, 0, 32.5],
+    interactPosition: [-50.5, 0, 32.5],
+    interactRadius: 8.5,
+    spawnFocusPosition: [-48.5, 0, 32.5],
+    footprint: { x: -63.0, z: 32.5, width: 7.4, depth: 10.4, color: '#0ea5e9', shortLabel: 'Căng tin C' },
     summary:
       'Căng tin Khu C nằm ngay giữa dãy Nhà C3 và Nhà C5, sát bên cạnh Thư viện Nhà C4. Đây là địa điểm ăn sáng, uống trà đá và nghỉ giải lao quen thuộc của sinh viên học tại các giảng đường Khu C.',
     architectureNote:
@@ -295,9 +296,9 @@ export const LANDMARKS: LandmarkData[] = [
     spawnFocusPosition: [-19.5, 0, 2],
     footprint: { x: -26.2, z: 2, width: 8.0, depth: 30, color: '#b8533e', shortLabel: 'C6' },
     summary:
-      'Nhà C6 chạy dọc theo trục đường chính ở phía Đông cụm C, nổi bật với phần sảnh bán nguyệt nhô ra mặt đường và lối đi mở hướng Tây nối sang hai khối nhà C8, C9 và Nhà C5.',
+      'Nhà C6 chạy dọc theo trục đường chính ở phía Đông cụm C, nổi bật với phần sảnh bán nguyệt nhô ra mặt đường và hành lang cầu tầng 2 lát gạch nối thông sang cụm giảng đường 2 tầng C8, C9, Nhà C5 và Nhà C3.',
     architectureNote:
-      'Dãy nhà 4 tầng hướng Bắc–Nam sơn kem-trắng, mái ngói đỏ, hành lang mở 4 tầng nhìn ra sân C8–C9 và sảnh bán nguyệt hướng Đông theo đúng ảnh flycam.',
+      'Dãy nhà 4 tầng hướng Bắc–Nam sơn kem-trắng, mái ngói đỏ, kết hợp hành lang cầu tầng 2 mở kết nối liên hoàn C3–C5–C9–C8–C6 và giảng đường bậc thang 2 tầng tại C8, C9.',
     photoUrl: '/assets/aistudio/image_09dd6929.png',
     photoCaption: 'Ảnh flycam thực tế cụm Nhà C5, C6, C7 và C8–C9 nhìn từ hướng Tây Nam.',
     needsRealPhoto: false,
@@ -448,9 +449,9 @@ export const LANDMARKS: LandmarkData[] = [
     spawnFocusPosition: [-6, 0, 56],
     footprint: { x: 11, z: 44, width: 22, depth: 24, color: '#d97757', shortLabel: 'B9–B10' },
     summary:
-      'Liền kề phía Đông Bắc Căng tin B8 là Nhà B8 (Đoàn Thanh niên – Hội Sinh viên) và dãy giảng đường B9–B10 4 tầng mái ngói đỏ bố trí thoáng rộng với các lối đi bộ thông sang sân sau. Phía Bắc qua lối rẽ là khu Vườn Sinh Nông và Bãi để xe Ô tô đối diện Nhà C6.',
+      'Liền kề phía Đông Bắc Căng tin B8 là Nhà Đoàn Thanh niên – Hội Sinh viên 2 tầng mái ngói đỏ với cổng cột gạch đỏ, sát bên cạnh là Giảng đường B9 (2 tầng bậc thang như C8–C9) và dãy giảng đường B10 4 tầng bao quanh khoảng sân thoáng rộng.',
     architectureNote:
-      'Gồm Căng tin B8 mặt Tây, nhà B8 2 tầng ở giữa sân, và dãy 4 tầng B9–B10 hành lang mở đi lên được cả 4 tầng.',
+      'Gồm Căng tin B8 mặt Tây, Nhà Đoàn Thanh niên – Hội SV 2 tầng, Giảng đường B9 2 tầng (tầng 1 bậc thang máy chiếu, tầng 2 phòng học), và dãy B10 4 tầng.',
     photoUrl: '/assets/aistudio/image_56eafdd7.png',
     photoCaption: 'Ảnh flycam cụm B8–B9–B10 và Vườn Sinh Nông phía bên phải trục đại lộ.',
     needsRealPhoto: false,
@@ -648,9 +649,9 @@ export const TREE_PLACEMENTS: TreePlacement[] = [
   { id: 'kb-in1', x: -3.5, z: 86.8, scale: 1.02, variant: 'oak', zone: 'zone_b_east' },
   { id: 'kb-in2', x: 4.5, z: 86.2, scale: 1.04, variant: 'maple', zone: 'zone_b_east' },
   { id: 'kb-in3', x: 12.0, z: 87.2, scale: 1.0, variant: 'oak', zone: 'zone_b_east' },
-  { id: 'kb-b8-1', x: -1.5, z: 54.5, scale: 1.06, variant: 'oak', zone: 'zone_b_east' },
-  { id: 'kb-b8-2', x: 5.5, z: 52.0, scale: 1.08, variant: 'maple', zone: 'zone_b_east' },
-  { id: 'kb-b8-3', x: 11.8, z: 55.5, scale: 1.02, variant: 'oak', zone: 'zone_b_east' },
+  { id: 'kb-b8-1', x: -2.6, z: 50.2, scale: 1.06, variant: 'oak', zone: 'zone_b_east' },
+  { id: 'kb-b8-2', x: 14.8, z: 49.5, scale: 1.08, variant: 'maple', zone: 'zone_b_east' },
+  { id: 'kb-b8-3', x: 15.2, z: 57.5, scale: 1.02, variant: 'oak', zone: 'zone_b_east' },
 
   // North Sports & Dormitory Trees
   { id: 'ns-1', x: -69, z: -56, scale: 1.22, variant: 'pine', zone: 'north_sports' },
@@ -754,29 +755,12 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
     maxY: 0.85,
   })),
 
-  // Hành lang nối C5-C9-C8-C6 (trụ cột tại 3 cầu nối) & Ô cafe ngoài trời Căng tin Khu C
-  ...[
-    { wx: -52.3, span: 4.2 },
-    { wx: -41.7, span: 3.6 },
-    { wx: -31.6, span: 3.8 },
-  ].flatMap((b, bi) =>
-    [-b.span * 0.36, b.span * 0.36].flatMap((px, pi) =>
-      [-1.0, 1.0].map((pz, zi) => ({
-        id: `col-cbridge-${bi}-${pi}-${zi}`,
-        type: 'box' as const,
-        minX: b.wx + px - 0.12,
-        maxX: b.wx + px + 0.12,
-        minZ: 2.0 + pz - 0.12,
-        maxZ: 2.0 + pz + 0.12,
-        minY: 0,
-        maxY: 3.0,
-      }))
-    )
-  ),
+  // Hành lang cầu tầng 2 (C5–C9–C8–C6 & C3–C5) + Ô cafe ngoài trời Căng tin Khu C
+  ...getSkybridgeStaticColliders(),
   ...[-2.8, 2.8].map((tz, i) => ({
     id: `col-ctc-umb-${i}`,
     type: 'circle' as const,
-    x: -48.6,
+    x: -51.4,
     z: 32.5 + tz,
     radius: 0.65,
     minY: 0,

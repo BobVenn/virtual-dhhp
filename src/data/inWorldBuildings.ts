@@ -6,6 +6,16 @@ import {
   getStaticOverheadCeilingAt,
 } from './campusRoofs';
 import {
+  getLectureHallFloorRise,
+  getLectureHallOffsetX,
+  getSkybridgeBalconyGaps,
+  getSkybridgeOverheadCeilingAt,
+  getSkybridgeSupportAt,
+  isInsideSkybridgeBalconyGap,
+  isLectureHallBuilding,
+  isTieredLectureHall,
+} from './cZoneLayout';
+import {
   evalStadiumRoofY,
   getStadiumOverheadCeilingAt,
   getStadiumRoofAt,
@@ -334,45 +344,45 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
     code: 'B8',
     name: 'Nhà B8 — Đoàn TN & Hội Sinh viên',
     sublabel: 'HỘI SV',
-    center: [2.8, 41.5],
-    width: 9.2,
+    center: [7.8, 41.8],
+    width: 11.4,
     depth: 7.2,
     floors: 2,
-    rotationY: Math.PI / 2,
-    style: 'cream_terracotta',
+    rotationY: 0,
+    style: 'white_modern',
     interiorType: 'admin',
     roomPrefix: 'B8',
     stairSide: 'right',
     roofType: 'hipped',
+    hasFrontPortico: true,
     signSides: ['front', 'back'],
     boardSubject: 'ĐOÀN THANH NIÊN – HỘI SINH VIÊN ĐHHP',
     boardLines: [
-      'Văn phòng Đoàn Thanh niên & Hội Sinh viên Trường ĐH Hải Phòng',
-      '• Hoạt động Tình nguyện Xanh – Mùa hè xanh – Tiếp sức mùa thi',
-      '• Các Câu lạc bộ Học thuật, Nghệ thuật & Thể thao sinh viên',
+      'Tuổi trẻ Trường ĐH Hải Phòng: Đoàn kết · Tiên phong · Bản lĩnh · Sáng tạo',
+      '• Văn phòng Đoàn TNCS Hồ Chí Minh & Hội Sinh viên ĐHHP',
+      '• Ngày Chủ Nhật Xanh · Mùa hè xanh · Tiếp sức mùa thi & các CLB',
     ],
   },
   {
     id: 'bld-b9',
     code: 'B9',
-    name: 'Nhà B9 — Khu B (4 tầng)',
-    center: [1.8, 25.8],
+    name: 'Nhà B9 — Giảng đường B9 (2 tầng)',
+    center: [1.6, 27.6],
     width: 12.6,
-    depth: 7.2,
-    floors: 4,
+    depth: 8.4,
+    floors: 2,
     rotationY: 0,
     style: 'white_modern',
     interiorType: 'classroom',
     roomPrefix: 'B9',
-    stairSide: 'center',
+    stairSide: 'right',
     roofType: 'hipped',
     hasFrontPortico: true,
     signSides: ['front', 'back'],
-    boardSubject: 'GIẢNG ĐƯỜNG B9 · KHOA DU LỊCH',
+    boardSubject: 'GIẢNG ĐƯỜNG B9 · BẬC THANG & THỰC HÀNH',
     boardLines: [
-      'Quản trị Dịch vụ Du lịch & Lữ hành Quốc tế',
-      '• Nghiệp vụ hướng dẫn du lịch Cát Bà – Đồ Sơn',
-      '• Marketing điểm đến & Tổ chức sự kiện',
+      '• Tầng 1: Giảng đường bậc thang trang bị máy chiếu & bục giảng',
+      '• Tầng 2: Phòng học chuyên đề kết nối cầu thang bộ phía Đông',
     ],
   },
   {
@@ -384,7 +394,7 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
     depth: 6.6,
     floors: 4,
     rotationY: -0.78,
-    style: 'white_modern',
+    style: 'cream_terracotta',
     interiorType: 'classroom',
     roomPrefix: 'B10',
     stairSide: 'right',
@@ -406,7 +416,7 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
     depth: 7.2,
     floors: 4,
     rotationY: -Math.PI / 2,
-    style: 'white_modern',
+    style: 'cream_terracotta',
     interiorType: 'classroom',
     roomPrefix: 'B10',
     stairSide: 'center',
@@ -496,9 +506,9 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
     code: 'CĂNG TIN',
     name: 'Căng tin Khu C (Giữa C3 & C5)',
     sublabel: 'KHU C',
-    center: [-55.5, 32.5],
+    center: [-63.0, 32.5],
     width: 10.4,
-    depth: 8.4,
+    depth: 7.4,
     floors: 1,
     rotationY: Math.PI / 2,
     style: 'white_modern',
@@ -512,7 +522,7 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
     boardLines: [
       '• Trà chanh · Trà đào cam sả · Cà phê máy · Nước ép',
       '• Bánh mì que Hải Phòng · Đồ ăn sáng · Cơm văn phòng',
-      '• Vị trí thuận tiện ngay cạnh Thư viện C4',
+      '• Vị trí thuận tiện ngay cạnh Thư viện C4 & Hành lang cầu C3–C5',
     ],
   },
   {
@@ -542,43 +552,43 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
   {
     id: 'bld-c9',
     code: 'C9',
-    name: 'Nhà C9 — Khu C',
-    center: [-46.8, 2.0],
-    width: 6.8,
-    depth: 6.8,
-    floors: 1,
+    name: 'Nhà C9 — Giảng đường Khu C (2 tầng)',
+    center: [-47.2, 0.8],
+    width: 8.4,
+    depth: 8.4,
+    floors: 2,
     rotationY: 0,
-    style: 'cream_terracotta',
+    style: 'white_modern',
     interiorType: 'classroom',
     roomPrefix: 'C9',
     stairSide: 'none',
     roofType: 'hipped',
     signSides: ['front', 'back'],
-    boardSubject: 'GIẢNG ĐƯỜNG C9 · PHÒNG HỌC CHUYÊN ĐỀ',
+    boardSubject: 'GIẢNG ĐƯỜNG C9 · BẬC THANG & CHUYÊN ĐỀ',
     boardLines: [
-      'Seminar kỹ năng nghề nghiệp & Đổi mới sáng tạo sinh viên',
-      '• Kết nối trực tiếp qua sân sang C5 và C8',
+      '• Tầng 1: Giảng đường bậc thang trang bị máy chiếu & bục giảng',
+      '• Tầng 2: Kết nối trực tiếp qua hành lang cầu sang C5, C8, C6 & C3',
     ],
   },
   {
     id: 'bld-c8',
     code: 'C8',
-    name: 'Nhà C8 — Khu C',
-    center: [-36.6, 2.0],
-    width: 6.8,
-    depth: 6.8,
-    floors: 1,
+    name: 'Nhà C8 — Giảng đường Khu C (2 tầng)',
+    center: [-36.4, 0.8],
+    width: 8.4,
+    depth: 8.4,
+    floors: 2,
     rotationY: 0,
-    style: 'cream_terracotta',
+    style: 'white_modern',
     interiorType: 'classroom',
     roomPrefix: 'C8',
     stairSide: 'none',
     roofType: 'hipped',
     signSides: ['front', 'back'],
-    boardSubject: 'GIẢNG ĐƯỜNG C8 · PHÒNG THỰC HÀNH',
+    boardSubject: 'GIẢNG ĐƯỜNG C8 · BẬC THANG & THỰC HÀNH',
     boardLines: [
-      'Phòng học chuyên đề & Lab nghiên cứu sinh viên Khu C',
-      '• Không gian học nhóm liên ngành C5–C6–C8–C9',
+      '• Tầng 1: Giảng đường bậc thang trang bị máy chiếu & bục giảng',
+      '• Tầng 2: Không gian học tập kết nối hành lang cầu C5–C9–C8–C6',
     ],
   },
   {
@@ -1215,7 +1225,8 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
   } else {
     const availMaxX = hasStairs ? stairMinX : halfW;
     const totalLen = availMaxX - -halfW;
-    const count = totalLen >= 13.5 ? 3 : totalLen >= 7.2 ? 2 : 1;
+    const isC8OrC9 = isLectureHallBuilding(def.id);
+    const count = isC8OrC9 ? 1 : totalLen >= 13.5 ? 3 : totalLen >= 7.2 ? 2 : 1;
     for (let i = 0; i < count; i++) {
       roomSpans.push([
         -halfW + (totalLen * i) / count,
@@ -1236,6 +1247,18 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
         centerX: canteenMetrics.doorCenterX,
         doorMinX: canteenMetrics.doorCenterX - canteenMetrics.doorHalfW,
         doorMaxX: canteenMetrics.doorCenterX + canteenMetrics.doorHalfW,
+      };
+    }
+    if (isLectureHallBuilding(def.id)) {
+      // Doorway aligned onto the flat front area between podium (-2.55) and Tier 0 (-1.55)
+      const doorCenter = -2.02 + getLectureHallOffsetX(def.id);
+      return {
+        roomIdx,
+        minX,
+        maxX,
+        centerX: doorCenter,
+        doorMinX: doorCenter - 0.85,
+        doorMaxX: doorCenter + 0.85,
       };
     }
     const centerX = (minX + maxX) / 2;
@@ -1304,6 +1327,7 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
   const colCount = Math.max(3, Math.floor(def.width / 4.2) + 1);
   for (let ci = 0; ci < colCount; ci++) {
     const cx = -halfW + 0.22 + ((def.width - 0.44) * ci) / Math.max(1, colCount - 1);
+    const blockedBySkybridgeMouth = isInsideSkybridgeBalconyGap(def.id, cx, 0.35);
     floorColliders.push({
       id: `${def.id}-fcol-${ci}`,
       type: 'box',
@@ -1312,7 +1336,7 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
       minZ: halfD - 0.3,
       maxZ: halfD,
       minY: 0,
-      maxY: topY,
+      maxY: blockedBySkybridgeMouth ? WORLD_PLINTH_H + WORLD_FLOOR_H : topY,
     });
   }
 
@@ -1358,19 +1382,51 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
     });
   }
 
-  // Upper Floors Front Balcony Railings (Floors 2..N)
+  // Upper Floors Front Balcony Railings (Floors 2..N), split cleanly at Floor 2 skybridge connections
+  const balconyGaps = getSkybridgeBalconyGaps(def.id);
   for (let fIdx = 1; fIdx < def.floors; fIdx++) {
     const fY = WORLD_PLINTH_H + fIdx * WORLD_FLOOR_H;
-    floorColliders.push({
-      id: `${def.id}-rail-f${fIdx}`,
-      type: 'box',
-      minX: -halfW,
-      maxX: halfW,
-      minZ: halfD - 0.18,
-      maxZ: halfD - 0.02,
-      minY: fY,
-      maxY: fY + 0.94,
-    });
+    if (fIdx === 1 && balconyGaps.length > 0) {
+      let cursor = -halfW;
+      balconyGaps.forEach((gap, gIdx) => {
+        if (gap.minX - cursor > 0.15) {
+          floorColliders.push({
+            id: `${def.id}-rail-f${fIdx}-${gIdx}`,
+            type: 'box',
+            minX: cursor,
+            maxX: gap.minX,
+            minZ: halfD - 0.18,
+            maxZ: halfD - 0.02,
+            minY: fY,
+            maxY: fY + 0.94,
+          });
+        }
+        cursor = Math.max(cursor, gap.maxX);
+      });
+      if (halfW - cursor > 0.15) {
+        floorColliders.push({
+          id: `${def.id}-rail-f${fIdx}-end`,
+          type: 'box',
+          minX: cursor,
+          maxX: halfW,
+          minZ: halfD - 0.18,
+          maxZ: halfD - 0.02,
+          minY: fY,
+          maxY: fY + 0.94,
+        });
+      }
+    } else {
+      floorColliders.push({
+        id: `${def.id}-rail-f${fIdx}`,
+        type: 'box',
+        minX: -halfW,
+        maxX: halfW,
+        minZ: halfD - 0.18,
+        maxZ: halfD - 0.02,
+        minY: fY,
+        maxY: fY + 0.94,
+      });
+    }
   }
 
   // Optional Rooftop Cupola Room Box (B3, C2)
@@ -1740,6 +1796,12 @@ export function getCampusSupportSurfaceAt(
     bestLabel = staticRoof.label;
   }
 
+  const skybridge = getSkybridgeSupportAt(wx, wz, prevY);
+  if (skybridge && skybridge.y > bestY) {
+    bestY = skybridge.y;
+    bestLabel = skybridge.label;
+  }
+
   const stRoof = getStadiumRoofAt(wx, wz, prevY);
   if (stRoof && stRoof.y > bestY) {
     bestY = stRoof.y;
@@ -1848,6 +1910,9 @@ function getCampusFlyOverheadCeilingAt(wx: number, wz: number, prevY: number): n
 
   const staticCeil = getStaticOverheadCeilingAt(wx, wz, prevY);
   if (staticCeil !== null) minCeil = Math.min(minCeil, staticCeil);
+
+  const skyCeil = getSkybridgeOverheadCeilingAt(wx, wz, prevY);
+  if (skyCeil !== null) minCeil = Math.min(minCeil, skyCeil);
 
   const stCeil = getStadiumOverheadCeilingAt(wx, wz, prevY);
   if (stCeil !== null) minCeil = Math.min(minCeil, stCeil);
@@ -2437,10 +2502,10 @@ function enforceOtherBuildingsAndStaticColliders(
       playerRadius,
       cols,
       {
-        minX: -layout.halfW - 10,
-        maxX: layout.halfW + 10,
-        minZ: -layout.halfD - 10,
-        maxZ: layout.halfD + 10,
+        minX: -1e6,
+        maxX: 1e6,
+        minZ: -1e6,
+        maxZ: 1e6,
       },
       prevY,
       plx,
@@ -2594,10 +2659,10 @@ export function resolveWorldBuildingMovement(
         playerRadius,
         layout.floorColliders,
         {
-          minX: -halfW - 6,
-          maxX: halfW + 6,
-          minZ: -halfD - 6,
-          maxZ: halfD + 6,
+          minX: -1e6,
+          maxX: 1e6,
+          minZ: -1e6,
+          maxZ: 1e6,
         },
         prevY,
         matchedPrevLx,
@@ -2666,9 +2731,14 @@ export function resolveWorldBuildingMovement(
     const floorBaseY = WORLD_PLINTH_H + floorEst * WORLD_FLOOR_H;
     const heightAboveFloor = prevY - floorBaseY;
 
-    // Only treat as vaulted-off upper balcony when genuinely at Floor 2+ elevation!
+    // Only treat as vaulted-off upper balcony when genuinely at Floor 2+ elevation AND not standing on a connected 2nd-floor skybridge!
+    const onSkybridgeHere =
+      getSkybridgeSupportAt(prevX, prevZ, prevY) !== null ||
+      getSkybridgeSupportAt(targetX, targetZ, prevY) !== null;
     const alreadyOffFrontBalcony =
-      matchedPrevLz > halfD + 0.15 && prevY >= WORLD_PLINTH_H + WORLD_FLOOR_H - 0.45;
+      !onSkybridgeHere &&
+      matchedPrevLz > halfD + 0.15 &&
+      prevY >= WORLD_PLINTH_H + WORLD_FLOOR_H - 0.45;
 
     if (!alreadyOffFrontBalcony) {
       let clLx = matchedNextLx;
@@ -2710,9 +2780,14 @@ export function resolveWorldBuildingMovement(
         };
       }
 
-      // Upper Floors (floorEst >= 1): front balcony railing blocks walking off unless jumped/vaulted
+      // Upper Floors (floorEst >= 1): front balcony railing blocks walking off unless jumped/vaulted or passing through a Floor 2 skybridge mouth
+      const inBridgeMouth =
+        floorEst === 1 &&
+        (isInsideSkybridgeBalconyGap(matchedDef.id, matchedNextLx) ||
+          isInsideSkybridgeBalconyGap(matchedDef.id, matchedPrevLx));
       const canVaultBalcony =
-        floorEst >= 1 && (heightAboveFloor >= 0.45 || matchedPrevLz > halfD - 0.38);
+        floorEst >= 1 &&
+        (heightAboveFloor >= 0.45 || matchedPrevLz > halfD - 0.38 || inBridgeMouth);
       const frontLimitZ =
         floorEst === 0
           ? halfD + 3.2
@@ -2738,10 +2813,10 @@ export function resolveWorldBuildingMovement(
         playerRadius,
         activeColliders,
         {
-          minX: -halfW - 3.2,
-          maxX: halfW + 3.2,
-          minZ: -halfD - 3.2,
-          maxZ: frontLimitZ,
+          minX: -1e6,
+          maxX: 1e6,
+          minZ: -1e6,
+          maxZ: floorEst >= 1 && !canVaultBalcony ? frontLimitZ : 1e6,
         },
         prevY,
         matchedPrevLx,
@@ -2751,7 +2826,14 @@ export function resolveWorldBuildingMovement(
       let lx = resolvedLocal.x;
       const lz = resolvedLocal.z;
 
+      const allowEndBridgeExit =
+        floorEst === 1 &&
+        lz >= corridorZMin - 0.05 &&
+        ((matchedDef.id === 'bld-c5' && lx < -halfW + playerRadius + 0.25) ||
+          (matchedDef.id === 'bld-c3' && lx > halfW - playerRadius - 0.25));
+
       if (
+        !allowEndBridgeExit &&
         floorEst >= 1 &&
         lz <= halfD &&
         Math.abs(matchedPrevLx) <= halfW &&
@@ -2823,6 +2905,8 @@ export function resolveWorldBuildingMovement(
           lz <= MODEL_CLASSROOM_A1.podiumMaxZ
         ) {
           surfaceY += MODEL_CLASSROOM_A1.podiumHeight;
+        } else if (isTieredLectureHall(matchedDef.id, floorIdx) && lz < corridorZMin - 0.02) {
+          surfaceY += getLectureHallFloorRise(lx - getLectureHallOffsetX(matchedDef.id), lz);
         }
       }
 

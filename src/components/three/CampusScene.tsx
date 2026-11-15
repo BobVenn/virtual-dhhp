@@ -47,6 +47,7 @@ interface CampusSceneProps {
   nearbyNpcId: string | null;
   nearbyGuestbookId: string | null;
   seatedInteractable: WorldInteractable | null;
+  occupiedSeatIds: Set<string>;
   heldItem: HeldItemType | null;
   energyFlashAt: number;
   tvChannels: TvChannelMap;
@@ -414,6 +415,7 @@ export function CampusScene({
   nearbyNpcId,
   nearbyGuestbookId,
   seatedInteractable,
+  occupiedSeatIds,
   heldItem,
   energyFlashAt,
   tvChannels,
@@ -639,6 +641,7 @@ export function CampusScene({
             startPreviewFocus={startPreviewFocus}
             isFlying={isFlying}
             seatedInteractable={seatedInteractable}
+            occupiedSeatIds={occupiedSeatIds}
             heldItem={heldItem}
             energyFlashAt={energyFlashAt}
             playerPosRef={playerPosRef}

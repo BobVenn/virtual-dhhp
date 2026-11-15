@@ -395,22 +395,7 @@ export const CAMPUS_STATIC_ROOFS: StaticRoofSurface[] = [
     topY: 2.81,
   },
 
-  // 5. Khu C: Hành lang mái ngói, C6 Bay, Nhà tròn C6, Ô cafe Căng tin C
-  ...[
-    { x: -52.3, span: 4.2 },
-    { x: -41.7, span: 3.6 },
-    { x: -31.6, span: 3.8 },
-  ].map((b, idx) => ({
-    kind: 'flat_box' as const,
-    id: `roof-c-bridge-${idx}`,
-    label: 'Mái hành lang nối C5–C9–C8–C6',
-    x: b.x,
-    z: 2.0,
-    halfW: (b.span + 0.25) / 2,
-    halfD: 1.23,
-    minBaseY: 2.8,
-    topY: 3.56,
-  })),
+  // 5. Khu C: C6 Bay, Nhà tròn C6, Ô cafe Căng tin C (Hành lang cầu C5–C9–C8–C6 & C3–C5 dùng hệ cầu tầng 2 mở trong cZoneLayout)
   {
     kind: 'flat_cyl',
     id: 'roof-c6-bay',
@@ -436,7 +421,7 @@ export const CAMPUS_STATIC_ROOFS: StaticRoofSurface[] = [
     kind: 'cone' as const,
     id: `roof-ctc-umb-${idx}`,
     label: 'Ô che nắng Căng tin Khu C',
-    x: -48.6,
+    x: -51.4,
     z: 32.5 + tz,
     radius: 1.18,
     baseY: 1.855,

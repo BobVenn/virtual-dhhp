@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { FACULTIES } from '../../data/studentProfile';
+import { WORKOUT_RUNTIME } from '../../data/fitnessEquipment';
 import {
   EmoteType,
   OutfitType,
@@ -157,6 +158,8 @@ function RemotePlayerActor({
 }: RemotePlayerActorProps) {
   const rootRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
+  const hipGroupRef = useRef<THREE.Group>(null);
+  const upperBodyRef = useRef<THREE.Group>(null);
   const detailGroupRef = useRef<THREE.Group>(null);
   const nameplateSpriteRef = useRef<THREE.Sprite>(null);
   const nameplateMatRef = useRef<THREE.SpriteMaterial>(null);
@@ -332,43 +335,126 @@ function RemotePlayerActor({
     }
 
     const emoteT = performance.now() * 0.008;
+    const activity = player.activity && player.activity !== 'idle' ? player.activity : null;
+    const isChairSeated = activity === 'seated';
+    const exType =
+      activity && activity !== 'seated' ? activity : null;
+    const wPhase = performance.now() * (exType === 'exercise_bike' ? 0.0052 : 0.0044);
+
+    let targetBodyY = 0;
+    let targetBodyRotX = 0;
+    if (st.isFlying) {
+      targetBodyY = Math.sin(performance.now() * 0.004) * 0.06;
+      targetBodyRotX = 0.22;
+    } else if (exType === 'air_walker') {
+      targetBodyY = Math.abs(Math.sin(wPhase)) * 0.035;
+      targetBodyRotX = 0.06;
+    } else if (exType === 'exercise_bike') {
+      targetBodyY = 0;
+      targetBodyRotX = 0.24;
+    } else if (exType === 'waist_twister') {
+      targetBodyY = Math.sin(wPhase * 2) * 0.015;
+      targetBodyRotX = 0.06;
+    } else if (exType === 'chest_press') {
+      targetBodyY = -0.16;
+      targetBodyRotX = -0.04;
+    } else if (isChairSeated) {
+      targetBodyY = -0.22;
+      targetBodyRotX = 0.04;
+    } else if (visibleEmote === 'celebrate' && !isMoving) {
+      targetBodyY = Math.abs(Math.sin(emoteT * 1.15)) * 0.24;
+      targetBodyRotX = -0.05;
+    } else if (isMoving) {
+      st.walkPhase += dt * Math.min(14, Math.max(7, horizSpeed * 1.45));
+      targetBodyY = Math.abs(Math.cos(st.walkPhase)) * 0.04;
+    }
 
     if (bodyRef.current) {
       bodyRef.current.rotation.y = st.yaw;
-      if (st.isFlying) {
-        bodyRef.current.rotation.x = 0.22;
-        bodyRef.current.position.y = Math.sin(performance.now() * 0.004) * 0.06;
-      } else if (visibleEmote === 'celebrate' && !isMoving) {
-        bodyRef.current.rotation.x = -0.05;
-        bodyRef.current.position.y = Math.abs(Math.sin(emoteT * 1.15)) * 0.24;
-      } else {
-        bodyRef.current.rotation.x = 0;
-        if (isMoving) {
-          st.walkPhase += dt * Math.min(14, Math.max(7, horizSpeed * 1.45));
-          bodyRef.current.position.y = Math.abs(Math.cos(st.walkPhase)) * 0.04;
-        } else {
-          bodyRef.current.position.y = 0;
-        }
-      }
+      bodyRef.current.position.y = THREE.MathUtils.damp(
+        bodyRef.current.position.y,
+        targetBodyY,
+        16,
+        dt
+      );
+      bodyRef.current.rotation.x = THREE.MathUtils.damp(
+        bodyRef.current.rotation.x,
+        targetBodyRotX,
+        12,
+        dt
+      );
+    }
+
+    if (hipGroupRef.current && upperBodyRef.current) {
+      const targetHipYaw =
+        exType === 'waist_twister' ? Math.sin(wPhase) * 0.72 : 0;
+      const targetUpperYaw =
+        exType === 'waist_twister' ? -Math.sin(wPhase) * 0.16 : 0;
+      hipGroupRef.current.rotation.y = THREE.MathUtils.damp(
+        hipGroupRef.current.rotation.y,
+        targetHipYaw,
+        16,
+        dt
+      );
+      upperBodyRef.current.rotation.y = THREE.MathUtils.damp(
+        upperBodyRef.current.rotation.y,
+        targetUpperYaw,
+        16,
+        dt
+      );
     }
 
     const legSwing = st.isFlying
       ? 0.28
-      : isMoving
+      : isMoving && !activity
       ? Math.sin(st.walkPhase) * 0.62
       : 0;
     const armSwing = st.isFlying
       ? -0.35
-      : isMoving
+      : isMoving && !activity
       ? Math.sin(st.walkPhase) * 0.52
       : 0;
 
-    let targetLeftArmX = -armSwing;
-    let targetRightArmX = armSwing;
+    let targetLeftLegX = isChairSeated ? -Math.PI / 2 : st.isFlying ? 0.28 : legSwing;
+    let targetRightLegX = isChairSeated ? -Math.PI / 2 : st.isFlying ? 0.12 : -legSwing;
+    let targetLeftLegY = 0.72;
+    let targetRightLegY = 0.72;
+
+    if (exType === 'air_walker') {
+      targetLeftLegX = Math.sin(wPhase) * 0.52;
+      targetRightLegX = -Math.sin(wPhase) * 0.52;
+    } else if (exType === 'exercise_bike') {
+      targetLeftLegX = -0.82 + Math.sin(wPhase) * 0.44;
+      targetRightLegX = -0.82 + Math.sin(wPhase + Math.PI) * 0.44;
+      targetLeftLegY = 0.72 + Math.cos(wPhase) * 0.07;
+      targetRightLegY = 0.72 + Math.cos(wPhase + Math.PI) * 0.07;
+    } else if (exType === 'waist_twister') {
+      targetLeftLegX = -0.06;
+      targetRightLegX = -0.06;
+    } else if (exType === 'chest_press') {
+      targetLeftLegX = -Math.PI / 2;
+      targetRightLegX = -Math.PI / 2;
+    }
+
+    let targetLeftArmX = isChairSeated ? -0.45 : -armSwing;
+    let targetRightArmX = isChairSeated ? -0.45 : armSwing;
     let targetLeftArmZ = 0;
     let targetRightArmZ = 0;
 
-    if (visibleEmote === 'wave') {
+    if (exType === 'air_walker') {
+      targetLeftArmX = -0.82 - Math.sin(wPhase) * 0.44;
+      targetRightArmX = -0.82 + Math.sin(wPhase) * 0.44;
+    } else if (exType === 'exercise_bike') {
+      targetLeftArmX = -0.96;
+      targetRightArmX = -0.96;
+    } else if (exType === 'waist_twister') {
+      targetLeftArmX = -1.05;
+      targetRightArmX = -1.05;
+    } else if (exType === 'chest_press') {
+      const push = (Math.sin(wPhase) + 1) * 0.5;
+      targetLeftArmX = -0.92 - push * 0.58;
+      targetRightArmX = -0.92 - push * 0.58;
+    } else if (visibleEmote === 'wave') {
       targetRightArmX = -2.45 + Math.sin(emoteT * 1.45) * 0.42;
       targetRightArmZ = 0.42 + Math.sin(emoteT * 1.45) * 0.22;
     } else if (visibleEmote === 'celebrate') {
@@ -383,19 +469,57 @@ function RemotePlayerActor({
       targetRightArmZ = -0.35;
     }
 
-    if (leftLegRef.current) {
-      leftLegRef.current.rotation.x += (legSwing - leftLegRef.current.rotation.x) * 0.35;
+    if (leftLegRef.current && rightLegRef.current) {
+      leftLegRef.current.rotation.x = THREE.MathUtils.damp(
+        leftLegRef.current.rotation.x,
+        targetLeftLegX,
+        18,
+        dt
+      );
+      rightLegRef.current.rotation.x = THREE.MathUtils.damp(
+        rightLegRef.current.rotation.x,
+        targetRightLegX,
+        18,
+        dt
+      );
+      leftLegRef.current.position.y = THREE.MathUtils.damp(
+        leftLegRef.current.position.y,
+        targetLeftLegY,
+        18,
+        dt
+      );
+      rightLegRef.current.position.y = THREE.MathUtils.damp(
+        rightLegRef.current.position.y,
+        targetRightLegY,
+        18,
+        dt
+      );
     }
-    if (rightLegRef.current) {
-      rightLegRef.current.rotation.x += (-legSwing - rightLegRef.current.rotation.x) * 0.35;
-    }
-    if (leftArmRef.current) {
-      leftArmRef.current.rotation.x += (targetLeftArmX - leftArmRef.current.rotation.x) * 0.35;
-      leftArmRef.current.rotation.z += (targetLeftArmZ - leftArmRef.current.rotation.z) * 0.3;
-    }
-    if (rightArmRef.current) {
-      rightArmRef.current.rotation.x += (targetRightArmX - rightArmRef.current.rotation.x) * 0.35;
-      rightArmRef.current.rotation.z += (targetRightArmZ - rightArmRef.current.rotation.z) * 0.3;
+    if (leftArmRef.current && rightArmRef.current) {
+      leftArmRef.current.rotation.x = THREE.MathUtils.damp(
+        leftArmRef.current.rotation.x,
+        targetLeftArmX,
+        18,
+        dt
+      );
+      rightArmRef.current.rotation.x = THREE.MathUtils.damp(
+        rightArmRef.current.rotation.x,
+        targetRightArmX,
+        18,
+        dt
+      );
+      leftArmRef.current.rotation.z = THREE.MathUtils.damp(
+        leftArmRef.current.rotation.z,
+        targetLeftArmZ,
+        14,
+        dt
+      );
+      rightArmRef.current.rotation.z = THREE.MathUtils.damp(
+        rightArmRef.current.rotation.z,
+        targetRightArmZ,
+        14,
+        dt
+      );
     }
   });
 
@@ -446,43 +570,46 @@ function RemotePlayerActor({
 
       {/* Shared Low-Poly Character Body */}
       <group ref={bodyRef}>
-        <group ref={leftLegRef} position={[-0.1, 0.72, 0]}>
-          <mesh
-            geometry={shared.legGeo}
-            material={outfitMats.pants}
-            position={[0, -0.31, 0]}
-            castShadow={castShad}
-          />
-          <mesh
-            geometry={shared.shoeGeo}
-            material={shared.shoeMat}
-            position={[0, -0.63, 0.04]}
-            castShadow={castShad}
-          />
+        <group ref={hipGroupRef}>
+          <group ref={leftLegRef} position={[-0.1, 0.72, 0]}>
+            <mesh
+              geometry={shared.legGeo}
+              material={outfitMats.pants}
+              position={[0, -0.31, 0]}
+              castShadow={castShad}
+            />
+            <mesh
+              geometry={shared.shoeGeo}
+              material={shared.shoeMat}
+              position={[0, -0.63, 0.04]}
+              castShadow={castShad}
+            />
+          </group>
+
+          <group ref={rightLegRef} position={[0.1, 0.72, 0]}>
+            <mesh
+              geometry={shared.legGeo}
+              material={outfitMats.pants}
+              position={[0, -0.31, 0]}
+              castShadow={castShad}
+            />
+            <mesh
+              geometry={shared.shoeGeo}
+              material={shared.shoeMat}
+              position={[0, -0.63, 0.04]}
+              castShadow={castShad}
+            />
+          </group>
         </group>
 
-        <group ref={rightLegRef} position={[0.1, 0.72, 0]}>
+        <group ref={upperBodyRef}>
+          {/* Torso */}
           <mesh
-            geometry={shared.legGeo}
-            material={outfitMats.pants}
-            position={[0, -0.31, 0]}
+            geometry={shared.torsoGeo}
+            material={outfitMats.torso}
+            position={[0, 1.07, 0]}
             castShadow={castShad}
           />
-          <mesh
-            geometry={shared.shoeGeo}
-            material={shared.shoeMat}
-            position={[0, -0.63, 0.04]}
-            castShadow={castShad}
-          />
-        </group>
-
-        {/* Torso */}
-        <mesh
-          geometry={shared.torsoGeo}
-          material={outfitMats.torso}
-          position={[0, 1.07, 0]}
-          castShadow={castShad}
-        />
 
         {/* Collar */}
         <mesh
@@ -626,12 +753,13 @@ function RemotePlayerActor({
             />
           </>
         ) : (
-          <mesh
-            geometry={shared.hairBackGeo}
-            material={shared.hairMat}
-            position={[0, 1.55, -0.15]}
-          />
-        )}
+            <mesh
+              geometry={shared.hairBackGeo}
+              material={shared.hairMat}
+              position={[0, 1.55, -0.15]}
+            />
+          )}
+        </group>
       </group>
     </group>
   );
@@ -682,6 +810,19 @@ export function RemotePlayers({ players, quality }: RemotePlayersProps) {
       });
     };
   }, [shared]);
+
+  useEffect(() => {
+    WORKOUT_RUNTIME.remoteActiveIds.clear();
+    for (let i = 0; i < players.length; i++) {
+      const rp = players[i];
+      if (rp.seatId && rp.activity && rp.activity !== 'idle' && rp.activity !== 'seated') {
+        WORKOUT_RUNTIME.remoteActiveIds.add(rp.seatId);
+      }
+    }
+    return () => {
+      WORKOUT_RUNTIME.remoteActiveIds.clear();
+    };
+  }, [players]);
 
   if (players.length === 0) return null;
 

@@ -288,6 +288,8 @@ export interface RemotePlayerState {
   z: number;
   yaw: number;
   isFlying: boolean;
+  seatId?: string;
+  activity?: 'idle' | 'seated' | ExerciseEquipmentType;
   updatedAt: number;
   chatMessage?: string;
   chatAt?: number;

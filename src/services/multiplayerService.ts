@@ -110,6 +110,8 @@ export interface LocalSyncPayload {
   z: number;
   yaw: number;
   isFlying: boolean;
+  seatId?: string;
+  activity?: 'idle' | 'seated' | import('../types/campus').ExerciseEquipmentType;
 }
 
 export interface MultiplayerCallbacks {
@@ -140,6 +142,22 @@ function normalizeOutfit(raw: unknown): OutfitType {
 
 function normalizeGender(raw: unknown): GenderType {
   return raw === 'female' ? 'female' : 'male';
+}
+
+type PlayerActivityType = NonNullable<LocalSyncPayload['activity']>;
+const VALID_ACTIVITIES = new Set<PlayerActivityType>([
+  'idle',
+  'seated',
+  'air_walker',
+  'exercise_bike',
+  'waist_twister',
+  'chest_press',
+]);
+
+function normalizeActivity(raw: unknown): PlayerActivityType {
+  return typeof raw === 'string' && VALID_ACTIVITIES.has(raw as PlayerActivityType)
+    ? (raw as PlayerActivityType)
+    : 'idle';
 }
 
 export class CampusMultiplayerClient {
@@ -347,6 +365,11 @@ export class CampusMultiplayerClient {
               z: Number.isFinite(Number(raw.z)) ? Number(raw.z) : 0,
               yaw: Number.isFinite(Number(raw.yaw)) ? Number(raw.yaw) : Math.PI,
               isFlying: Boolean(raw.isFlying),
+              seatId:
+                typeof raw.seatId === 'string' && raw.seatId.trim()
+                  ? raw.seatId.trim().slice(0, 64)
+                  : undefined,
+              activity: normalizeActivity(raw.activity),
               updatedAt: updatedAt || now,
               chatMessage: activeBubbleText,
               chatAt: activeBubbleAt,
@@ -431,7 +454,9 @@ export class CampusMultiplayerClient {
     const rz = Number(payload.z.toFixed(2));
     const ryaw = Number(payload.yaw.toFixed(3));
     const classStr = (payload.classGroup ?? '').trim().slice(0, 24);
-    const sig = `${rx}|${ry}|${rz}|${ryaw}|${payload.isFlying ? 1 : 0}|${payload.gender}|${payload.outfit}|${payload.facultyId}|${payload.name}|${classStr}`;
+    const seatIdStr = (payload.seatId ?? '').trim().slice(0, 64);
+    const activityStr = payload.activity ?? 'idle';
+    const sig = `${rx}|${ry}|${rz}|${ryaw}|${payload.isFlying ? 1 : 0}|${seatIdStr}|${activityStr}|${payload.gender}|${payload.outfit}|${payload.facultyId}|${payload.name}|${classStr}`;
 
     const now = Date.now();
     if (!force && sig === this.lastSyncedSignature && now - this.lastSyncAt < 15_000) {
@@ -451,6 +476,8 @@ export class CampusMultiplayerClient {
       z: rz,
       yaw: ryaw,
       isFlying: payload.isFlying,
+      seatId: seatIdStr,
+      activity: activityStr,
       updatedAt: now,
     };
 

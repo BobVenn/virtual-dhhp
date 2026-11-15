@@ -253,6 +253,22 @@ export default function App() {
   const sessionIdRef = useRef<string>(
     `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
   );
+  const occupiedSeatIds = useMemo(() => {
+    const set = new Set<string>();
+    for (let i = 0; i < remotePlayers.length; i++) {
+      const sid = remotePlayers[i].seatId;
+      if (sid) set.add(sid);
+    }
+    return set;
+  }, [remotePlayers]);
+
+  const localSeatId = seatedInteractable?.id ?? '';
+  const localActivity: NonNullable<RemotePlayerState['activity']> = seatedInteractable
+    ? seatedInteractable.kind === 'fitness_equipment'
+      ? seatedInteractable.exerciseType ?? 'seated'
+      : 'seated'
+    : 'idle';
+
   const latestSyncMetaRef = useRef({
     name: profile.name,
     classGroup: profile.classGroup,
@@ -260,6 +276,8 @@ export default function App() {
     facultyId: profile.facultyId,
     outfit: profile.outfit,
     isFlying,
+    seatId: localSeatId,
+    activity: localActivity,
   });
   latestSyncMetaRef.current = {
     name: profile.name,
@@ -268,6 +286,8 @@ export default function App() {
     facultyId: profile.facultyId,
     outfit: profile.outfit,
     isFlying,
+    seatId: localSeatId,
+    activity: localActivity,
   };
   const lastChatSentAtRef = useRef<number>(0);
   const localBubbleTimerRef = useRef<number | null>(null);
@@ -328,6 +348,8 @@ export default function App() {
         z: pos.z,
         yaw: playerYawRef.current,
         isFlying: meta.isFlying,
+        seatId: meta.seatId,
+        activity: meta.activity,
       },
       {
         onStatusChange: setMultiplayerStatus,
@@ -358,6 +380,8 @@ export default function App() {
         z: p.z,
         yaw: playerYawRef.current,
         isFlying: m.isFlying,
+        seatId: m.seatId,
+        activity: m.activity,
       });
     }, 100);
 
@@ -367,7 +391,7 @@ export default function App() {
     };
   }, [isInWorldSession]);
 
-  // Immediate sync when outfit, gender, name, classGroup, faculty, or flight state changes
+  // Immediate sync when outfit, gender, name, classGroup, faculty, seat/workout, or flight state changes
   useEffect(() => {
     if (!isInWorldSession) return;
     const p = playerPosRef.current;
@@ -382,10 +406,14 @@ export default function App() {
       z: p.z,
       yaw: playerYawRef.current,
       isFlying,
+      seatId: localSeatId,
+      activity: localActivity,
     });
   }, [
     isFlying,
     isInWorldSession,
+    localActivity,
+    localSeatId,
     profile.classGroup,
     profile.facultyId,
     profile.gender,
@@ -797,7 +825,12 @@ export default function App() {
         }
         if (nearbyInteractable.kind === 'tv' && nearbyInteractable.tvId) {
           const tvId = nearbyInteractable.tvId;
-          const defaultCh = nearbyInteractable.id.includes('-r') ? 0 : 1;
+          const isC8C9 =
+            nearbyInteractable.buildingId === 'bld-c8' ||
+            nearbyInteractable.buildingId === 'bld-c9' ||
+            nearbyInteractable.buildingId === 'bld-b9';
+          const defaultCh =
+            !isC8C9 && /-f\d+-r\d+-tv$/.test(nearbyInteractable.id) ? 0 : 1;
           const currentChannel = tvChannels[tvId] ?? defaultCh;
           const nextChannel = currentChannel >= 3 ? 0 : currentChannel + 1;
           setTvChannels((prev) => ({ ...prev, [tvId]: nextChannel }));
@@ -810,6 +843,14 @@ export default function App() {
           return;
         }
         if (nearbyInteractable.kind === 'seat') {
+          if (occupiedSeatIds.has(nearbyInteractable.id)) {
+            playUiClick(settings.soundEnabled);
+            showNotice(
+              'Vị trí này đang có người khác ngồi! Hãy chọn ghế trống bên cạnh.',
+              'info'
+            );
+            return;
+          }
           setSeatedInteractable(nearbyInteractable);
 
           // Quest 4: Sit in an empty chair inside Model Classroom A1
@@ -831,6 +872,14 @@ export default function App() {
           return;
         }
         if (nearbyInteractable.kind === 'fitness_equipment') {
+          if (occupiedSeatIds.has(nearbyInteractable.id)) {
+            playUiClick(settings.soundEnabled);
+            showNotice(
+              'Chỗ tập này đang có người khác sử dụng! Hãy chọn máy hoặc vị trí trống bên cạnh.',
+              'info'
+            );
+            return;
+          }
           const station = FITNESS_STATION_BY_ID.get(nearbyInteractable.id);
           playInspectChime(settings.soundEnabled, true);
           setEnergyFlashAt(Date.now());
@@ -897,6 +946,7 @@ export default function App() {
     nearbyInteractable,
     nearbyLandmarkId,
     nearbyNpcId,
+    occupiedSeatIds,
     photoMode,
     profileOpen,
     questStep,
@@ -1424,7 +1474,11 @@ export default function App() {
     nearbyInteractable || nearbyNpcId || nearbyGuestbookId || nearbyLandmarkId
   );
   const interactHintLabel = nearbyInteractable
-    ? nearbyInteractable.promptLabel
+    ? (nearbyInteractable.kind === 'seat' ||
+        nearbyInteractable.kind === 'fitness_equipment') &&
+      occupiedSeatIds.has(nearbyInteractable.id)
+      ? 'Đang có người dùng'
+      : nearbyInteractable.promptLabel
     : nearbyNpc
     ? 'Nói chuyện'
     : nearbyGuestbook
@@ -1432,6 +1486,21 @@ export default function App() {
     : nearbyLandmark
     ? 'Thông tin'
     : null;
+
+  const effectiveNearbyInteractable = useMemo(() => {
+    if (!nearbyInteractable) return null;
+    if (
+      (nearbyInteractable.kind === 'seat' ||
+        nearbyInteractable.kind === 'fitness_equipment') &&
+      occupiedSeatIds.has(nearbyInteractable.id)
+    ) {
+      return {
+        ...nearbyInteractable,
+        promptLabel: 'Đang có người dùng',
+      };
+    }
+    return nearbyInteractable;
+  }, [nearbyInteractable, occupiedSeatIds]);
 
   return (
     <main
@@ -1454,6 +1523,7 @@ export default function App() {
         nearbyNpcId={nearbyNpcId}
         nearbyGuestbookId={nearbyGuestbookId}
         seatedInteractable={seatedInteractable}
+        occupiedSeatIds={occupiedSeatIds}
         heldItem={heldItem}
         energyFlashAt={energyFlashAt}
         tvChannels={tvChannels}
@@ -1524,7 +1594,7 @@ export default function App() {
           nearbyLandmark={nearbyLandmark}
           nearbyNpc={nearbyNpc}
           nearbyGuestbook={nearbyGuestbook}
-          nearbyInteractable={nearbyInteractable}
+          nearbyInteractable={effectiveNearbyInteractable}
           seatedInteractable={seatedInteractable}
           interiorLocation={interiorLocation}
           visitedIds={visitedIds}

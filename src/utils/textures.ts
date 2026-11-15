@@ -1044,3 +1044,95 @@ export function getWhiteboardTexture(): THREE.CanvasTexture {
   singleTexCache.set(key, tex);
   return tex;
 }
+
+export function getDoanTnHeaderTexture(): THREE.CanvasTexture {
+  const key = 'b8|doan-tn-header';
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const [canvas, ctx] = makeCanvas(1024, 320);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 1024, 320);
+
+  // Faint watermark crest behind pediment text
+  ctx.save();
+  ctx.globalAlpha = 0.08;
+  ctx.fillStyle = '#1d4ed8';
+  ctx.beginPath();
+  ctx.arc(760, 190, 118, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 3 Top Circular Emblems (Đoàn TNCS, Hội SVVN, ĐHHP)
+  const emblems = [
+    { x: 432, bg: '#166534', ring: '#facc15', inner: '#dc2626', label: 'ĐTN' },
+    { x: 512, bg: '#1d4ed8', ring: '#93c5fd', inner: '#ffffff', label: 'HSV' },
+    { x: 592, bg: '#0369a1', ring: '#e0f2fe', inner: '#facc15', label: 'HP' },
+  ];
+  emblems.forEach((em) => {
+    ctx.fillStyle = em.ring;
+    ctx.beginPath();
+    ctx.arc(em.x, 62, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = em.bg;
+    ctx.beginPath();
+    ctx.arc(em.x, 62, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = em.inner;
+    ctx.beginPath();
+    ctx.arc(em.x, 62, 13, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Main Header Lines (matching image_d81ba905.png)
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1e50b5';
+  ctx.font = '900 52px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('ĐOÀN THANH NIÊN - HỘI SINH VIÊN', 512, 168, 960);
+
+  ctx.fillStyle = '#c81e1e';
+  ctx.font = '900 42px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 512, 248, 860);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = currentMaxAnisotropy;
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getDoanTnSloganTexture(): THREE.CanvasTexture {
+  const key = 'b8|doan-tn-slogan';
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const [canvas, ctx] = makeCanvas(1024, 112);
+  const grad = ctx.createLinearGradient(0, 0, 1024, 0);
+  grad.addColorStop(0, '#1256a8');
+  grad.addColorStop(0.5, '#1b6dc8');
+  grad.addColorStop(1, '#1256a8');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1024, 112);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 1016, 104);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(
+    'TUỔI TRẺ TRƯỜNG ĐẠI HỌC HẢI PHÒNG ĐOÀN KẾT - TIÊN PHONG - BẢN LĨNH - SÁNG TẠO - PHÁT TRIỂN',
+    512,
+    57,
+    980
+  );
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = currentMaxAnisotropy;
+  singleTexCache.set(key, tex);
+  return tex;
+}

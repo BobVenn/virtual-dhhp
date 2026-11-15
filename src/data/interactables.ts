@@ -12,6 +12,12 @@ import {
 } from './inWorldBuildings';
 import { BENCH_POSITIONS } from '../components/three/CampusTerrain';
 import { getAcademicRoomPlan, isAcademicClassroomRoom } from './classroomLayout';
+import {
+  getLectureHallOffsetX,
+  isLectureHallBuilding,
+  isTieredLectureHall,
+  LECTURE_HALL_SPEC,
+} from './cZoneLayout';
 import { OUTDOOR_FITNESS_INTERACTABLES } from './fitnessEquipment';
 import { buildStadiumSeatInteractables } from './stadium';
 
@@ -435,14 +441,53 @@ function buildCampusInteractables(): WorldInteractable[] {
           layout.rooms.forEach((rm, rIdx) => {
             if (def.id === 'bld-a1' && fIdx === 0 && rIdx === 0) return;
 
-            if (isAcademicClassroomRoom(def, fIdx, rIdx)) {
+            if (isTieredLectureHall(def.id, fIdx)) {
+              const s = LECTURE_HALL_SPEC;
+              const offX = getLectureHallOffsetX(def.id);
+              const [px, pz] = toWorld(s.podiumMaxX + offX + 0.35, s.screenZ, cx, cz, ry);
+              items.push({
+                id: `${def.id}-f0-r0-proj`,
+                kind: 'tv',
+                title: `Máy chiếu Giảng đường ${def.code}.101`,
+                promptLabel: 'Bật/tắt & Đổi slide Máy chiếu',
+                buildingId: def.id,
+                floorIdx: fIdx,
+                x: px,
+                y: yFloor,
+                z: pz,
+                tvId: `${def.id}-tv`,
+              });
+
+              s.tiers.forEach((tier) => {
+                const tierY = yFloor + tier.rise;
+                s.seatZs.forEach((szLocal, sIdx) => {
+                  const [sx, sz] = toWorld(tier.seatX + offX, szLocal, cx, cz, ry);
+                  items.push({
+                    id: `${def.id}-f0-tier-${tier.tierIdx}-seat-${sIdx}`,
+                    kind: 'seat',
+                    title: `Giảng đường ${def.code}.101 (Hàng ${tier.tierIdx + 1})`,
+                    promptLabel: 'Ngồi vào bàn học',
+                    buildingId: def.id,
+                    floorIdx: fIdx,
+                    x: sx,
+                    y: tierY,
+                    z: sz,
+                    seatPos: [sx, tierY + 0.43, sz],
+                    seatYaw: -Math.PI / 2 + ry,
+                  });
+                });
+              });
+            } else if (isAcademicClassroomRoom(def, fIdx, rIdx)) {
               const plan = getAcademicRoomPlan(def, layout, rm);
+              const isC8C9 = isLectureHallBuilding(def.id);
               const [tvx, tvz] = toWorld(plan.frontWallX + 0.85, plan.tvZ, cx, cz, ry);
               items.push({
                 id: `${def.id}-f${fIdx}-r${rIdx}-tv`,
                 kind: 'tv',
-                title: `Tivi phòng ${def.code}.${fIdx + 1}0${rIdx + 1}`,
-                promptLabel: 'Bật/tắt & Chuyển kênh Tivi',
+                title: isC8C9
+                  ? `Máy chiếu ${def.code}.${fIdx + 1}0${rIdx + 1}`
+                  : `Tivi phòng ${def.code}.${fIdx + 1}0${rIdx + 1}`,
+                promptLabel: isC8C9 ? 'Bật/tắt & Đổi slide Máy chiếu' : 'Bật/tắt & Chuyển kênh Tivi',
                 buildingId: def.id,
                 floorIdx: fIdx,
                 x: tvx,

@@ -1,4 +1,5 @@
 import { WalkableBuildingDef } from '../types/campus';
+import { isTieredLectureHall } from './cZoneLayout';
 import {
   BuildingLayoutInfo,
   BuildingRoomPartition,
@@ -47,6 +48,9 @@ export function isAcademicClassroomRoom(
 ): boolean {
   if (isGdqpMilitaryBuilding(def)) return false;
   if (def.interiorType === 'canteen' || def.interiorType === 'dorm' || def.interiorType === 'hall') {
+    return false;
+  }
+  if (isTieredLectureHall(def.id, floorIdx)) {
     return false;
   }
   // Keep A1.101 as the dedicated Model Classroom for Quest 4
