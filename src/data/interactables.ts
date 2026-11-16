@@ -630,18 +630,18 @@ function buildCampusInteractables(): WorldInteractable[] {
     promptLabel: 'Trò chuyện & Mở Thử thách Thư viện',
     buildingId: 'bld-c4',
     floorIdx: 0,
-    x: libCx + 4.95,
+    x: libCx + 3.55,
     y: WORLD_PLINTH_H,
     z: libCz,
     quizIndex: 0,
   });
 
-  // 4c. Ghế phòng Phụ trách & Đọc nhóm rộng rãi (Tầng 1, 2, 3)
+  // 4c. Ghế phòng Phụ trách & Đọc nhóm (Tầng 1, 2, 3)
   const mgr = LIBRARY_C4_MANAGER_ROOM;
   [0, 1, 2].forEach((fIdx) => {
     const yF = WORLD_PLINTH_H + fIdx * LIBRARY_C4_FLOOR_H;
-    const sx = libCx + mgr.cx - 0.12;
-    const sz = libCz + mgr.cz + 0.38;
+    const sx = libCx + mgr.cx - 0.08;
+    const sz = libCz + mgr.cz + 0.3;
     items.push({
       id: `c4-f${fIdx}-mgr-seat`,
       kind: 'seat',

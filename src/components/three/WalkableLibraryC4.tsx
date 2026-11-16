@@ -434,7 +434,7 @@ function LibraryFurnishedInterior({
       // Curved oak bar counter segment right along the floor-to-ceiling glass
       _dummy.position.set(ws.counterX, ws.yFloor + 0.74, ws.counterZ);
       _dummy.rotation.set(0, ws.ang, 0);
-      _dummy.scale.set(2.22, 0.065, 0.56);
+      _dummy.scale.set(1.9, 0.065, 0.52);
       _dummy.updateMatrix();
       winCounterSegsRef.current!.setMatrixAt(wi, _dummy.matrix);
 
@@ -613,50 +613,50 @@ function LibraryFurnishedInterior({
         frustumCulled={false}
       />
 
-      {/* C. TẦNG 1: QUẦY TRỰC THỦ THƯ + NPC THỦ THƯ + 2 PHÒNG LAB RỘNG + BIỂN CHỈ DẪN CẦU THANG */}
+      {/* C. TẦNG 1: QUẦY TRỰC THỦ THƯ + NPC THỦ THƯ + 2 PHÒNG LAB + BIỂN CHỈ DẪN CẦU THANG */}
       <group position={[0, WORLD_PLINTH_H, 0]}>
-        <group position={[2.4, 0, 0]}>
+        <group position={[1.6, 0, 0]}>
           <mesh position={[0, 0.56, 0]} material={LIB_DESK_WOOD} castShadow={castShad}>
-            <cylinderGeometry args={[2.2, 2.2, 1.08, 18, 1, false, -Math.PI * 0.45, Math.PI * 0.9]} />
+            <cylinderGeometry args={[1.65, 1.65, 1.08, 18, 1, false, -Math.PI * 0.45, Math.PI * 0.9]} />
           </mesh>
-          <mesh position={[2.24, 0.72, 0]} rotation={[0, Math.PI / 2, 0]} material={getSignMaterial(infoDeskTex)}>
-            <planeGeometry args={[2.8, 0.58]} />
+          <mesh position={[1.69, 0.72, 0]} rotation={[0, Math.PI / 2, 0]} material={getSignMaterial(infoDeskTex)}>
+            <planeGeometry args={[2.1, 0.46]} />
           </mesh>
-          <mesh position={[0.48, 1.26, 0.3]} rotation={[0, -0.2, 0]} material={LIB_MONITOR}>
-            <boxGeometry args={[0.05, 0.36, 0.52]} />
+          <mesh position={[0.35, 1.26, 0.25]} rotation={[0, -0.2, 0]} material={LIB_MONITOR}>
+            <boxGeometry args={[0.05, 0.34, 0.48]} />
           </mesh>
-          <mesh position={[0.56, 1.14, -0.48]} scale={[0.28, 0.09, 0.36]} geometry={UNIT_BOX} material={LIB_BOOK_PALETTE[0]} />
-          <mesh position={[0.56, 1.21, -0.48]} scale={[0.26, 0.06, 0.32]} geometry={UNIT_BOX} material={LIB_BOOK_PALETTE[1]} />
+          <mesh position={[0.42, 1.14, -0.4]} scale={[0.26, 0.09, 0.32]} geometry={UNIT_BOX} material={LIB_BOOK_PALETTE[0]} />
+          <mesh position={[0.42, 1.21, -0.4]} scale={[0.24, 0.06, 0.28]} geometry={UNIT_BOX} material={LIB_BOOK_PALETTE[1]} />
         </group>
 
-        <LibrarianNpc x={1.75} z={0} />
+        <LibrarianNpc x={1.05} z={0} />
 
         {/* Biển hướng dẫn Lối lên Tầng Đọc 2 & 3 ngay miệng cầu thang rộng */}
-        <mesh position={[(st.minX + st.midX) / 2, 3.25, st.maxZ + 0.06]} material={getSignMaterial(stairUpTex)}>
-          <planeGeometry args={[2.1, 0.42]} />
+        <mesh position={[(st.minX + st.midX) / 2, 2.95, st.maxZ + 0.06]} material={getSignMaterial(stairUpTex)}>
+          <planeGeometry args={[1.65, 0.36]} />
         </mesh>
 
-        {/* Lab 1 (Bắc) & Lab 2 (Nam) mở rộng 3 dãy bàn máy tính */}
-        {[-5.6, 5.6].map((lz, labIdx) => (
-          <group key={`lab-${labIdx}`} position={[1.6, 0, lz]}>
+        {/* Lab 1 (Bắc) & Lab 2 (Nam) 3 dãy bàn máy tính gọn gàng */}
+        {[-4.4, 4.4].map((lz, labIdx) => (
+          <group key={`lab-${labIdx}`} position={[1.0, 0, lz]}>
             <mesh
-              position={[2.6, 2.85, labIdx === 0 ? 1.4 : -1.4]}
+              position={[1.8, 2.6, labIdx === 0 ? 1.1 : -1.1]}
               rotation={[0, labIdx === 0 ? 0 : Math.PI, 0]}
               material={getSignMaterial(labIdx === 0 ? lab1Tex : lab2Tex)}
             >
-              <planeGeometry args={[2.9, 0.46]} />
+              <planeGeometry args={[2.4, 0.4]} />
             </mesh>
-            {[-2.2, 0.2, 2.6].map((dx, di) => (
+            {[-1.6, 0.2, 2.0].map((dx, di) => (
               <group key={`comp-row-${di}`} position={[dx, 0, 0]}>
                 <mesh position={[0, 0.74, 0]} material={mats.stuccoWhite}>
-                  <boxGeometry args={[1.68, 0.06, 0.76]} />
+                  <boxGeometry args={[1.36, 0.06, 0.68]} />
                 </mesh>
                 <mesh position={[0, 0.37, 0]} material={mats.metalDark}>
-                  <boxGeometry args={[1.45, 0.74, 0.08]} />
+                  <boxGeometry args={[1.18, 0.74, 0.08]} />
                 </mesh>
-                {[-0.46, 0.46].map((mx, mi) => (
+                {[-0.36, 0.36].map((mx, mi) => (
                   <mesh key={mi} position={[mx, 0.99, 0]} material={LIB_MONITOR}>
-                    <boxGeometry args={[0.5, 0.35, 0.05]} />
+                    <boxGeometry args={[0.44, 0.32, 0.05]} />
                   </mesh>
                 ))}
               </group>
@@ -665,31 +665,31 @@ function LibraryFurnishedInterior({
         ))}
       </group>
 
-      {/* D. PHÒNG NGƯỜI PHỤ TRÁCH & ĐỌC NHÓM RỘNG RÃI (4.0m x 4.0m, TẦNG 1, 2, 3) */}
+      {/* D. PHÒNG NGƯỜI PHỤ TRÁCH & ĐỌC NHÓM (3.0m x 3.0m, TẦNG 1, 2, 3) */}
       {[0, 1, 2].map((fIdx) => (
         <group
           key={`mgr-furn-${fIdx}`}
           position={[mgr.cx, WORLD_PLINTH_H + fIdx * LIBRARY_C4_FLOOR_H, mgr.cz]}
         >
-          {/* Biển tên phòng treo trên cửa rộng 2.2m */}
-          <mesh position={[mgr.width / 2 + 0.09, 3.05, 0]} rotation={[0, Math.PI / 2, 0]} material={getSignMaterial(managerTex)}>
-            <planeGeometry args={[2.35, 0.42]} />
+          {/* Biển tên phòng treo trên cửa rộng */}
+          <mesh position={[mgr.width / 2 + 0.09, 2.85, 0]} rotation={[0, Math.PI / 2, 0]} material={getSignMaterial(managerTex)}>
+            <planeGeometry args={[1.95, 0.36]} />
           </mesh>
-          {/* Bàn làm việc lớn cán bộ phụ trách + Màn hình máy tính */}
-          <mesh position={[-0.9, 0.38, 0]} material={LIB_DESK_WOOD} castShadow={castShad}>
-            <boxGeometry args={[0.88, 0.76, 1.76]} />
+          {/* Bàn làm việc cán bộ phụ trách + Màn hình máy tính */}
+          <mesh position={[-0.7, 0.38, 0]} material={LIB_DESK_WOOD} castShadow={castShad}>
+            <boxGeometry args={[0.76, 0.76, 1.4]} />
           </mesh>
-          <mesh position={[-0.78, 0.96, -0.25]} rotation={[0, 0.15, 0]} material={LIB_MONITOR}>
-            <boxGeometry args={[0.06, 0.36, 0.52]} />
+          <mesh position={[-0.6, 0.96, -0.2]} rotation={[0, 0.15, 0]} material={LIB_MONITOR}>
+            <boxGeometry args={[0.06, 0.34, 0.48]} />
           </mesh>
-          {/* Ghế cán bộ & Ghế tiếp sinh viên rộng rãi */}
-          <mesh position={[-1.48, 0.45, 0]} scale={[0.46, 0.06, 0.46]} geometry={UNIT_BOX} material={MAT_PANTS_DARK} />
-          <mesh position={[-1.68, 0.75, 0]} scale={[0.06, 0.54, 0.44]} geometry={UNIT_BOX} material={MAT_PANTS_DARK} />
-          <mesh position={[-0.12, 0.44, 0.38]} scale={[0.44, 0.06, 0.44]} geometry={UNIT_BOX} material={LIB_CHAIR_FABRIC} />
-          <mesh position={[0.08, 0.68, 0.38]} scale={[0.06, 0.44, 0.42]} geometry={UNIT_BOX} material={LIB_CHAIR_FABRIC} />
+          {/* Ghế cán bộ & Ghế tiếp sinh viên */}
+          <mesh position={[-1.18, 0.45, 0]} scale={[0.42, 0.06, 0.42]} geometry={UNIT_BOX} material={MAT_PANTS_DARK} />
+          <mesh position={[-1.36, 0.74, 0]} scale={[0.06, 0.5, 0.4]} geometry={UNIT_BOX} material={MAT_PANTS_DARK} />
+          <mesh position={[-0.08, 0.44, 0.3]} scale={[0.42, 0.06, 0.42]} geometry={UNIT_BOX} material={LIB_CHAIR_FABRIC} />
+          <mesh position={[0.1, 0.68, 0.3]} scale={[0.06, 0.42, 0.4]} geometry={UNIT_BOX} material={LIB_CHAIR_FABRIC} />
           {/* Tủ hồ sơ & tài liệu tham khảo kê sát tường Bắc */}
-          <mesh position={[-0.2, 1.05, -mgr.depth / 2 + 0.28]} material={LIB_SHELF_WOOD} castShadow={castShad}>
-            <boxGeometry args={[2.2, 2.1, 0.42]} />
+          <mesh position={[-0.15, 1.05, -mgr.depth / 2 + 0.24]} material={LIB_SHELF_WOOD} castShadow={castShad}>
+            <boxGeometry args={[1.8, 2.1, 0.38]} />
           </mesh>
         </group>
       ))}
@@ -797,25 +797,25 @@ export function WalkableLibraryC4({
         <boxGeometry args={[1.5, WORLD_PLINTH_H * 0.7, 4.4]} />
       </mesh>
 
-      {/* Open East Glass Double Doorway Header & Swung Open Doors (3.5m clear width) */}
-      <mesh position={[R - 0.1, WORLD_PLINTH_H + floorH - 0.55, 0]} material={mats.stuccoWhite}>
-        <boxGeometry args={[0.48, 1.1, 4.1]} />
+      {/* Open East Glass Double Doorway Header & Swung Open Doors (3.1m clear width) */}
+      <mesh position={[R - 0.1, WORLD_PLINTH_H + floorH - 0.52, 0]} material={mats.stuccoWhite}>
+        <boxGeometry args={[0.44, 1.04, 3.8]} />
       </mesh>
-      {[-1.88, 1.88].map((dz, i) => (
+      {[-1.7, 1.7].map((dz, i) => (
         <mesh
           key={`door-${i}`}
-          position={[R - 0.6, WORLD_PLINTH_H + 1.55, dz]}
+          position={[R - 0.55, WORLD_PLINTH_H + 1.45, dz]}
           rotation={[0, i === 0 ? 0.34 : -0.34, 0]}
           material={LIB_CURVED_GLASS}
         >
-          <boxGeometry args={[1.05, 3.1, 0.08]} />
+          <boxGeometry args={[0.95, 2.9, 0.08]} />
         </mesh>
       ))}
 
       {/* Translucent Curved Curtain Wall Cylinder (with wide open East entrance cutout on Ground Floor) */}
       <mesh position={[0, WORLD_PLINTH_H + floorH / 2, 0]} material={LIB_CURVED_GLASS}>
         <cylinderGeometry
-          args={[R, R, floorH, 32, 1, true, Math.PI / 2 + 0.19, Math.PI * 2 - 0.38]}
+          args={[R, R, floorH, 32, 1, true, Math.PI / 2 + 0.23, Math.PI * 2 - 0.46]}
         />
       </mesh>
       <mesh
@@ -889,49 +889,49 @@ export function WalkableLibraryC4({
 
             {/* Spacious 4.0m x 4.0m x 3.7m Manager & Group Study Room (with upper glass band & wide 2.2m East doorway) */}
             <group position={[mgr.cx, 0, mgr.cz]}>
-              {/* Lower wainscot walls (1.25m) + Upper glass windows + Top header */}
+              {/* Lower wainscot walls (1.05m) + Upper glass windows + Top header */}
               <mesh position={[-mgr.width / 2, mgr.wallH / 2, 0]} material={LIB_ACCENT_BLUE}>
                 <boxGeometry args={[0.14, mgr.wallH, mgr.depth]} />
               </mesh>
-              <mesh position={[0, 0.62, -mgr.depth / 2]} material={LIB_ACCENT_BLUE}>
-                <boxGeometry args={[mgr.width, 1.24, 0.14]} />
+              <mesh position={[0, 0.55, -mgr.depth / 2]} material={LIB_ACCENT_BLUE}>
+                <boxGeometry args={[mgr.width, 1.1, 0.14]} />
               </mesh>
-              <mesh position={[0, 2.2, -mgr.depth / 2]} material={LIB_PARTITION_GLASS}>
-                <boxGeometry args={[mgr.width - 0.2, 1.9, 0.08]} />
+              <mesh position={[0, 1.95, -mgr.depth / 2]} material={LIB_PARTITION_GLASS}>
+                <boxGeometry args={[mgr.width - 0.2, 1.7, 0.08]} />
               </mesh>
-              <mesh position={[0, 3.42, -mgr.depth / 2]} material={mats.stuccoWhite}>
-                <boxGeometry args={[mgr.width, 0.56, 0.15]} />
-              </mesh>
-
-              <mesh position={[0, 0.62, mgr.depth / 2]} material={LIB_ACCENT_BLUE}>
-                <boxGeometry args={[mgr.width, 1.24, 0.14]} />
-              </mesh>
-              <mesh position={[0, 2.2, mgr.depth / 2]} material={LIB_PARTITION_GLASS}>
-                <boxGeometry args={[mgr.width - 0.2, 1.9, 0.08]} />
-              </mesh>
-              <mesh position={[0, 3.42, mgr.depth / 2]} material={mats.stuccoWhite}>
-                <boxGeometry args={[mgr.width, 0.56, 0.15]} />
+              <mesh position={[0, 3.05, -mgr.depth / 2]} material={mats.stuccoWhite}>
+                <boxGeometry args={[mgr.width, 0.5, 0.15]} />
               </mesh>
 
-              {/* East doorway cheeks (leaving 2.2m wide x 2.85m tall open entrance!) */}
+              <mesh position={[0, 0.55, mgr.depth / 2]} material={LIB_ACCENT_BLUE}>
+                <boxGeometry args={[mgr.width, 1.1, 0.14]} />
+              </mesh>
+              <mesh position={[0, 1.95, mgr.depth / 2]} material={LIB_PARTITION_GLASS}>
+                <boxGeometry args={[mgr.width - 0.2, 1.7, 0.08]} />
+              </mesh>
+              <mesh position={[0, 3.05, mgr.depth / 2]} material={mats.stuccoWhite}>
+                <boxGeometry args={[mgr.width, 0.5, 0.15]} />
+              </mesh>
+
+              {/* East doorway cheeks */}
               {[-1, 1].map((side) => (
                 <group
                   key={`mgr-cheek-${side}`}
                   position={[mgr.width / 2, 0, side * (mgr.doorHalfZ + cheekLen / 2)]}
                 >
-                  <mesh position={[0, 0.62, 0]} material={LIB_ACCENT_BLUE}>
-                    <boxGeometry args={[0.14, 1.24, cheekLen]} />
+                  <mesh position={[0, 0.55, 0]} material={LIB_ACCENT_BLUE}>
+                    <boxGeometry args={[0.14, 1.1, cheekLen]} />
                   </mesh>
-                  <mesh position={[0, 2.2, 0]} material={LIB_PARTITION_GLASS}>
-                    <boxGeometry args={[0.08, 1.9, cheekLen - 0.08]} />
+                  <mesh position={[0, 1.95, 0]} material={LIB_PARTITION_GLASS}>
+                    <boxGeometry args={[0.08, 1.7, cheekLen - 0.08]} />
                   </mesh>
-                  <mesh position={[0, 3.42, 0]} material={mats.stuccoWhite}>
-                    <boxGeometry args={[0.15, 0.56, cheekLen]} />
+                  <mesh position={[0, 3.05, 0]} material={mats.stuccoWhite}>
+                    <boxGeometry args={[0.15, 0.5, cheekLen]} />
                   </mesh>
                 </group>
               ))}
-              <mesh position={[mgr.width / 2, 3.3, 0]} material={mats.stuccoWhite}>
-                <boxGeometry args={[0.15, 0.8, mgr.doorHalfZ * 2]} />
+              <mesh position={[mgr.width / 2, 2.95, 0]} material={mats.stuccoWhite}>
+                <boxGeometry args={[0.15, 0.7, mgr.doorHalfZ * 2]} />
               </mesh>
             </group>
 
@@ -1086,11 +1086,11 @@ export function WalkableLibraryC4({
 
       {/* Roof & Radial White Structural Roof Ribs + Octagonal Cupola Lantern */}
       <mesh
-        position={[0, WORLD_PLINTH_H + wallH + 1.2, 0]}
+        position={[0, WORLD_PLINTH_H + wallH + 1.0, 0]}
         material={mats.roofRedTile}
         castShadow={castShad}
       >
-        <coneGeometry args={[R + 0.95, 2.45, 28]} />
+        <coneGeometry args={[R + 0.85, 2.05, 28]} />
       </mesh>
       {showDetailed &&
         Array.from({ length: 12 }).map((_, rIdx) => {
@@ -1100,25 +1100,25 @@ export function WalkableLibraryC4({
               key={`roof-rib-${rIdx}`}
               position={[
                 Math.sin(ang) * (R * 0.52),
-                WORLD_PLINTH_H + wallH + 1.15,
+                WORLD_PLINTH_H + wallH + 0.98,
                 Math.cos(ang) * (R * 0.52),
               ]}
               rotation={[0.21, ang, 0]}
               material={mats.stuccoWhite}
             >
-              <boxGeometry args={[0.24, 0.24, R + 0.8]} />
+              <boxGeometry args={[0.22, 0.22, R + 0.7]} />
             </mesh>
           );
         })}
-      <group position={[-1.2, WORLD_PLINTH_H + wallH + 1.8, -1.0]}>
-        <mesh position={[0, 1.0, 0]} material={mats.stuccoWhite} castShadow={castShad}>
-          <cylinderGeometry args={[2.55, 2.75, 2.0, 8]} />
+      <group position={[-0.9, WORLD_PLINTH_H + wallH + 1.4, -0.8]}>
+        <mesh position={[0, 0.82, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+          <cylinderGeometry args={[2.02, 2.2, 1.65, 8]} />
         </mesh>
-        <mesh position={[0, 1.0, 0]} material={LIB_CURVED_GLASS}>
-          <cylinderGeometry args={[2.62, 2.62, 1.15, 8]} />
+        <mesh position={[0, 0.82, 0]} material={LIB_CURVED_GLASS}>
+          <cylinderGeometry args={[2.08, 2.08, 0.95, 8]} />
         </mesh>
-        <mesh position={[0, 2.8, 0]} material={mats.roofRedTile} castShadow={castShad}>
-          <coneGeometry args={[3.3, 1.7, 8]} />
+        <mesh position={[0, 2.35, 0]} material={mats.roofRedTile} castShadow={castShad}>
+          <coneGeometry args={[2.65, 1.4, 8]} />
         </mesh>
       </group>
 
@@ -1126,13 +1126,13 @@ export function WalkableLibraryC4({
       <BuildingSign
         code="C4"
         sublabel="THƯ VIỆN"
-        position={[R + 0.38, 5.4, 0]}
+        position={[R + 0.38, 4.75, 0]}
         rotationY={Math.PI / 2}
       />
       <BuildingSign
         code="C4"
         sublabel="THƯ VIỆN"
-        position={[-R - 0.38, 5.8, 0]}
+        position={[-R - 0.38, 5.1, 0]}
         rotationY={-Math.PI / 2}
       />
     </group>

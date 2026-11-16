@@ -237,14 +237,14 @@ export const LANDMARKS: LandmarkData[] = [
     zone: 'zone_c_west',
     category: 'Thư viện & Học liệu',
     position: [-36.5, 0, 28.2],
-    interactPosition: [-24.2, 0, 28.2],
-    interactRadius: 8.5,
-    spawnFocusPosition: [-22.8, 0, 28.2],
-    footprint: { x: -36.5, z: 28.2, width: 21.2, depth: 21.2, color: '#d97757', shortLabel: 'Thư viện C4' },
+    interactPosition: [-26.2, 0, 28.2],
+    interactRadius: 7.5,
+    spawnFocusPosition: [-24.6, 0, 28.2],
+    footprint: { x: -36.5, z: 28.2, width: 16.8, depth: 16.8, color: '#d97757', shortLabel: 'Thư viện C4' },
     summary:
-      'Thư viện Trung tâm (Nhà C4) tọa lạc nổi bật giữa Nhà C3 và cụm C5–C6 với mặt bằng tròn rộng 3 tầng trần cao thoáng đãng, cầu thang đôi bản rộng êm mượt cùng dãy bàn bar và ghế đọc sách ngắm toàn cảnh sân trường sát vách kính tầng 2, tầng 3.',
+      'Thư viện Trung tâm (Nhà C4) tọa lạc nổi bật giữa Nhà C3 và cụm C5–C6 với mặt bằng tròn 3 tầng cân đối thoáng đãng, cầu thang đôi êm mượt cùng dãy bàn bar và ghế đọc sách ngắm toàn cảnh sân trường sát vách kính tầng 2, tầng 3.',
     architectureNote:
-      'Tòa nhà 3 tầng vách kính cong toàn cảnh đường kính hơn 21m, tầng 1 gồm sảnh Information Desk, 2 phòng Lab đa phương tiện và phòng phụ trách rộng rãi; tầng 2 & 3 bố trí kệ sách vòng cung, 6 bàn đọc lớn có đèn bàn và dãy ghế ngồi đọc sách ngắm cảnh hướng ra đại lộ trung tâm.',
+      'Tòa nhà 3 tầng vách kính cong toàn cảnh đường kính gần 17m, tầng 1 gồm sảnh Information Desk, 2 phòng Lab đa phương tiện và phòng phụ trách; tầng 2 & 3 bố trí kệ sách vòng cung, 6 bàn đọc có đèn bàn và dãy ghế ngồi đọc sách ngắm cảnh hướng ra đại lộ trung tâm.',
     photoUrl: '/assets/aistudio/image_ee9f4118.png',
     photoCaption: 'Ảnh flycam thực tế Thư viện (Nhà C4), cụm C6–C8–C9 và Sân vận động phía xa.',
     needsRealPhoto: false,
@@ -432,7 +432,7 @@ export const LANDMARKS: LandmarkData[] = [
     summary:
       'Căng tin B8 nằm ngay bên Đông trục đại lộ trung tâm, đối diện trực tiếp qua hàng cau cảnh với Thư viện Nhà C4. Đây là điểm nghỉ chân, ăn sáng và uống nước quen thuộc giữa các ca học của sinh viên Khu B và Khu C.',
     architectureNote:
-      'Tòa nhà 2 tầng sơn trắng, mái ngói đỏ dốc, hàng lang mở 2 tầng hướng Tây và mái hiên tôn xanh lam vươn rộng phía trước sân gạch.',
+      'Tòa nhà 1 tầng sơn trắng, mái ngói đỏ dốc, hàng lang mở hướng Tây và mái hiên tôn xanh lam vươn rộng phía trước sân gạch.',
     photoUrl: '/assets/aistudio/image_8c7b6862.png',
     photoCaption: 'Ảnh thực tế Căng tin B8 nhìn từ phía Thư viện C4 băng qua đường trục chính.',
     needsRealPhoto: false,

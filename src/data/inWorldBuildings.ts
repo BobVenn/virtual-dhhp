@@ -52,32 +52,32 @@ export function getBuildingTotalHeight(def: WalkableBuildingDef): number {
 }
 
 export const LIBRARY_C4_CENTER: [number, number] = [-36.5, 28.2];
-export const LIBRARY_C4_RADIUS = 10.6;
-export const LIBRARY_C4_FLOOR_H = 4.5;
+export const LIBRARY_C4_RADIUS = 8.4;
+export const LIBRARY_C4_FLOOR_H = 3.9;
 
 export const LIBRARY_C4_STAIR = {
-  minX: -7.8,
-  maxX: -3.2,
-  midX: -5.5,
-  minZ: -5.9,
-  turnZ: -3.9,
-  maxZ: 1.3,
+  minX: -5.9,
+  maxX: -2.4,
+  midX: -4.15,
+  minZ: -4.4,
+  turnZ: -2.8,
+  maxZ: 1.0,
 } as const;
 
 export const LIBRARY_C4_COLUMNS: readonly [number, number][] = [
-  [2.4, -3.6],
-  [2.4, 3.6],
-  [-1.8, -4.4],
-  [-1.8, 4.4],
+  [1.8, -2.8],
+  [1.8, 2.8],
+  [-1.4, -3.5],
+  [-1.4, 3.5],
 ];
 
 export const LIBRARY_C4_MANAGER_ROOM = {
-  cx: -5.3,
-  cz: 4.8,
-  width: 4.0,
-  depth: 4.0,
-  wallH: 3.7,
-  doorHalfZ: 1.1,
+  cx: -3.8,
+  cz: 3.7,
+  width: 3.0,
+  depth: 3.0,
+  wallH: 3.3,
+  doorHalfZ: 0.9,
 } as const;
 
 export interface LibraryC4ReadingTableDef {
@@ -89,12 +89,12 @@ export interface LibraryC4ReadingTableDef {
 }
 
 export const LIBRARY_C4_READING_TABLES: readonly LibraryC4ReadingTableDef[] = [
-  { x: 0.3, z: -1.8, length: 2.3, width: 1.12, rotY: 0 },
-  { x: 0.3, z: 1.8, length: 2.3, width: 1.12, rotY: 0 },
-  { x: 4.8, z: -2.0, length: 2.3, width: 1.12, rotY: 0 },
-  { x: 4.8, z: 2.0, length: 2.3, width: 1.12, rotY: 0 },
-  { x: 3.4, z: -6.2, length: 2.2, width: 1.08, rotY: 0 },
-  { x: 3.4, z: 6.2, length: 2.2, width: 1.08, rotY: 0 },
+  { x: 0.0, z: -1.5, length: 1.95, width: 1.02, rotY: 0 },
+  { x: 0.0, z: 1.5, length: 1.95, width: 1.02, rotY: 0 },
+  { x: 3.4, z: -1.6, length: 1.95, width: 1.02, rotY: 0 },
+  { x: 3.4, z: 1.6, length: 1.95, width: 1.02, rotY: 0 },
+  { x: 2.1, z: -4.5, length: 1.9, width: 1.0, rotY: 0 },
+  { x: 2.1, z: 4.5, length: 1.9, width: 1.0, rotY: 0 },
 ];
 
 export interface LibraryC4WindowSeatSpec {
@@ -109,7 +109,7 @@ export interface LibraryC4WindowSeatSpec {
 }
 
 export const LIBRARY_C4_WINDOW_SEAT_DEGS: readonly number[] = [
-  -54, -42, -30, -18, -6, 6, 18, 30, 42, 54,
+  -52, -37, -22, -7, 7, 22, 37, 52,
 ];
 
 export function getLibraryC4WindowSeats(): LibraryC4WindowSeatSpec[] {
@@ -149,7 +149,7 @@ export interface LibraryC4ShelfSlotSpec {
 export function getLibraryC4ShelfSlots(): LibraryC4ShelfSlotSpec[] {
   const slots: LibraryC4ShelfSlotSpec[] = [];
   const shelfR = LIBRARY_C4_RADIUS - 0.86;
-  const totalPerFloor = 22;
+  const totalPerFloor = 18;
 
   for (let fIdx = 0; fIdx < 3; fIdx++) {
     const yF = WORLD_PLINTH_H + fIdx * LIBRARY_C4_FLOOR_H;
@@ -159,13 +159,13 @@ export function getLibraryC4ShelfSlots(): LibraryC4ShelfSlotSpec[] {
       const rz = Math.cos(ang) * shelfR;
 
       // Skip Ground Floor East Doorway (+X, z near 0)
-      if (fIdx === 0 && rx > 7.2 && Math.abs(rz) < 3.0) continue;
+      if (fIdx === 0 && rx > LIBRARY_C4_RADIUS - 2.6 && Math.abs(rz) < 2.7) continue;
       // On Floors 2 & 3, keep the entire East / NE / SE glass wall clear for Panoramic Sightseeing & Reading Lounge!
       if (fIdx > 0 && ang >= Math.PI * 0.16 && ang <= Math.PI * 0.84) continue;
       // Skip Manager / Group Study Room on West-South quadrant
-      if (rx < -2.5 && rz > 2.0 && rz < 7.6) continue;
+      if (rx < -1.8 && rz > 1.8 && rz < 6.5) continue;
       // Skip Grand Switchback Stairwell bay on West-North quadrant
-      if (rx < -2.4 && rz > -6.7 && rz < 2.0) continue;
+      if (rx < -1.8 && rz > -5.5 && rz < 1.8) continue;
 
       slots.push({ x: rx, y: yF, z: rz, yaw: ang, floorIdx: fIdx, slotIdx: i });
     }
@@ -459,12 +459,12 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
     center: [-8.4, 44.5],
     width: 11.4,
     depth: 7.0,
-    floors: 2,
+    floors: 1,
     rotationY: -Math.PI / 2,
     style: 'white_modern',
     interiorType: 'canteen',
     roomPrefix: 'CT.B8',
-    stairSide: 'right',
+    stairSide: 'none',
     roofType: 'canteen_pitched',
     hasFrontPortico: true,
     signSides: ['front', 'left', 'right'],
@@ -472,7 +472,7 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
     boardLines: [
       '• Cơm suất sinh viên · Bún chả · Bánh mì pate Hải Phòng',
       '• Trà đá · Cà phê sữa · Nước cam tươi · Sinh tố',
-      '• Không gian tầng 1 & tầng 2 mát mẻ phục vụ cả ngày',
+      '• Không gian tầng 1 thoáng mát phục vụ cả ngày',
     ],
   },
   {
@@ -2115,14 +2115,14 @@ export function getLibraryC4RoofY(
   const cx = LIBRARY_C4_CENTER[0];
   const cz = LIBRARY_C4_CENTER[1];
   const R = LIBRARY_C4_RADIUS;
-  const roofBaseY = WORLD_PLINTH_H + 3 * LIBRARY_C4_FLOOR_H; // 13.74m
-  const dCup = Math.hypot(wx - (cx - 1.2), wz - (cz - 1.0));
-  if (prevY >= roofBaseY + 3.45 && dCup <= 3.35) {
-    return roofBaseY + 3.78 + 1.7 * Math.max(0, 1 - dCup / 3.3);
+  const roofBaseY = WORLD_PLINTH_H + 3 * LIBRARY_C4_FLOOR_H; // 11.94m
+  const dCup = Math.hypot(wx - (cx - 0.9), wz - (cz - 0.8));
+  if (prevY >= roofBaseY + 2.75 && dCup <= 2.65) {
+    return roofBaseY + 3.05 + 1.4 * Math.max(0, 1 - dCup / 2.65);
   }
   const dMain = Math.hypot(wx - cx, wz - cz);
-  if (prevY >= roofBaseY - 0.42 && dMain <= R + 1.0) {
-    return roofBaseY + 0.02 + 2.45 * Math.max(0, 1 - dMain / (R + 0.95));
+  if (prevY >= roofBaseY - 0.42 && dMain <= R + 0.9) {
+    return roofBaseY + 0.02 + 2.05 * Math.max(0, 1 - dMain / (R + 0.85));
   }
   return null;
 }
@@ -2465,10 +2465,10 @@ function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
     {
       id: `c4-f${floorIdx}-mgr-desk`,
       type: 'box',
-      minX: cx + mgr.cx - 0.9 - 0.44,
-      maxX: cx + mgr.cx - 0.9 + 0.44,
-      minZ: cz + mgr.cz - 0.88,
-      maxZ: cz + mgr.cz + 0.88,
+      minX: cx + mgr.cx - 0.7 - 0.38,
+      maxX: cx + mgr.cx - 0.7 + 0.38,
+      minZ: cz + mgr.cz - 0.7,
+      maxZ: cz + mgr.cz + 0.7,
     }
   );
 
@@ -2489,26 +2489,26 @@ function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
   });
 
   if (floorIdx === 0) {
-    // Wide 3.5m East double glass entrance jambs
+    // Wide 3.1m East double glass entrance jambs
     cols.push(
-      { id: 'c4-door-jamb-n', type: 'circle', x: cx + R - 0.15, z: cz - 1.98, radius: 0.24 },
-      { id: 'c4-door-jamb-s', type: 'circle', x: cx + R - 0.15, z: cz + 1.98, radius: 0.24 },
-      { id: 'c4-door-leaf-n', type: 'circle', x: cx + R - 0.62, z: cz - 1.92, radius: 0.18 },
-      { id: 'c4-door-leaf-s', type: 'circle', x: cx + R - 0.62, z: cz + 1.92, radius: 0.18 }
+      { id: 'c4-door-jamb-n', type: 'circle', x: cx + R - 0.15, z: cz - 1.8, radius: 0.24 },
+      { id: 'c4-door-jamb-s', type: 'circle', x: cx + R - 0.15, z: cz + 1.8, radius: 0.24 },
+      { id: 'c4-door-leaf-n', type: 'circle', x: cx + R - 0.56, z: cz - 1.72, radius: 0.18 },
+      { id: 'c4-door-leaf-s', type: 'circle', x: cx + R - 0.56, z: cz + 1.72, radius: 0.18 }
     );
 
-    // Enlarged Computer Lab 1 (North) & Lab 2 (South) desks
-    [-5.6, 5.6].forEach((lz, labIdx) => {
-      [-2.2, 0.2, 2.6].forEach((dx, di) => {
-        const deskCx = cx + 1.6 + dx;
+    // Computer Lab 1 (North) & Lab 2 (South) desks
+    [-4.4, 4.4].forEach((lz, labIdx) => {
+      [-1.6, 0.2, 2.0].forEach((dx, di) => {
+        const deskCx = cx + 1.0 + dx;
         const deskCz = cz + lz;
         cols.push({
           id: `c4-lab-${labIdx}-${di}`,
           type: 'box',
-          minX: deskCx - 0.84,
-          maxX: deskCx + 0.84,
-          minZ: deskCz - 0.38,
-          maxZ: deskCz + 0.38,
+          minX: deskCx - 0.68,
+          maxX: deskCx + 0.68,
+          minZ: deskCz - 0.34,
+          maxZ: deskCz + 0.34,
         });
       });
     });
@@ -2516,12 +2516,12 @@ function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
     cols.push({
       id: 'c4-librarian',
       type: 'circle',
-      x: cx + 1.75,
+      x: cx + 1.05,
       z: cz,
       radius: 0.34,
     });
   } else {
-    // 6 spacious central reading tables
+    // 6 central reading tables
     LIBRARY_C4_READING_TABLES.forEach((tbl, ti) => {
       const halfX = tbl.rotY === 0 ? tbl.length / 2 : tbl.width / 2;
       const halfZ = tbl.rotY === 0 ? tbl.width / 2 : tbl.length / 2;
@@ -2537,7 +2537,7 @@ function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
 
     // Curved oak panoramic window reading counter along East glass wall (leaves seatR = R - 1.2m clear to walk & sit!)
     const counterR = R - 0.48;
-    for (let deg = -58; deg <= 58; deg += 8) {
+    for (let deg = -56; deg <= 56; deg += 8) {
       const ang = Math.PI / 2 + (deg * Math.PI) / 180;
       cols.push({
         id: `c4-f${floorIdx}-wbar-${deg}`,
@@ -2553,19 +2553,21 @@ function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
   return cols;
 }
 
+const C4_CUPOLA_BASE_Y = WORLD_PLINTH_H + 3 * LIBRARY_C4_FLOOR_H;
+
 const C4_CUPOLA_COLLIDER: CampusCollider[] = [
   {
     id: 'c4-roof-cupola-drum',
     type: 'circle',
-    x: LIBRARY_C4_CENTER[0] - 1.2,
-    z: LIBRARY_C4_CENTER[1] - 1.0,
-    radius: 2.75,
-    minY: 14.1,
-    maxY: 17.6,
+    x: LIBRARY_C4_CENTER[0] - 0.9,
+    z: LIBRARY_C4_CENTER[1] - 0.8,
+    radius: 2.2,
+    minY: C4_CUPOLA_BASE_Y + 0.35,
+    maxY: C4_CUPOLA_BASE_Y + 3.2,
   },
 ];
 
-// Resolves Thư viện C4 (spacious 21.2m-diameter 3-story curved glass library, 4.5m floor height, wide smooth staircase & panoramic reading lounges)
+// Resolves Thư viện C4 (compact 16.8m-diameter 3-story curved glass library, 3.9m floor height, smooth staircase & panoramic reading lounges)
 function resolveLibraryC4Movement(
   prevX: number,
   prevY: number,
@@ -2581,7 +2583,7 @@ function resolveLibraryC4Movement(
   const prevDist = Math.hypot(prevX - cx, prevZ - cz);
   const nextDist = Math.hypot(targetX - cx, targetZ - cz);
   const maxR = LIBRARY_C4_RADIUS;
-  const roofBaseY = WORLD_PLINTH_H + 3 * LIBRARY_C4_FLOOR_H; // 13.74m
+  const roofBaseY = WORLD_PLINTH_H + 3 * LIBRARY_C4_FLOOR_H; // 11.94m
 
   if (prevDist > maxR + 1.8 && nextDist > maxR + 1.2) {
     return null;
@@ -2635,11 +2637,11 @@ function resolveLibraryC4Movement(
     return null;
   }
 
-  // Real physical East doorway gap (z in [cz - 1.72, cz + 1.72] -> 3.44m wide) on Ground Floor
+  // Real physical East doorway gap (z in [cz - 1.55, cz + 1.55] -> 3.1m wide) on Ground Floor
   const inDoorGapNext =
-    Math.abs(targetZ - cz) <= 1.72 && targetX > cx + maxR - 3.2 && prevY < 3.1;
+    Math.abs(targetZ - cz) <= 1.55 && targetX > cx + maxR - 2.6 && prevY < 2.95;
   const inDoorGapPrev =
-    Math.abs(prevZ - cz) <= 1.72 && prevX > cx + maxR - 3.2 && prevY < 3.1;
+    Math.abs(prevZ - cz) <= 1.55 && prevX > cx + maxR - 2.6 && prevY < 2.95;
   const wasInside = prevDist <= maxR - 0.02 || (inDoorGapPrev && prevDist <= maxR + 0.55);
   const canEnter = wasInside || inDoorGapNext;
 
@@ -2705,12 +2707,12 @@ function resolveLibraryC4Movement(
   let x = resolved.x;
   let z = resolved.z;
 
-  // Ground Floor Information Desk semicircular counter collision ([cx + 2.4, cz], R = 2.2 on East arc)
-  if (!wasInStairShaft && floorEst === 0 && x > cx + 2.0) {
-    const deskCx = cx + 2.4;
+  // Ground Floor Information Desk semicircular counter collision ([cx + 1.6, cz], R = 1.65 on East arc)
+  if (!wasInStairShaft && floorEst === 0 && x > cx + 1.2) {
+    const deskCx = cx + 1.6;
     const deskCz = cz;
     const dDesk = Math.hypot(x - deskCx, z - deskCz);
-    const minDeskR = 2.2 + playerRadius * 0.85;
+    const minDeskR = 1.65 + playerRadius * 0.85;
     if (dDesk < minDeskR && dDesk > 0.001) {
       x = deskCx + ((x - deskCx) / dDesk) * minDeskR;
       z = deskCz + ((z - deskCz) / dDesk) * minDeskR;
@@ -2719,7 +2721,7 @@ function resolveLibraryC4Movement(
 
   // Segmented circular perimeter wall: NEVER clamp inside East doorway corridor on Ground Floor
   const inEastDoorwayCorridor =
-    floorEst === 0 && Math.abs(z - cz) <= 1.72 && x >= cx + maxR - 2.8;
+    floorEst === 0 && Math.abs(z - cz) <= 1.55 && x >= cx + maxR - 2.5;
   const dist = Math.hypot(x - cx, z - cz);
 
   if (!inEastDoorwayCorridor) {
@@ -2796,16 +2798,16 @@ function resolveLibraryC4Movement(
     roomName = 'Cầu thang bộ rộng Thư viện C4';
   } else if (floorIdx === 0) {
     if (inManagerRoom) roomName = '103-C4 · Phòng Phụ trách & Nghiệp vụ Tầng 1';
-    else if (z < cz - 2.2) roomName = '101-C4 · Phòng Lab Đa phương tiện 1';
-    else if (z > cz + 2.2) roomName = '102-C4 · Phòng Lab Đa phương tiện 2';
+    else if (z < cz - 1.8) roomName = '101-C4 · Phòng Lab Đa phương tiện 1';
+    else if (z > cz + 1.8) roomName = '102-C4 · Phòng Lab Đa phương tiện 2';
     else roomName = 'Sảnh lớn & Quầy Information Desk C4';
   } else if (floorIdx === 1) {
     if (inManagerRoom) roomName = '203-C4 · Phòng Đọc nhóm & Phụ trách Tầng 2';
-    else if (x > cx + 6.8) roomName = '202-C4 · Góc Đọc sách & Ngắm cảnh Tầng 2';
+    else if (x > cx + 5.2) roomName = '202-C4 · Góc Đọc sách & Ngắm cảnh Tầng 2';
     else roomName = '201-C4 · Không gian Đọc mở Tầng 2';
   } else {
     if (inManagerRoom) roomName = '303-C4 · Phòng Nghiên cứu & Phụ trách Tầng 3';
-    else if (x > cx + 6.8) roomName = '302-C4 · Góc Đọc sách & Ngắm cảnh Tầng 3';
+    else if (x > cx + 5.2) roomName = '302-C4 · Góc Đọc sách & Ngắm cảnh Tầng 3';
     else roomName = '301-C4 · Kho Học liệu & Phòng Đọc Tầng 3';
   }
 
@@ -2887,7 +2889,7 @@ function enforceOtherBuildingsAndStaticColliders(
     const roofBaseY = WORLD_PLINTH_H + 3 * LIBRARY_C4_FLOOR_H;
     if (prevY < roofBaseY) {
       const inDoorGap =
-        Math.abs(rz - cz) <= 1.72 && rx > cx + LIBRARY_C4_RADIUS - 3.2 && prevY < 3.1;
+        Math.abs(rz - cz) <= 1.55 && rx > cx + LIBRARY_C4_RADIUS - 2.6 && prevY < 2.95;
       if (!inDoorGap && dist < LIBRARY_C4_RADIUS + playerRadius && dist > 0.001) {
         const push = LIBRARY_C4_RADIUS + playerRadius;
         rx = cx + ((rx - cx) / dist) * push;
@@ -4003,7 +4005,7 @@ export function clampCameraLineOfSight(
           const hy = _losOy[k] + _losDy[k] * hit;
           const hz = _losOz[k] + _losDz[k] * hit;
           const inDoor =
-            Math.abs(hz - c4z) <= 1.65 && hx > c4x + LIBRARY_C4_RADIUS - 1.5 && hy < 3.05;
+            Math.abs(hz - c4z) <= 1.52 && hx > c4x + LIBRARY_C4_RADIUS - 1.5 && hy < 2.95;
           if (!inDoor) {
             bestT = hit;
           }
@@ -4079,7 +4081,7 @@ export function clampCameraLineOfSight(
         mgrMaxZ
       );
     }
-    if (rayMaxY >= 14.1) {
+    if (rayMaxY >= C4_CUPOLA_BASE_Y + 0.2) {
       for (let k = 0; k < 5; k++) {
         const hit = intersectSegmentCircleXZ(
           _losOx[k],
@@ -4088,11 +4090,11 @@ export function clampCameraLineOfSight(
           _losDx[k],
           _losDy[k],
           _losDz[k],
-          c4x - 1.2,
-          c4z - 1.0,
-          2.75,
-          14.1,
-          17.6
+          c4x - 0.9,
+          c4z - 0.8,
+          2.2,
+          C4_CUPOLA_BASE_Y + 0.2,
+          C4_CUPOLA_BASE_Y + 3.2
         );
         if (hit !== null && hit < bestT) bestT = hit;
       }
