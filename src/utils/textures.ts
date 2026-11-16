@@ -219,7 +219,7 @@ export function getPBRAsphaltMaps(quality: QualityPreset): PBRMapSet {
   const size = getResForQuality(quality, true);
   const [cColor, ctxC] = makeCanvas(size, size);
 
-  const grain = createNoiseTile(101, [68, 74, 82], 34);
+  const grain = createNoiseTile(101, [86, 92, 100], 32);
   const pat = ctxC.createPattern(grain, 'repeat')!;
   ctxC.fillStyle = pat;
   ctxC.fillRect(0, 0, size, size);
@@ -452,7 +452,7 @@ export function getPBRLawnMaps(quality: QualityPreset): PBRMapSet {
   const size = getResForQuality(quality, false);
   const [cColor, ctxC] = makeCanvas(size, size);
 
-  const baseNoise = createNoiseTile(401, [79, 114, 58], 24);
+  const baseNoise = createNoiseTile(401, [94, 134, 68], 22);
   ctxC.fillStyle = ctxC.createPattern(baseNoise, 'repeat')!;
   ctxC.fillRect(0, 0, size, size);
 

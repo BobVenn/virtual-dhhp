@@ -43,12 +43,12 @@ export function getCampusMaterials(quality: QualityPreset): CampusMaterialPalett
   const isLow = quality === 'low';
   const envBoost = quality === 'ultra' ? 0.72 : quality === 'high' ? 0.65 : 0.55;
 
-  const creamMaps = getPBRStuccoMaps(quality, '#ebe2d1');
-  const whiteMaps = getPBRStuccoMaps(quality, '#f2f0ea');
-  const warmMaps = getPBRStuccoMaps(quality, '#e5d4b6');
-  const goldMaps = getPBRStuccoMaps(quality, '#dfb960');
-  const redRoofMaps = getPBRRoofTileMaps(quality, '#a9342b');
-  const burgRoofMaps = getPBRRoofTileMaps(quality, '#872928');
+  const creamMaps = getPBRStuccoMaps(quality, '#efe7d7');
+  const whiteMaps = getPBRStuccoMaps(quality, '#f6f4ef');
+  const warmMaps = getPBRStuccoMaps(quality, '#eadab9');
+  const goldMaps = getPBRStuccoMaps(quality, '#e6c166');
+  const redRoofMaps = getPBRRoofTileMaps(quality, '#c23f35');
+  const burgRoofMaps = getPBRRoofTileMaps(quality, '#9e3330');
   const brickMaps = getPBRBrickMaps(quality);
   const pavingMaps = getPBRPavingMaps(quality);
   const terracottaMaps = getPBRTerracottaBrickMaps(quality);
@@ -87,7 +87,7 @@ export function getCampusMaterials(quality: QualityPreset): CampusMaterialPalett
       envMapIntensity: envBoost * 0.35,
     }),
     concretePlinth: new THREE.MeshStandardMaterial({
-      color: '#a8a296',
+      color: '#bab4a8',
       bumpMap: isLow ? undefined : creamMaps.bumpMap,
       bumpScale: 0.03,
       roughness: 0.9,
@@ -247,7 +247,7 @@ export function getSignMaterial(tex: THREE.Texture): THREE.MeshStandardMaterial 
     map: tex,
     emissiveMap: tex,
     emissive: new THREE.Color('#ffffff'),
-    emissiveIntensity: 0.26,
+    emissiveIntensity: 0.32,
     roughness: 0.86,
     metalness: 0.02,
     envMapIntensity: 0.15,
