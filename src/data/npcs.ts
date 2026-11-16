@@ -99,7 +99,7 @@ export const CAMPUS_NPCS: CampusNpcDef[] = [
     hairColor: '#2c1d16',
     skinColor: '#f1c7a6',
     mode: 'stand',
-    standPos: [62.6, 113.0],
+    standPos: [53.2, 113.0],
     standYaw: -0.2,
   },
   {

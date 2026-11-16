@@ -42,17 +42,17 @@ export const LANDMARKS: LandmarkData[] = [
     departments: ['Hội trường Lớn A1 (1 tầng)', 'Nhà Hiệu bộ A8', 'Các dãy A2, A3, A5, A6, A7, A9'],
     zone: 'south_gates',
     category: 'Cổng trường',
-    position: [65.5, 0, 114],
-    interactPosition: [65.5, 0, 114],
+    position: [56.0, 0, 114],
+    interactPosition: [56.0, 0, 114],
     interactRadius: 6.5,
-    spawnFocusPosition: [65.5, 0, 119.5],
-    footprint: { x: 65.5, z: 114, width: 9.0, depth: 3.5, color: '#dc2626', shortLabel: 'Cổng A' },
+    spawnFocusPosition: [56.0, 0, 119.5],
+    footprint: { x: 56.0, z: 114, width: 9.0, depth: 3.5, color: '#dc2626', shortLabel: 'Cổng A' },
     summary:
-      'Cổng A nằm ở phía Đông trên mặt đường Phan Đăng Lưu, mở thẳng vào khoảng sân nhựa rộng của cụm Khu A với Phòng bảo vệ mái đỏ bên trái lối vào, Nhà xe mái tôn xanh bên phải (sát Nhà A5) và Hội trường Lớn A1 ở trung tâm sân.',
+      'Cổng A nằm trên mặt đường Phan Đăng Lưu mở thẳng vào Hội trường Lớn A1. Nhìn từ ngoài cổng vào: ngay bên phải cổng là Phòng bảo vệ vuông mái ngói đỏ, tiếp bên phải là khu hàng rào để xe sinh viên nối liền Nhà xe mái tôn xanh dương cạnh Nhà A5.',
     architectureNote:
-      'Hai trụ cổng sơn trắng mũ ngói đỏ, cửa sắt đỏ mở rộng, vạch qua đường ngay trước cổng, bên trong là nhà bảo vệ vuông sơn trắng mái ngói đỏ 4 mái và nhà xe mái tôn xanh dương cạnh Nhà A5.',
+      'Hai trụ cổng sơn trắng mũ ngói đỏ mở thẳng trục Hội trường A1, bên phải cổng là nhà bảo vệ 1 tầng mái ngói đỏ 4 mái, kế tiếp bên phải là hàng rào sắt để xe cùng mái che tôn xanh dương cạnh Nhà A5.',
     photoUrl: '/assets/aistudio/image_2364ae17.png',
-    photoCaption: 'Ảnh thực tế lối vào Cổng A với nhà xe mái xanh bên cạnh A5 và nhà bảo vệ trắng mái đỏ.',
+    photoCaption: 'Ảnh thực tế khu vực Cổng A, Phòng bảo vệ, hàng rào để xe và Nhà xe mái xanh cạnh A5.',
     needsRealPhoto: false,
     photoStatusNote: 'Đã dựng đúng vị trí vệ tinh và ảnh thực tế Cổng A.',
     memories: [
@@ -599,7 +599,7 @@ export const TREE_PLACEMENTS: TreePlacement[] = [
   { id: 'st-1', x: -42, z: 112.2, scale: 1.1, variant: 'oak', zone: 'south_gates' },
   { id: 'st-2', x: -4, z: 112.2, scale: 1.12, variant: 'maple', zone: 'south_gates' },
   { id: 'st-3', x: 24, z: 112.2, scale: 1.08, variant: 'oak', zone: 'south_gates' },
-  { id: 'st-4', x: 54.2, z: 112.2, scale: 1.06, variant: 'oak', zone: 'south_gates' },
+  { id: 'st-4', x: 68.5, z: 112.6, scale: 1.04, variant: 'oak', zone: 'south_gates' },
   // Cây bóng mát vỉa hè đối diện Cổng B cạnh Quán Bánh Đa Cua
   { id: 'st-bdc-1', x: -26.2, z: 126.8, scale: 1.05, variant: 'oak', zone: 'south_gates' },
   { id: 'st-bdc-2', x: -5.8, z: 126.8, scale: 1.08, variant: 'maple', zone: 'south_gates' },
@@ -677,8 +677,8 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   // South Perimeter Fence along Đường Phan Đăng Lưu (z = 114)
   { id: 'fence-s-1', type: 'box', minX: -76, maxX: -67.8, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
   { id: 'fence-s-2', type: 'box', minX: -59.2, maxX: -29.8, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
-  { id: 'fence-s-3', type: 'box', minX: -7, maxX: 60.8, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
-  { id: 'fence-s-4', type: 'box', minX: 70.2, maxX: 82, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
+  { id: 'fence-s-3', type: 'box', minX: -7, maxX: 51.3, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
+  { id: 'fence-s-4', type: 'box', minX: 60.7, maxX: 82, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
 
   // Cổng C Pillars, Leaves, Guardhouse & Smart Ticket Booth (x = -63.5)
   { id: 'gate-c-l', type: 'box', minX: -68.1, maxX: -66.9, minZ: 113.2, maxZ: 114.8, minY: 0, maxY: 3.55 },
@@ -724,11 +724,15 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   { id: 'median-3', type: 'box', minX: -18.6, maxX: -17.4, minZ: 8.0, maxZ: 30.0, minY: 0, maxY: 0.32 },
   { id: 'median-4', type: 'box', minX: -18.6, maxX: -17.4, minZ: -20.0, maxZ: 2.0, minY: 0, maxY: 0.32 },
 
-  // Cổng A Pillars (x = 65.5), Square White Guardhouse ([60.2, 105.8]), SE Carport SUV & Khu A Planters
-  { id: 'gate-a-l', type: 'box', minX: 60.7, maxX: 61.9, minZ: 113.4, maxZ: 114.6, minY: 0, maxY: 3.7 },
-  { id: 'gate-a-r', type: 'box', minX: 69.1, maxX: 70.3, minZ: 113.4, maxZ: 114.6, minY: 0, maxY: 3.7 },
-  { id: 'gate-a-booth', type: 'box', minX: 58.1, maxX: 62.3, minZ: 103.7, maxZ: 107.9, minY: 0, maxY: 3.9 },
-  { id: 'gate-a-nhaxe-suv', type: 'box', minX: 72.4, maxX: 76.5, minZ: 106.6, maxZ: 108.6, minY: 0, maxY: 1.45 },
+  // Cổng A Pillars (x = 56.0), Guardhouse on Right ([63.2, 109.8]), then Fenced Parking & SE Carport SUV
+  { id: 'gate-a-l', type: 'box', minX: 51.2, maxX: 52.4, minZ: 113.4, maxZ: 114.6, minY: 0, maxY: 3.7 },
+  { id: 'gate-a-r', type: 'box', minX: 59.6, maxX: 60.8, minZ: 113.4, maxZ: 114.6, minY: 0, maxY: 3.7 },
+  { id: 'gate-a-booth', type: 'box', minX: 61.1, maxX: 65.3, minZ: 107.7, maxZ: 111.9, minY: 0, maxY: 3.9 },
+  { id: 'col-ka-se-pkf-n', type: 'box', minX: 67.5, maxX: 78.2, minZ: 105.7, maxZ: 105.9, minY: 0, maxY: 0.65 },
+  { id: 'col-ka-se-pkf-e', type: 'box', minX: 78.1, maxX: 78.3, minZ: 105.8, maxZ: 113.4, minY: 0, maxY: 0.65 },
+  { id: 'col-ka-se-bikes-1', type: 'box', minX: 67.0, maxX: 71.4, minZ: 107.5, maxZ: 109.1, minY: 0, maxY: 0.9 },
+  { id: 'col-ka-se-bikes-2', type: 'box', minX: 67.0, maxX: 71.4, minZ: 110.7, maxZ: 112.3, minY: 0, maxY: 0.9 },
+  { id: 'gate-a-nhaxe-suv', type: 'box', minX: 72.8, maxX: 76.9, minZ: 107.0, maxZ: 109.0, minY: 0, maxY: 1.45 },
   { id: 'col-a1-topiary-l', type: 'circle', x: 50.35, z: 101.45, radius: 0.72, minY: 0, maxY: 2.6 },
   { id: 'col-a1-topiary-r', type: 'circle', x: 60.65, z: 101.45, radius: 0.72, minY: 0, maxY: 2.6 },
   { id: 'col-a1-planter-w', type: 'box', minX: 45.55, maxX: 47.65, minZ: 84.7, maxZ: 96.3, minY: 0, maxY: 0.3 },

@@ -81,8 +81,8 @@ const SURROUNDING_CONTEXT: { x: number; z: number; w: number; h: number; d: numb
 const FENCE_SEGMENTS = [
   { x: -72.0, w: 8.0 },
   { x: -44.4, w: 29.2 },
-  { x: 26.9, w: 67.8 },
-  { x: 76.1, w: 11.8 },
+  { x: 22.15, w: 58.3 },
+  { x: 71.35, w: 21.3 },
 ];
 
 const _dummy = new THREE.Object3D();
@@ -214,9 +214,9 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         <meshStandardMaterial color="#b5afa3" roughness={0.86} />
       </mesh>
 
-      {/* Pedestrian Crosswalks outside Cổng Chính & Cổng A (x = 65.5) */}
+      {/* Pedestrian Crosswalks outside Cổng Chính & Cổng A (x = 56.0) */}
       {!isLow &&
-        [-18, 65.5].map((cx) =>
+        [-18, 56.0].map((cx) =>
           [-2.4, -1.2, 0, 1.2, 2.4].map((ox, j) => (
             <mesh
               key={`cw-${cx}-${j}`}
@@ -340,12 +340,12 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         <meshStandardMaterial {...asphaltProps} color="#9aa1ab" />
       </mesh>
 
-      {/* Sân nhựa rộng toàn cụm Khu A (A1–A9) & Lối vào Cổng A (x = 65.5) đồng bộ vệ tinh image_d1b7e544 */}
+      {/* Sân nhựa rộng toàn cụm Khu A (A1–A9) & Lối vào Cổng A (x = 56.0) đồng bộ vệ tinh image_d1b7e544 */}
       <mesh position={[55.8, 0.0245, 86.2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[44.8, 55.2]} />
         <meshStandardMaterial {...asphaltProps} color="#a3aab4" />
       </mesh>
-      <mesh position={[65.5, 0.026, 113.8]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+      <mesh position={[56.0, 0.026, 113.8]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[9.2, 5.6]} />
         <meshStandardMaterial {...asphaltProps} color="#9fa6b0" />
       </mesh>

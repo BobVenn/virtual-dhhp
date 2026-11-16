@@ -605,8 +605,8 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
         )}
       </BuildingLOD>
 
-      {/* 3. CỔNG A (x = 65.5, z = 114) & PHÒNG BẢO VỆ TRẮNG MÁI ĐỎ + NHÀ XE MÁI XANH (theo ảnh image_2364ae17 & vệ tinh image_d1b7e544) */}
-      <group position={[65.5, 0, 114]}>
+      {/* 3. CỔNG A (x = 56.0, z = 114) -> BÊN PHẢI LÀ NHÀ BẢO VỆ (x = 63.2) -> XONG ĐẾN HÀNG RÀO ĐỂ XE & NHÀ XE MÁI XANH (x = 65.4..78.2) */}
+      <group position={[56.0, 0, 114]}>
         {/* Two crisp white gate pillars with crimson base trim */}
         {[-4.2, 4.2].map((px, i) => (
           <group key={`ga-pil-${i}`} position={[px, 0, 0]}>
@@ -621,31 +621,16 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
             </mesh>
           </group>
         ))}
-        {/* Retracted crimson metal gate leaves on sides + low black steel barrier wings */}
+        {/* Retracted crimson metal gate leaves on sides */}
         {[-3.45, 3.45].map((gx, gi) => (
           <mesh key={`ga-leaf-${gi}`} position={[gx, 0.92, -0.35]} material={mats.crimsonRed} castShadow={castShad}>
             <boxGeometry args={[1.35, 1.75, 0.1]} />
           </mesh>
         ))}
-        {[-5.6, 5.2].map((bx, bi) => (
-          <group key={`ga-bar-${bi}`} position={[bx, 0, -3.2]}>
-            <mesh position={[0, 0.72, 0]} material={mats.metalDark}>
-              <boxGeometry args={[2.8, 0.06, 0.06]} />
-            </mesh>
-            <mesh position={[0, 0.38, 0]} material={mats.metalDark}>
-              <boxGeometry args={[2.8, 0.04, 0.04]} />
-            </mesh>
-            {[-1.2, 0, 1.2].map((px, pi) => (
-              <mesh key={pi} position={[px, 0.4, 0]} material={mats.metalDark}>
-                <boxGeometry args={[0.06, 0.8, 0.06]} />
-              </mesh>
-            ))}
-          </group>
-        ))}
       </group>
 
-      {/* Phòng Bảo vệ Cổng A: Nhà vuông 1 tầng sơn trắng mái ngói đỏ 4 mái (x = 60.2, z = 105.8) */}
-      <group position={[60.2, 0, 105.8]}>
+      {/* Phòng Bảo vệ Cổng A: Nhà vuông 1 tầng sơn trắng mái ngói đỏ 4 mái — nằm ngay BÊN PHẢI Cổng A (x = 63.2, z = 109.8) */}
+      <group position={[63.2, 0, 109.8]}>
         <mesh position={[0, 0.12, 0]} material={mats.concretePlinth} receiveShadow={castShad}>
           <boxGeometry args={[4.4, 0.24, 4.4]} />
         </mesh>
@@ -657,12 +642,15 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
         >
           <boxGeometry args={[4.0, 2.62, 4.0]} />
         </mesh>
-        {/* Observation windows on South & East faces */}
+        {/* Observation windows on South (street), West (facing Cổng A) & North (courtyard) */}
         <mesh position={[0, 1.66, 2.02]} material={mats.glassCurtain}>
           <boxGeometry args={[2.1, 1.05, 0.06]} />
         </mesh>
-        <mesh position={[2.02, 1.66, 0]} material={mats.glassCurtain}>
+        <mesh position={[-2.02, 1.66, 0]} material={mats.glassCurtain}>
           <boxGeometry args={[0.06, 1.05, 2.1]} />
+        </mesh>
+        <mesh position={[0, 1.66, -2.02]} material={mats.glassCurtain}>
+          <boxGeometry args={[1.8, 1.05, 0.06]} />
         </mesh>
         <mesh
           position={[0, 3.52, 0]}
@@ -672,44 +660,112 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
         >
           <coneGeometry args={[3.45, 1.38, 4]} />
         </mesh>
-        <BuildingSign code="BẢO VỆ" position={[2.05, 2.46, 0]} rotationY={Math.PI / 2} width={1.8} height={0.62} />
+        <BuildingSign code="BẢO VỆ" position={[0, 2.48, 2.05]} rotationY={0} width={1.85} height={0.62} />
+        <BuildingSign code="BẢO VỆ" position={[-2.05, 2.48, 0]} rotationY={-Math.PI / 2} width={1.85} height={0.62} />
       </group>
 
-      {/* Nhà xe Đông Nam mái tôn xanh dương + xe SUV trắng đỗ trước A5 (x = 74.8, z = 109.2 — đúng ảnh image_2364ae17 & image_8aa3af7f) */}
-      <group position={[74.8, 0, 109.2]}>
-        <mesh position={[0, 2.95, 0]} material={mats.roofCobaltBlue} castShadow={castShad}>
-          <boxGeometry args={[6.0, 0.2, 8.2]} />
-        </mesh>
-        {[-2.6, 2.6].map((px, xi) =>
-          [-3.6, 0, 3.6].map((pz, zi) => (
-            <mesh key={`se-pk-${xi}-${zi}`} position={[px, 1.48, pz]} material={mats.metalSteel}>
-              <cylinderGeometry args={[0.08, 0.08, 2.95, 8]} />
-            </mesh>
-          ))
-        )}
-        {/* White SUV parked under front bay of SE carport */}
-        <group position={[-0.35, 0, -1.6]} rotation={[0, -Math.PI / 2, 0]}>
-          <mesh position={[0, 0.56, 0]} material={mats.stuccoWhite} castShadow={castShad}>
-            <boxGeometry args={[1.82, 0.68, 4.1]} />
+      {/* Hàng rào để xe & Nhà xe Đông Nam mái tôn xanh dương nằm tiếp bên phải Nhà bảo vệ (x = 65.4..78.2, z = 105.8..113.6) */}
+      <group name="khu-a-se-fenced-parking">
+        {/* Hàng rào sắt đen thấp quây bãi để xe (đúng ảnh thực tế image_2364ae17, chừa lối vào rộng cạnh Nhà bảo vệ x = 65.4..67.5) */}
+        {[
+          { x: 72.85, z: 105.8, len: 10.7, rot: 0 },
+          { x: 78.2, z: 109.6, len: 7.6, rot: Math.PI / 2 },
+        ].map((seg, sIdx) => {
+          const postCount = Math.max(2, Math.round(seg.len / 1.9) + 1);
+          return (
+            <group key={`ka-pkf-${sIdx}`} position={[seg.x, 0, seg.z]} rotation={[0, seg.rot, 0]}>
+              <mesh position={[0, 0.62, 0]} material={mats.metalDark} castShadow={castShad}>
+                <boxGeometry args={[seg.len, 0.05, 0.05]} />
+              </mesh>
+              <mesh position={[0, 0.32, 0]} material={mats.metalDark}>
+                <boxGeometry args={[seg.len, 0.035, 0.035]} />
+              </mesh>
+              {Array.from({ length: postCount }).map((_, pIdx) => (
+                <mesh
+                  key={`ka-pkfp-${pIdx}`}
+                  position={[-seg.len / 2 + (pIdx / (postCount - 1)) * seg.len, 0.33, 0]}
+                  material={mats.metalDark}
+                  castShadow={castShad}
+                >
+                  <boxGeometry args={[0.05, 0.66, 0.05]} />
+                </mesh>
+              ))}
+            </group>
+          );
+        })}
+
+        {/* Dãy xe máy đỗ bên trong hàng rào để xe (giữa Nhà bảo vệ & Nhà xe mái xanh, x = 66.8..71.6) */}
+        {quality !== 'low' &&
+          [108.3, 111.5].map((rz, rIdx) => (
+            <group key={`ka-se-bikerow-${rIdx}`} position={[69.2, 0, rz]}>
+              <mesh position={[0, 0.04, 0]} material={mats.metalDark}>
+                <boxGeometry args={[4.6, 0.08, 0.18]} />
+              </mesh>
+              {[-1.7, -0.55, 0.55, 1.7].map((bx, bIdx) => (
+                <group key={`ka-se-bike-${bIdx}`} position={[bx, 0.03, 0]} rotation={[0, 0.08, 0]}>
+                  <mesh
+                    position={[0, 0.42, 0]}
+                    material={
+                      (bIdx + rIdx) % 3 === 0
+                        ? mats.royalBlue
+                        : (bIdx + rIdx) % 3 === 1
+                        ? mats.crimsonRed
+                        : mats.metalDark
+                    }
+                    castShadow={castShad}
+                  >
+                    <boxGeometry args={[0.36, 0.42, 1.32]} />
+                  </mesh>
+                  <mesh position={[0, 0.2, 0.48]} rotation={[0, Math.PI / 2, 0]} material={mats.metalDark}>
+                    <cylinderGeometry args={[0.19, 0.19, 0.12, 8]} />
+                  </mesh>
+                  <mesh position={[0, 0.2, -0.48]} rotation={[0, Math.PI / 2, 0]} material={mats.metalDark}>
+                    <cylinderGeometry args={[0.19, 0.19, 0.12, 8]} />
+                  </mesh>
+                  <mesh position={[0, 0.76, 0.36]} material={mats.metalSteel}>
+                    <boxGeometry args={[0.52, 0.05, 0.09]} />
+                  </mesh>
+                </group>
+              ))}
+            </group>
+          ))}
+
+        {/* Nhà xe Đông Nam mái tôn xanh dương + xe SUV trắng đỗ trước A5 (x = 75.2, z = 109.6) */}
+        <group position={[75.2, 0, 109.6]}>
+          <mesh position={[0, 2.95, 0]} material={mats.roofCobaltBlue} castShadow={castShad}>
+            <boxGeometry args={[5.8, 0.2, 7.6]} />
           </mesh>
-          <mesh position={[0, 1.1, -0.22]} material={mats.stuccoWhite} castShadow={castShad}>
-            <boxGeometry args={[1.58, 0.58, 2.45]} />
-          </mesh>
-          <mesh position={[0, 1.08, -0.22]} material={mats.glassCurtain}>
-            <boxGeometry args={[1.62, 0.42, 2.28]} />
-          </mesh>
-          {[-0.88, 0.88].map((wx) =>
-            [-1.32, 1.32].map((wz, wIdx) => (
-              <mesh
-                key={`suv-w-${wx}-${wIdx}`}
-                position={[wx, 0.3, wz]}
-                rotation={[0, 0, Math.PI / 2]}
-                material={mats.metalDark}
-              >
-                <cylinderGeometry args={[0.3, 0.3, 0.2, 10]} />
+          {[-2.5, 2.5].map((px, xi) =>
+            [-3.4, 0, 3.4].map((pz, zi) => (
+              <mesh key={`se-pk-${xi}-${zi}`} position={[px, 1.48, pz]} material={mats.metalSteel}>
+                <cylinderGeometry args={[0.08, 0.08, 2.95, 8]} />
               </mesh>
             ))
           )}
+          {/* White SUV parked under front bay of SE carport */}
+          <group position={[-0.35, 0, -1.6]} rotation={[0, -Math.PI / 2, 0]}>
+            <mesh position={[0, 0.56, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+              <boxGeometry args={[1.82, 0.68, 4.1]} />
+            </mesh>
+            <mesh position={[0, 1.1, -0.22]} material={mats.stuccoWhite} castShadow={castShad}>
+              <boxGeometry args={[1.58, 0.58, 2.45]} />
+            </mesh>
+            <mesh position={[0, 1.08, -0.22]} material={mats.glassCurtain}>
+              <boxGeometry args={[1.62, 0.42, 2.28]} />
+            </mesh>
+            {[-0.88, 0.88].map((wx) =>
+              [-1.32, 1.32].map((wz, wIdx) => (
+                <mesh
+                  key={`suv-w-${wx}-${wIdx}`}
+                  position={[wx, 0.3, wz]}
+                  rotation={[0, 0, Math.PI / 2]}
+                  material={mats.metalDark}
+                >
+                  <cylinderGeometry args={[0.3, 0.3, 0.2, 10]} />
+                </mesh>
+              ))
+            )}
+          </group>
         </group>
       </group>
 

@@ -221,10 +221,11 @@ export function CampusMinimap({
             {/* A5 (South-East L-corner) */}
             <rect x={148.2} y={227.4} width={8.0} height={9.2} rx={0.8} fill="#c25943" stroke="#0f172a" strokeWidth={0.55} />
             <text x={152.2} y={233.3} textAnchor="middle" fontSize="4.4" fontWeight="700" fill="#ffffff">A5</text>
-            {/* Nhà xe Đông Bắc (red roof) & Nhà xe Đông Nam (blue roof) & Bảo vệ Cổng A */}
+            {/* Nhà xe Đông Bắc (red roof), Bảo vệ Cổng A (bên phải Cổng A), Hàng rào để xe & Nhà xe Đông Nam (blue roof) */}
             <rect x={149.6} y={194.1} width={7.2} height={10.2} rx={0.6} fill="#991b1b" stroke="#0f172a" strokeWidth={0.45} />
-            <rect x={151.8} y={237.1} width={6.0} height={8.2} rx={0.6} fill="#1d4ed8" stroke="#0f172a" strokeWidth={0.45} />
-            <rect x={138.2} y={235.8} width={4.0} height={4.0} rx={0.6} fill="#f8fafc" stroke="#991b1b" strokeWidth={0.5} />
+            <rect x={141.2} y={239.8} width={4.0} height={4.0} rx={0.6} fill="#f8fafc" stroke="#991b1b" strokeWidth={0.5} />
+            <rect x={145.4} y={237.8} width={12.8} height={7.6} fill="#475569" stroke="#cbd5e1" strokeWidth={0.45} strokeDasharray="1.2 0.8" />
+            <rect x={152.3} y={237.8} width={5.8} height={7.6} rx={0.6} fill="#1d4ed8" stroke="#0f172a" strokeWidth={0.45} />
           </g>
 
           {/* GDQP Zone (Clickable Fast Travel) */}
