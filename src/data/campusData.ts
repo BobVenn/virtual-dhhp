@@ -24,7 +24,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
 
 export const CAMPUS_BOUNDS = {
   minX: -78,
-  maxX: 85,
+  maxX: 114,
   minZ: -134,
   maxZ: 134.4,
 };
@@ -143,7 +143,7 @@ export const LANDMARKS: LandmarkData[] = [
     interactPosition: [-24.5, 0, 101.5],
     interactRadius: 8.5,
     spawnFocusPosition: [-22.5, 0, 101.5],
-    footprint: { x: -53, z: 96, width: 19, depth: 21, color: '#e2e8f0', shortLabel: 'C1–C2' },
+    footprint: { x: -53, z: 95, width: 19, depth: 22, color: '#e2e8f0', shortLabel: 'C1–C2' },
     summary:
       'Cụm Nhà C1–C2 nằm phía trong Cổng C với hai khối cánh ghép góc đặc trưng. Ngay khoảng sân phía Đông giữa Nhà C1–C2 và trục đại lộ Cổng Chính là bãi để xe sinh viên ngoài trời không mái che, có cây xanh bao quanh và trạm lấy vé xe thông minh (quẹt thẻ / barie kiểu AEON Mall) ngay lối vào sau Phòng Bảo vệ.',
     architectureNote:
@@ -170,11 +170,11 @@ export const LANDMARKS: LandmarkData[] = [
     departments: ['Khoa Công nghệ Thông tin (FIT)', 'Sân Thể thao Khu C'],
     zone: 'zone_c_west',
     category: 'Giảng đường Khu C',
-    position: [-60, 0, 54],
-    interactPosition: [-49.0, 0, 54],
+    position: [-61.5, 0, 54],
+    interactPosition: [-49.5, 0, 54],
     interactRadius: 8.5,
     spawnFocusPosition: [-47.8, 0, 54],
-    footprint: { x: -60, z: 54, width: 11.0, depth: 22, color: '#d4847a', shortLabel: 'C3' },
+    footprint: { x: -61.5, z: 54, width: 10.4, depth: 21.6, color: '#d4847a', shortLabel: 'C3' },
     summary:
       'Nhà C3 là tòa giảng đường 4 tầng gắn bó với sinh viên Khoa Công nghệ Thông tin (FIT), nối thông trực tiếp sang Nhà C1 bằng hành lang cột trắng dọc theo sân cỏ xanh rộng lớn phía trước.',
     architectureNote:
@@ -202,11 +202,11 @@ export const LANDMARKS: LandmarkData[] = [
     departments: ['Căng tin & Giải khát Khu C', 'Sân nghỉ giữa giờ sinh viên C3–C4–C5'],
     zone: 'zone_c_west',
     category: 'Dịch vụ & Sinh viên',
-    position: [-63.0, 0, 32.5],
-    interactPosition: [-50.5, 0, 32.5],
+    position: [-64.5, 0, 31.8],
+    interactPosition: [-50.5, 0, 31.8],
     interactRadius: 8.5,
-    spawnFocusPosition: [-48.5, 0, 32.5],
-    footprint: { x: -63.0, z: 32.5, width: 7.4, depth: 10.4, color: '#0ea5e9', shortLabel: 'Căng tin C' },
+    spawnFocusPosition: [-48.5, 0, 31.8],
+    footprint: { x: -64.5, z: 31.8, width: 7.0, depth: 10.2, color: '#0ea5e9', shortLabel: 'Căng tin C' },
     summary:
       'Căng tin Khu C nằm ngay giữa dãy Nhà C3 và Nhà C5, sát bên cạnh Thư viện Nhà C4. Đây là địa điểm ăn sáng, uống trà đá và nghỉ giải lao quen thuộc của sinh viên học tại các giảng đường Khu C.',
     architectureNote:
@@ -267,11 +267,11 @@ export const LANDMARKS: LandmarkData[] = [
     departments: ['Khoa Ngoại ngữ', 'Hệ thống phòng học 4 tầng Khu C'],
     zone: 'zone_c_west',
     category: 'Giảng đường Khu C',
-    position: [-59.9, 0, 7],
+    position: [-62.4, 0, 7],
     interactPosition: [-50.5, 0, 7],
     interactRadius: 8.5,
     spawnFocusPosition: [-49, 0, 7],
-    footprint: { x: -59.9, z: 7, width: 11.0, depth: 26.5, color: '#e2e8f0', shortLabel: 'C5 (4T)' },
+    footprint: { x: -62.4, z: 7, width: 9.4, depth: 25.0, color: '#e2e8f0', shortLabel: 'C5 (4T)' },
     summary:
       'Nhà C5 (Khoa Ngoại ngữ) là tòa giảng đường hiện đại 4 tầng chạy dọc phía Tây (giáp nhà xe đường Đại Hồng Môn), nổi bật với mặt tiền sơn trắng, lan can sắt đen, hệ giàn thép pergola màu đen trên mái bằng và khối sảnh kính xanh dương – khung đen cao 4 tầng ở chính giữa.',
     architectureNote:
@@ -298,11 +298,11 @@ export const LANDMARKS: LandmarkData[] = [
     departments: ['Khoa Điện - Cơ', 'Khoa Xây dựng', 'Khối phụ trợ C8, C9'],
     zone: 'zone_c_west',
     category: 'Giảng đường Khu C',
-    position: [-26.0, 0, 2],
+    position: [-25.8, 0, 2],
     interactPosition: [-20.0, 0, 2],
     interactRadius: 8.0,
     spawnFocusPosition: [-19.0, 0, 2],
-    footprint: { x: -26.0, z: 2, width: 8.6, depth: 31.6, color: '#b8533e', shortLabel: 'C6' },
+    footprint: { x: -25.8, z: 2, width: 7.4, depth: 29.0, color: '#b8533e', shortLabel: 'C6' },
     summary:
       'Nhà C6 chạy dọc theo trục đường chính ở phía Đông cụm C, nổi bật với phần sảnh bán nguyệt nhô ra mặt đường và hành lang cầu tầng 2 lát gạch nối thông sang cụm giảng đường 2 tầng C8, C9, Nhà C5 và Nhà C3.',
     architectureNote:
@@ -362,11 +362,11 @@ export const LANDMARKS: LandmarkData[] = [
     ],
     zone: 'south_gates',
     category: 'Hội trường & Khu A',
-    position: [55.5, 0, 91.2],
-    interactPosition: [55.5, 0, 103.5],
+    position: [56.5, 0, 92.2],
+    interactPosition: [56.5, 0, 104.5],
     interactRadius: 9.0,
-    spawnFocusPosition: [55.5, 0, 106.2],
-    footprint: { x: 55.5, z: 91.2, width: 14.4, depth: 19.2, color: '#e2e8f0', shortLabel: 'A1' },
+    spawnFocusPosition: [56.5, 0, 107.2],
+    footprint: { x: 56.5, z: 92.2, width: 14.4, depth: 19.2, color: '#e2e8f0', shortLabel: 'A1' },
     summary:
       'Tổ hợp Khu A là trung tâm hành chính – hội nghị và đào tạo phía Đông: giữa sân là Hội trường Lớn A1 (1 tầng cao bề thế); Nhà A2 (Bộ phận Một cửa – Công tác SV), Nhà A5 (Phòng Tài vụ – Quản trị) và Nhà A6 (Phòng Đào tạo – Khảo thí) là khối văn phòng làm việc nơi sinh viên xuống xin giấy xác nhận, bảng điểm, biên lai; phía Tây là giảng đường A3 và Nhà Hiệu bộ A8; phía Bắc là giảng đường A7 (4 tầng) và A9.',
     architectureNote:
@@ -424,11 +424,11 @@ export const LANDMARKS: LandmarkData[] = [
     departments: ['Căng tin B8 & Khu giải khát sinh viên', 'Góc sinh hoạt chung Khu B'],
     zone: 'zone_b_east',
     category: 'Dịch vụ & Sinh viên',
-    position: [-7.8, 0, 43],
-    interactPosition: [-14.2, 0, 43],
+    position: [-8.4, 0, 44.5],
+    interactPosition: [-14.2, 0, 44.5],
     interactRadius: 7.5,
-    spawnFocusPosition: [-15.2, 0, 43],
-    footprint: { x: -7.8, z: 43, width: 8, depth: 12, color: '#2563eb', shortLabel: 'Căng tin B8' },
+    spawnFocusPosition: [-15.2, 0, 44.5],
+    footprint: { x: -8.4, z: 44.5, width: 7.0, depth: 11.4, color: '#2563eb', shortLabel: 'Căng tin B8' },
     summary:
       'Căng tin B8 nằm ngay bên Đông trục đại lộ trung tâm, đối diện trực tiếp qua hàng cau cảnh với Thư viện Nhà C4. Đây là điểm nghỉ chân, ăn sáng và uống nước quen thuộc giữa các ca học của sinh viên Khu B và Khu C.',
     architectureNote:
@@ -455,11 +455,11 @@ export const LANDMARKS: LandmarkData[] = [
     departments: ['Nhà B8 (Đoàn TN – Hội SV)', 'Nhà B9, B10 (Khoa Du lịch · KHXH)', 'Vườn Sinh Nông'],
     zone: 'zone_b_east',
     category: 'Giảng đường Khu B',
-    position: [12, 0, 42],
+    position: [12, 0, 40],
     interactPosition: [11, 0, 43],
     interactRadius: 9.0,
     spawnFocusPosition: [11, 0, 50],
-    footprint: { x: 12, z: 42, width: 28, depth: 30, color: '#d97757', shortLabel: 'B8–B10' },
+    footprint: { x: 12, z: 40, width: 28, depth: 30, color: '#d97757', shortLabel: 'B8–B10' },
     summary:
       'Cụm Nhà B8 (Đoàn Thanh niên – Hội Sinh viên) và Giảng đường B9 (1 tầng bậc thang) nằm song song bên trái đối diện lưng Căng tin B8, quay mặt sang khoảng sân rộng nhìn thẳng về khối giảng đường B10 4 tầng mái ngói đỏ nối liền 3 cánh.',
     architectureNote:
@@ -482,15 +482,15 @@ export const LANDMARKS: LandmarkData[] = [
     id: 'tt_gdqp',
     code: 'GDQP&AN',
     name: 'Trung tâm Giáo dục Quốc phòng - An ninh',
-    subtitle: 'Khu Đông Bắc · Cổng Chính & Cổng Phụ Nhà ăn · KTX A/B, Nhà ăn 2 tầng & Giảng đường',
-    departments: ['Cổng Chính & Cổng Phụ', 'Vườn cỏ hàng rào Tây', 'Ký túc xá A & B (5 tầng)', 'Nhà ăn 2 tầng & Giảng đường'],
+    subtitle: 'Khu Đông Bắc · Cổng Chính & Cổng Phụ Nhà ăn · Sân Điều lệnh mở rộng · KTX A/B & Giảng đường',
+    departments: ['Cổng Chính & Cổng Phụ', 'Sân điều lệnh rộng mở về phía Đông', 'Ký túc xá A & B (4 tầng)', 'Nhà ăn 2 tầng & Giảng đường'],
     zone: 'zone_b_east',
     category: 'Trung tâm chuyên trách',
-    position: [56, 0, -44],
+    position: [68.75, 0, -44],
     interactPosition: [29.5, 0, -34.0],
     interactRadius: 9.0,
     spawnFocusPosition: [26.5, 0, -34.0],
-    footprint: { x: 56, z: -44, width: 42, depth: 79, color: '#d97757', shortLabel: 'GDQP&AN' },
+    footprint: { x: 68.75, z: -44, width: 70.5, depth: 84, color: '#d97757', shortLabel: 'GDQP&AN' },
     summary:
       'Khu Trung tâm Giáo dục Quốc phòng - An ninh được bao bọc bởi tường rào gạch – trụ vàng – song sắt xanh rêu, có Cổng Chính mái ngói cam (z=-34) và Cổng Phụ ngay cạnh Nhà ăn 2 tầng (z=-75). Dọc theo mặt trong hàng rào Tây từ cổng vào là khu vườn cỏ hình chữ nhật rợp bóng cây xanh cùng khu phơi quân phục – xà đơn mái tôn xanh lá, sân điều lệnh rộng với hàng cau vua bồn gạch đỏ, 2 tòa KTX 5 tầng (KTX A, KTX B), Nhà ăn 2 tầng và Giảng đường 3 tầng.',
     architectureNote:
@@ -581,7 +581,7 @@ export const LANDMARKS: LandmarkData[] = [
 export const TREE_PLACEMENTS: TreePlacement[] = [
   // Central Avenue (Cổng Chính x = -18 -> Sân vận động) tree-lined boulevard
   { id: 'av-l1', x: -23.0, z: 109.2, scale: 1.05, variant: 'oak', zone: 'south_gates' },
-  { id: 'av-r1', x: -13.0, z: 102, scale: 1.0, variant: 'oak', zone: 'south_gates' },
+  { id: 'av-r1', x: -13.0, z: 109.2, scale: 1.0, variant: 'oak', zone: 'south_gates' },
   { id: 'av-l2', x: -23.0, z: 82, scale: 1.12, variant: 'oak', zone: 'south_gates' },
   { id: 'av-r2', x: -13.0, z: 82, scale: 1.08, variant: 'maple', zone: 'south_gates' },
   { id: 'av-l3', x: -23.0, z: 62, scale: 1.1, variant: 'oak', zone: 'zone_c_west' },
@@ -600,7 +600,7 @@ export const TREE_PLACEMENTS: TreePlacement[] = [
   { id: 'c3-t1', x: -51.5, z: 62.0, scale: 1.1, variant: 'oak', zone: 'zone_c_west' },
   { id: 'c3-t2', x: -51.5, z: 45.0, scale: 1.12, variant: 'oak', zone: 'zone_c_west' },
   { id: 'c5-t1', x: -51.8, z: 14.0, scale: 1.05, variant: 'pine', zone: 'zone_c_west' },
-  { id: 'c5-t2', x: -51.8, z: -5.0, scale: 1.05, variant: 'pine', zone: 'zone_c_west' },
+  { id: 'c5-t2', x: -50.8, z: 9.6, scale: 1.05, variant: 'pine', zone: 'zone_c_west' },
 
   // South street front trees along Phan Đăng Lưu
   { id: 'st-1', x: -42, z: 112.2, scale: 1.1, variant: 'oak', zone: 'south_gates' },
@@ -619,7 +619,7 @@ export const TREE_PLACEMENTS: TreePlacement[] = [
   { id: 'pk-5', x: -25.0, z: 96.5, scale: 1.15, variant: 'maple', zone: 'south_gates' },
   { id: 'pk-6', x: -27.0, z: 108.4, scale: 1.1, variant: 'oak', zone: 'south_gates' },
   { id: 'pk-7', x: -46.4, z: 82.0, scale: 1.1, variant: 'pine', zone: 'south_gates' },
-  { id: 'pk-8', x: -41.5, z: 107.2, scale: 1.08, variant: 'oak', zone: 'south_gates' },
+  { id: 'pk-8', x: -38.2, z: 106.5, scale: 1.08, variant: 'oak', zone: 'south_gates' },
 
   // Vườn Cây (Large East Orchard between Khu A & GDQP — clear of z = 57.6 road)
   { id: 'vc-1', x: 42, z: 52.2, scale: 1.22, variant: 'oak', zone: 'zone_b_east' },
@@ -634,6 +634,11 @@ export const TREE_PLACEMENTS: TreePlacement[] = [
   { id: 'vc-10', x: 42, z: 8, scale: 1.24, variant: 'maple', zone: 'zone_b_east' },
   { id: 'vc-11', x: 56, z: 6, scale: 1.26, variant: 'oak', zone: 'zone_b_east' },
   { id: 'vc-12', x: 67, z: 8, scale: 1.16, variant: 'oak', zone: 'zone_b_east' },
+  { id: 'vc-13', x: 82, z: 50, scale: 1.2, variant: 'oak', zone: 'zone_b_east' },
+  { id: 'vc-14', x: 94, z: 48, scale: 1.24, variant: 'maple', zone: 'zone_b_east' },
+  { id: 'vc-15', x: 84, z: 30, scale: 1.22, variant: 'pine', zone: 'zone_b_east' },
+  { id: 'vc-16', x: 95, z: 22, scale: 1.18, variant: 'oak', zone: 'zone_b_east' },
+  { id: 'vc-17', x: 86, z: 8, scale: 1.22, variant: 'oak', zone: 'zone_b_east' },
 
   // Vườn cỏ hình chữ nhật dọc hàng rào Tây trong Khu GDQP (kéo dài từ Cổng vào)
   { id: 'gdqp-g1', x: 37.7, z: -68.0, scale: 1.14, variant: 'oak', zone: 'zone_b_east' },
@@ -653,21 +658,21 @@ export const TREE_PLACEMENTS: TreePlacement[] = [
   { id: 'vsn-4', x: 21, z: -8, scale: 1.1, variant: 'oak', zone: 'zone_b_east' },
 
   // Khu A Courtyard Trees (matching satellite image_d1b7e544 & courtyard photos)
-  { id: 'ka-t1', x: 52.2, z: 78.8, scale: 1.14, variant: 'oak', zone: 'south_gates' },
-  { id: 'ka-t2', x: 43.4, z: 76.2, scale: 1.02, variant: 'maple', zone: 'south_gates' },
-  { id: 'ka-t3', x: 42.6, z: 86.5, scale: 0.96, variant: 'oak', zone: 'south_gates' },
-  { id: 'ka-t4', x: 42.6, z: 95.8, scale: 0.96, variant: 'oak', zone: 'south_gates' },
-  { id: 'ka-t5', x: 68.2, z: 82.0, scale: 0.98, variant: 'maple', zone: 'south_gates' },
+  { id: 'ka-t1', x: 69.8, z: 79.0, scale: 1.14, variant: 'oak', zone: 'south_gates' },
+  { id: 'ka-t2', x: 45.2, z: 74.5, scale: 1.02, variant: 'maple', zone: 'south_gates' },
+  { id: 'ka-t3', x: 44.8, z: 98.5, scale: 0.96, variant: 'oak', zone: 'south_gates' },
+  { id: 'ka-t4', x: 44.8, z: 80.2, scale: 0.96, variant: 'oak', zone: 'south_gates' },
+  { id: 'ka-t5', x: 69.8, z: 89.0, scale: 0.98, variant: 'maple', zone: 'south_gates' },
 
   // Khu B (B3-B7 & B8-B10) Courtyard Trees — 2 cây giữa sân nằm đúng bồn gạch tròn trước B5
-  { id: 'kb-f1', x: -1.2, z: 105.6, scale: 0.94, variant: 'oak', zone: 'zone_b_east' },
-  { id: 'kb-f2', x: 12.2, z: 105.6, scale: 0.94, variant: 'oak', zone: 'zone_b_east' },
-  { id: 'kb-f3', x: -13.8, z: 106.0, scale: 0.85, variant: 'maple', zone: 'zone_b_east' },
-  { id: 'kb-f4', x: 18.6, z: 105.5, scale: 0.85, variant: 'maple', zone: 'zone_b_east' },
-  { id: 'kb-in1', x: -3.5, z: 86.8, scale: 1.02, variant: 'oak', zone: 'zone_b_east' },
-  { id: 'kb-in2', x: 4.5, z: 86.2, scale: 1.04, variant: 'maple', zone: 'zone_b_east' },
-  { id: 'kb-in3', x: 12.0, z: 87.2, scale: 1.0, variant: 'oak', zone: 'zone_b_east' },
-  { id: 'kb-b8-1', x: -2.6, z: 50.2, scale: 1.06, variant: 'oak', zone: 'zone_b_east' },
+  { id: 'kb-f1', x: 0.5, z: 106.0, scale: 0.94, variant: 'oak', zone: 'zone_b_east' },
+  { id: 'kb-f2', x: 13.5, z: 106.0, scale: 0.94, variant: 'oak', zone: 'zone_b_east' },
+  { id: 'kb-f3', x: -2.8, z: 106.5, scale: 0.85, variant: 'maple', zone: 'zone_b_east' },
+  { id: 'kb-f4', x: 17.2, z: 106.5, scale: 0.85, variant: 'maple', zone: 'zone_b_east' },
+  { id: 'kb-in1', x: -3.5, z: 86.2, scale: 1.02, variant: 'oak', zone: 'zone_b_east' },
+  { id: 'kb-in2', x: 7.0, z: 85.5, scale: 1.04, variant: 'maple', zone: 'zone_b_east' },
+  { id: 'kb-in3', x: 16.5, z: 86.2, scale: 1.0, variant: 'oak', zone: 'zone_b_east' },
+  { id: 'kb-b8-1', x: -3.2, z: 54.0, scale: 1.06, variant: 'oak', zone: 'zone_b_east' },
   { id: 'kb-b8-2', x: 14.8, z: 49.5, scale: 1.08, variant: 'maple', zone: 'zone_b_east' },
   { id: 'kb-b8-3', x: 15.2, z: 57.5, scale: 1.02, variant: 'oak', zone: 'zone_b_east' },
 
@@ -685,7 +690,7 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   { id: 'fence-s-1', type: 'box', minX: -76, maxX: -67.8, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
   { id: 'fence-s-2', type: 'box', minX: -59.2, maxX: -29.8, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
   { id: 'fence-s-3', type: 'box', minX: -7, maxX: 51.3, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
-  { id: 'fence-s-4', type: 'box', minX: 60.7, maxX: 82, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
+  { id: 'fence-s-4', type: 'box', minX: 60.7, maxX: 105.7, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
 
   // Cổng C Pillars, Leaves, Guardhouse & Smart Ticket Booth (x = -63.5)
   { id: 'gate-c-l', type: 'box', minX: -68.1, maxX: -66.9, minZ: 113.2, maxZ: 114.8, minY: 0, maxY: 3.55 },
@@ -712,7 +717,7 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   { id: 'col-ticket-post-n', type: 'circle', x: -28.2, z: 97.55, radius: 0.14, minY: 0, maxY: 4.1 },
   { id: 'col-ticket-post-s', type: 'circle', x: -28.2, z: 105.45, radius: 0.14, minY: 0, maxY: 4.1 },
   { id: 'col-c-car-inside', type: 'box', minX: -32.4, maxX: -28.6, minZ: 75.1, maxZ: 76.9, minY: 0, maxY: 1.32 },
-  { id: 'col-c-car-outside', type: 'box', minX: -44.4, maxX: -40.6, minZ: 97.6, maxZ: 99.4, minY: 0, maxY: 1.32 },
+  { id: 'col-c-car-outside', type: 'box', minX: -42.4, maxX: -38.6, minZ: 95.9, maxZ: 97.7, minY: 0, maxY: 1.32 },
   { id: 'col-bike-row-1', type: 'box', minX: -33.7, maxX: -27.1, minZ: 80.15, maxZ: 82.25, minY: 0, maxY: 0.92 },
   { id: 'col-bike-row-2', type: 'box', minX: -33.7, maxX: -27.1, minZ: 85.15, maxZ: 87.25, minY: 0, maxY: 0.92 },
   { id: 'col-bike-row-3', type: 'box', minX: -33.7, maxX: -27.1, minZ: 89.75, maxZ: 91.85, minY: 0, maxY: 0.92 },
@@ -740,26 +745,26 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   { id: 'col-ka-se-bikes-1', type: 'box', minX: 67.0, maxX: 71.4, minZ: 107.5, maxZ: 109.1, minY: 0, maxY: 0.9 },
   { id: 'col-ka-se-bikes-2', type: 'box', minX: 67.0, maxX: 71.4, minZ: 110.7, maxZ: 112.3, minY: 0, maxY: 0.9 },
   { id: 'gate-a-nhaxe-suv', type: 'box', minX: 72.8, maxX: 76.9, minZ: 107.0, maxZ: 109.0, minY: 0, maxY: 1.45 },
-  { id: 'col-a1-topiary-l', type: 'circle', x: 50.35, z: 101.45, radius: 0.72, minY: 0, maxY: 2.6 },
-  { id: 'col-a1-topiary-r', type: 'circle', x: 60.65, z: 101.45, radius: 0.72, minY: 0, maxY: 2.6 },
-  { id: 'col-a1-planter-w', type: 'box', minX: 45.55, maxX: 47.65, minZ: 84.7, maxZ: 96.3, minY: 0, maxY: 0.3 },
-  { id: 'col-a1-planter-e', type: 'box', minX: 63.35, maxX: 65.45, minZ: 84.7, maxZ: 96.3, minY: 0, maxY: 0.3 },
-  { id: 'col-a3-planter', type: 'box', minX: 41.6, maxX: 43.6, minZ: 82.4, maxZ: 98.0, minY: 0, maxY: 0.3 },
-  { id: 'col-a7-planter', type: 'box', minX: 48.5, maxX: 53.1, minZ: 77.1, maxZ: 80.1, minY: 0, maxY: 0.3 },
-  { id: 'col-a8-planter-l', type: 'box', minX: 34.2, maxX: 36.35, minZ: 71.4, maxZ: 72.36, minY: 0, maxY: 0.78 },
-  { id: 'col-a8-planter-r', type: 'box', minX: 42.55, maxX: 44.7, minZ: 71.4, maxZ: 72.36, minY: 0, maxY: 0.78 },
+  { id: 'col-a1-topiary-l', type: 'circle', x: 51.35, z: 102.45, radius: 0.72, minY: 0, maxY: 2.6 },
+  { id: 'col-a1-topiary-r', type: 'circle', x: 61.65, z: 102.45, radius: 0.72, minY: 0, maxY: 2.6 },
+  { id: 'col-a1-planter-w', type: 'box', minX: 45.7, maxX: 47.3, minZ: 86.8, maxZ: 97.6, minY: 0, maxY: 0.3 },
+  { id: 'col-a1-planter-e', type: 'box', minX: 65.8, maxX: 67.4, minZ: 86.8, maxZ: 97.6, minY: 0, maxY: 0.3 },
+  { id: 'col-a3-planter', type: 'box', minX: 42.65, maxX: 44.15, minZ: 81.6, maxZ: 96.4, minY: 0, maxY: 0.3 },
+  { id: 'col-a7-planter', type: 'box', minX: 48.7, maxX: 52.9, minZ: 78.5, maxZ: 80.7, minY: 0, maxY: 0.3 },
+  { id: 'col-a8-planter-l', type: 'box', minX: 33.4, maxX: 35.55, minZ: 71.4, maxZ: 72.36, minY: 0, maxY: 0.78 },
+  { id: 'col-a8-planter-r', type: 'box', minX: 41.75, maxX: 43.9, minZ: 71.4, maxZ: 72.36, minY: 0, maxY: 0.78 },
 
   // Nhà xe ngoài trời & Biểu tượng sân
   { id: 'col-nhaxe-c1', type: 'box', minX: -72.9, maxX: -68.1, minZ: 85.5, maxZ: 104.5, minY: 0, maxY: 2.82 },
-  { id: 'col-c3-fit', type: 'box', minX: -51.1, maxX: -49.9, minZ: 52.1, maxZ: 55.9, minY: 0, maxY: 1.75 },
-  { id: 'col-nhaxe-c5', type: 'box', minX: -72.9, maxX: -68.1, minZ: -3.0, maxZ: 17.0, minY: 0, maxY: 2.82 },
-  { id: 'col-c6-bay', type: 'box', minX: -21.95, maxX: -19.1, minZ: 0.2, maxZ: 5.8, minY: 0, maxY: 17.5 },
+  { id: 'col-c3-fit', type: 'box', minX: -52.1, maxX: -50.9, minZ: 52.1, maxZ: 55.9, minY: 0, maxY: 1.75 },
+  { id: 'col-nhaxe-c5', type: 'box', minX: -72.5, maxX: -68.7, minZ: -3.0, maxZ: 17.0, minY: 0, maxY: 2.82 },
+  { id: 'col-c6-bay', type: 'box', minX: -22.15, maxX: -19.7, minZ: 0.6, maxZ: 5.4, minY: 0, maxY: 17.5 },
   { id: 'col-c6-round', type: 'circle', x: -33.5, z: -9.5, radius: 2.1, minY: 0, maxY: 4.3 },
-  { id: 'col-a-nhaxe-ne-bikes', type: 'box', minX: 71.8, maxX: 73.4, minZ: 63.6, maxZ: 70.8, minY: 0, maxY: 0.92 },
+  { id: 'col-a-nhaxe-ne-bikes', type: 'box', minX: 75.8, maxX: 77.4, minZ: 61.6, maxZ: 68.8, minY: 0, maxY: 0.92 },
 
   // Cột hành lang trắng nối C1 – C3 (mỗi cột 0.3x0.3 để đi bộ lọt giữa thoải mái)
-  ...[65.2, 69.2, 73.2, 77.4, 81.5].flatMap((cz, ci) =>
-    [-55.85, -53.15].map((cx, sideIdx) => ({
+  ...[65.1, 69.2, 73.2, 76.5, 79.3].flatMap((cz, ci) =>
+    [-57.55, -54.85].map((cx, sideIdx) => ({
       id: `col-c13-${ci}-${sideIdx}`,
       type: 'box' as const,
       minX: cx - 0.16,
@@ -788,33 +793,33 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   ...[-2.8, 2.8].map((tz, i) => ({
     id: `col-ctc-umb-${i}`,
     type: 'circle' as const,
-    x: -51.4,
-    z: 32.5 + tz,
+    x: -52.5,
+    z: 31.8 + tz,
     radius: 0.65,
     minY: 0,
     maxY: 2.32,
   })),
 
   // Bụi cây cắt tỉa bo tròn trước mặt tiền Nhà B5 (ZoneBEast)
-  ...[-2.4, 0.4, 10.6, 13.4].map((sx, idx) => ({
+  ...[0.2, 2.6, 11.4, 13.8].map((sx, idx) => ({
     id: `col-b5-shrub-${idx}`,
     type: 'circle' as const,
     x: sx,
-    z: 100.3,
+    z: 101.0,
     radius: 0.95,
     minY: 0,
     maxY: 2.3,
   })),
 
-  // Trung tâm GDQP-AN: Hàng rào bao quanh (có maxY = 2.2m để bay/nhảy qua thoải mái)
-  { id: 'col-gdqp-fence-w-top', type: 'box', minX: 33.2, maxX: 33.8, minZ: -84.0, maxZ: -77.5, minY: 0, maxY: 2.2 },
+  // Trung tâm GDQP-AN: Hàng rào bao quanh mở rộng (x=33.5..104.0, z=-86.0..-2.0)
+  { id: 'col-gdqp-fence-w-top', type: 'box', minX: 33.2, maxX: 33.8, minZ: -86.0, maxZ: -77.5, minY: 0, maxY: 2.2 },
   { id: 'col-gdqp-fence-wn', type: 'box', minX: 33.2, maxX: 33.8, minZ: -72.5, maxZ: -37.0, minY: 0, maxY: 2.2 },
-  { id: 'col-gdqp-fence-ws', type: 'box', minX: 33.2, maxX: 33.8, minZ: -29.5, maxZ: -4.0, minY: 0, maxY: 2.2 },
-  { id: 'col-gdqp-fence-e', type: 'box', minX: 77.7, maxX: 78.3, minZ: -84.0, maxZ: -4.0, minY: 0, maxY: 2.2 },
-  { id: 'col-gdqp-fence-sw', type: 'box', minX: 33.5, maxX: 42.5, minZ: -4.3, maxZ: -3.7, minY: 0, maxY: 2.2 },
-  { id: 'col-gdqp-fence-se', type: 'box', minX: 49.5, maxX: 78.0, minZ: -4.3, maxZ: -3.7, minY: 0, maxY: 2.2 },
-  { id: 'col-gdqp-fence-nw', type: 'box', minX: 33.5, maxX: 38.5, minZ: -84.3, maxZ: -83.7, minY: 0, maxY: 2.2 },
-  { id: 'col-gdqp-fence-ne', type: 'box', minX: 43.5, maxX: 78.0, minZ: -84.3, maxZ: -83.7, minY: 0, maxY: 2.2 },
+  { id: 'col-gdqp-fence-ws', type: 'box', minX: 33.2, maxX: 33.8, minZ: -29.5, maxZ: -2.0, minY: 0, maxY: 2.2 },
+  { id: 'col-gdqp-fence-e', type: 'box', minX: 103.7, maxX: 104.3, minZ: -86.0, maxZ: -2.0, minY: 0, maxY: 2.2 },
+  { id: 'col-gdqp-fence-sw', type: 'box', minX: 33.5, maxX: 42.5, minZ: -2.3, maxZ: -1.7, minY: 0, maxY: 2.2 },
+  { id: 'col-gdqp-fence-se', type: 'box', minX: 49.5, maxX: 104.0, minZ: -2.3, maxZ: -1.7, minY: 0, maxY: 2.2 },
+  { id: 'col-gdqp-fence-nw', type: 'box', minX: 33.5, maxX: 38.5, minZ: -86.3, maxZ: -85.7, minY: 0, maxY: 2.2 },
+  { id: 'col-gdqp-fence-ne', type: 'box', minX: 43.5, maxX: 104.0, minZ: -86.3, maxZ: -85.7, minY: 0, maxY: 2.2 },
 
   // Cổng Chính & Cổng Phụ GDQP, Hành lang mái đỏ & Nhà tập gấp nội vụ
   { id: 'col-gdqp-plaque', type: 'box', minX: 33.25, maxX: 33.75, minZ: -43.0, maxZ: -38.0, minY: 0, maxY: 2.75 },
@@ -839,28 +844,28 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
     minY: 0,
     maxY: 3.55,
   })),
-  { id: 'col-gdqp-w1-l', type: 'box', minX: 44.3, maxX: 44.54, minZ: -52.32, maxZ: -52.08, minY: 0, maxY: 2.95 },
-  { id: 'col-gdqp-w1-r', type: 'box', minX: 45.86, maxX: 46.1, minZ: -52.32, maxZ: -52.08, minY: 0, maxY: 2.95 },
-  ...[-1.75, 1.75].flatMap((px, xi) =>
-    [-2.0, 2.0].map((pz, zi) => ({
+  { id: 'col-gdqp-w1-l', type: 'box', minX: 57.13, maxX: 57.37, minZ: -64.72, maxZ: -64.48, minY: 0, maxY: 2.95 },
+  { id: 'col-gdqp-w1-r', type: 'box', minX: 58.63, maxX: 58.87, minZ: -64.72, maxZ: -64.48, minY: 0, maxY: 2.95 },
+  ...[-1.55, 1.55].flatMap((px, xi) =>
+    [-1.75, 1.75].map((pz, zi) => ({
       id: `col-gdqp-wg-${xi}-${zi}`,
       type: 'box' as const,
-      minX: 45.2 + px - 0.2,
-      maxX: 45.2 + px + 0.2,
-      minZ: -48.2 + pz - 0.2,
-      maxZ: -48.2 + pz + 0.2,
+      minX: 58.0 + px - 0.2,
+      maxX: 58.0 + px + 0.2,
+      minZ: -60.5 + pz - 0.2,
+      maxZ: -60.5 + pz + 0.2,
       minY: 0,
       maxY: 3.55,
     }))
   ),
-  { id: 'col-gdqp-w2-n', type: 'box', minX: 48.48, maxX: 48.72, minZ: -49.07, maxZ: -48.83, minY: 0, maxY: 2.95 },
-  { id: 'col-gdqp-w2-s', type: 'box', minX: 48.48, maxX: 48.72, minZ: -47.57, maxZ: -47.33, minY: 0, maxY: 2.95 },
+  { id: 'col-gdqp-w2-l', type: 'box', minX: 57.13, maxX: 57.37, minZ: -56.52, maxZ: -56.28, minY: 0, maxY: 2.95 },
+  { id: 'col-gdqp-w2-r', type: 'box', minX: 58.63, maxX: 58.87, minZ: -56.52, maxZ: -56.28, minY: 0, maxY: 2.95 },
   ...[-2.6, 2.6].flatMap((px, xi) =>
     [-2.6, 2.6].map((pz, zi) => ({
       id: `col-gdqp-nv-${xi}-${zi}`,
       type: 'circle' as const,
-      x: 70.5 + px,
-      z: -48.5 + pz,
+      x: 96.0 + px,
+      z: -68.0 + pz,
       radius: 0.24,
       minY: 0,
       maxY: 4.0,
@@ -868,15 +873,15 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   ),
 
   // Các hạng mục sân GDQP (Kỳ đài bước lên được, Cột cờ, Đội hình SV, Giàn phơi xà đơn, Bồn cau vua)
-  { id: 'col-gdqp-kydai', type: 'box', minX: 62.5, maxX: 65.1, minZ: -25.6, maxZ: -21.4, minY: 0, maxY: 0.56 },
-  { id: 'col-gdqp-flagpole', type: 'circle', x: 64.2, z: -23.5, radius: 0.14, minY: 0, maxY: 9.3 },
-  { id: 'col-gdqp-squad', type: 'box', minX: 52.6, maxX: 56.4, minZ: -25.4, maxZ: -21.6, minY: 0, maxY: 1.55 },
-  { id: 'col-gdqp-rack', type: 'box', minX: 40.8, maxX: 42.6, minZ: -62.5, maxZ: -49.5, minY: 0, maxY: 2.8 },
-  ...[-44.5, -27.5, -20.5, -13.5].map((pz, idx) => ({
+  { id: 'col-gdqp-kydai', type: 'box', minX: 76.7, maxX: 79.3, minZ: -26.1, maxZ: -21.9, minY: 0, maxY: 0.56 },
+  { id: 'col-gdqp-flagpole', type: 'circle', x: 78.4, z: -24.0, radius: 0.14, minY: 0, maxY: 9.3 },
+  { id: 'col-gdqp-squad', type: 'box', minX: 58.6, maxX: 62.4, minZ: -25.9, maxZ: -22.1, minY: 0, maxY: 1.55 },
+  { id: 'col-gdqp-rack', type: 'box', minX: 40.8, maxX: 42.6, minZ: -71.0, maxZ: -58.0, minY: 0, maxY: 2.8 },
+  ...[-28.0, -21.0, -14.0, -7.5].map((pz, idx) => ({
     id: `col-gdqp-palm-${idx}`,
     type: 'box' as const,
-    minX: 41.4,
-    maxX: 43.0,
+    minX: 40.8,
+    maxX: 42.4,
     minZ: pz - 0.8,
     maxZ: pz + 0.8,
     minY: 0,

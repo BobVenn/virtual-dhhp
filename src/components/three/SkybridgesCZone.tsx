@@ -137,8 +137,8 @@ export function SkybridgesCZone({ mats, castShad }: SkybridgesCZoneProps) {
 
       {/* 3. North-South Skybridge Parapets (C3 <-> C5) */}
       <CutoutParapetSpan
-        x1={-56.76}
-        x2={-56.76}
+        x1={-57.66}
+        x2={-57.66}
         z1={C_ZONE_PARAPET_SEGMENTS.nsMinZ}
         z2={C_ZONE_PARAPET_SEGMENTS.nsMaxZ}
         yBase={SKYBRIDGE_Y}
@@ -146,8 +146,8 @@ export function SkybridgesCZone({ mats, castShad }: SkybridgesCZoneProps) {
         castShad={castShad}
       />
       <CutoutParapetSpan
-        x1={-54.44}
-        x2={-54.44}
+        x1={-55.34}
+        x2={-55.34}
         z1={C_ZONE_PARAPET_SEGMENTS.nsMinZ}
         z2={C_ZONE_PARAPET_SEGMENTS.nsMaxZ}
         yBase={SKYBRIDGE_Y}
@@ -169,7 +169,7 @@ export function SkybridgesCZone({ mats, castShad }: SkybridgesCZoneProps) {
         ))
       )}
       {NS_PIER_ZS.map((pz, idx) =>
-        [-56.72, -54.48].map((px, si) => (
+        [-57.62, -55.38].map((px, si) => (
           <mesh
             key={`ns-pier-${idx}-${si}`}
             position={[px, SKYBRIDGE_Y / 2 - 0.1, pz]}

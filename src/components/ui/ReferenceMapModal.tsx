@@ -21,7 +21,7 @@ interface ReferenceMapModalProps {
 }
 
 function toSvgX(wx: number): number {
-  return Math.max(4, Math.min(164, wx + 80));
+  return Math.max(4, Math.min(194, wx + 80));
 }
 
 function toSvgY(wz: number): number {
@@ -149,16 +149,16 @@ export function ReferenceMapModal({
               )}
 
               <svg
-                viewBox="0 0 168 272"
-                className="w-full max-w-[360px] h-auto block rounded-xl bg-[#3c6333] border border-white/15 shadow-2xl"
+                viewBox="0 0 198 272"
+                className="w-full max-w-[420px] h-auto block rounded-xl bg-[#3c6333] border border-white/15 shadow-2xl"
                 aria-label="Bản đồ trực tiếp Đại học Hải Phòng"
               >
                 {/* Perimeter Streets */}
                 <rect x={1} y={0} width={6} height={252} fill="#334155" />
-                <rect x={159} y={42} width={7} height={210} fill="#334155" />
-                <rect x={0} y={247} width={168} height={10} fill="#334155" />
+                <rect x={185.6} y={42} width={6.8} height={210} fill="#334155" />
+                <rect x={0} y={247} width={198} height={10} fill="#334155" />
                 {/* South Sidewalk & Quán Bánh Đa Cua */}
-                <rect x={0} y={257} width={168} height={13} fill="#94a3b8" opacity={0.55} />
+                <rect x={0} y={257} width={198} height={13} fill="#94a3b8" opacity={0.55} />
                 <rect x={53} y={258} width={22} height={11} rx={1.5} fill="#c2410c" stroke="#fef08a" strokeWidth={0.7} />
                 <text x={64} y={265.2} textAnchor="middle" fontSize="4.6" fontWeight="700" fill="#ffffff">
                   Bánh Đa Cua
@@ -170,11 +170,12 @@ export function ReferenceMapModal({
                 <rect x={14.5} y={106} width={4} height={142} fill="#525a65" />
                 <rect x={7} y={217} width={9.5} height={20} fill="#64748b" />
                 <rect x={13.5} y={237} width={6} height={3} fill="#2563eb" stroke="#facc15" strokeWidth={0.5} />
-                <rect x={7} y={202} width={152} height={4.2} fill="#525a65" />
+                <rect x={7} y={202} width={105} height={4.2} fill="#525a65" />
+                <rect x={110} y={187.5} width={78} height={4.0} fill="#525a65" />
                 <rect x={64} y={195} width={43} height={13} fill="#5a6370" />
                 <rect x={16} y={172} width={46} height={4.2} fill="#525a65" />
                 <rect x={63} y={153} width={68} height={4.2} fill="#525a65" />
-                <rect x={8} y={95.5} width={151} height={5} fill="#525a65" />
+                <rect x={8} y={95.5} width={178} height={5} fill="#525a65" />
                 <rect x={8} y={42} width={120} height={4.5} fill="#525a65" />
 
                 {/* Green Zones */}
@@ -183,7 +184,44 @@ export function ReferenceMapModal({
                 <circle cx={87} cy={138} r={5} fill="#d2cbc0" />
                 <circle cx={87} cy={138} r={3.6} fill="#3f7334" />
                 <rect x={71} y={103} width={32} height={16} fill="#64748b" />
-                <rect x={115.5} y={131} width={40} height={70} fill="#467c37" />
+                <rect x={114} y={131} width={70} height={56} fill="#467c37" />
+
+                {/* Khu A Asphalt Courtyard & Sub-Buildings */}
+                <g
+                  className="cursor-pointer"
+                  onClick={() => {
+                    const lm = byId('khu_a');
+                    if (lm && onFastTravelLandmark) {
+                      onFastTravelLandmark(lm);
+                      onClose();
+                    }
+                  }}
+                  onMouseEnter={() => setHoveredName('Khu A (A1–A9) · Click để dịch chuyển')}
+                  onMouseLeave={() => setHoveredName(null)}
+                >
+                  <rect x={113.4} y={190.6} width={50.2} height={55.2} fill="#64748b" stroke="#1e293b" strokeWidth={0.6} />
+                  <rect x={125.7} y={218.8} width={1.6} height={10.8} fill="#3f7334" />
+                  <rect x={145.8} y={218.8} width={1.6} height={10.8} fill="#3f7334" />
+                  <rect x={122.65} y={213.6} width={1.5} height={14.8} fill="#3f7334" />
+                  <rect x={128.4} y={192.0} width={19.2} height={6.8} rx={0.8} fill="#c25943" stroke="#0f172a" strokeWidth={0.55} />
+                  <text x={138.0} y={196.7} textAnchor="middle" fontSize="4.2" fontWeight="700" fill="#ffffff">A9</text>
+                  <rect x={128.2} y={202.1} width={19.6} height={7.4} rx={0.8} fill="#f1f5f9" stroke="#0f172a" strokeWidth={0.55} />
+                  <text x={138.0} y={207.2} textAnchor="middle" fontSize="4.4" fontWeight="700" fill="#0f172a">A7</text>
+                  <rect x={113.5} y={192.6} width={10.6} height={10.8} rx={0.8} fill="#e2e8f0" stroke="#0f172a" strokeWidth={0.55} />
+                  <text x={118.8} y={199.4} textAnchor="middle" fontSize="4.6" fontWeight="700" fill="#0f172a">A8</text>
+                  <rect x={113.1} y={209.4} width={7.4} height={23.2} rx={0.8} fill="#f1f5f9" stroke="#0f172a" strokeWidth={0.55} />
+                  <text x={116.8} y={222.4} textAnchor="middle" fontSize="4.4" fontWeight="700" fill="#0f172a">A3</text>
+                  <rect x={115.4} y={236.5} width={13.6} height={6.2} rx={0.8} fill="#c25943" stroke="#0f172a" strokeWidth={0.55} />
+                  <text x={122.2} y={240.9} textAnchor="middle" fontSize="4.4" fontWeight="700" fill="#ffffff">A2</text>
+                  <rect x={153.8} y={204.7} width={6.8} height={18.6} rx={0.8} fill="#c25943" stroke="#0f172a" strokeWidth={0.55} />
+                  <text x={157.2} y={215.4} textAnchor="middle" fontSize="4.4" fontWeight="700" fill="#ffffff">A6</text>
+                  <rect x={152.3} y={227.0} width={7.8} height={9.2} rx={0.8} fill="#c25943" stroke="#0f172a" strokeWidth={0.55} />
+                  <text x={156.2} y={232.8} textAnchor="middle" fontSize="4.4" fontWeight="700" fill="#ffffff">A5</text>
+                  <rect x={153.6} y={192.5} width={7.2} height={9.4} rx={0.6} fill="#991b1b" stroke="#0f172a" strokeWidth={0.45} />
+                  <rect x={141.2} y={239.8} width={4.0} height={4.0} rx={0.6} fill="#f8fafc" stroke="#991b1b" strokeWidth={0.5} />
+                  <rect x={145.4} y={237.8} width={12.8} height={7.6} fill="#475569" stroke="#cbd5e1" strokeWidth={0.45} strokeDasharray="1.2 0.8" />
+                  <rect x={152.3} y={237.8} width={5.8} height={7.6} rx={0.6} fill="#1d4ed8" stroke="#0f172a" strokeWidth={0.45} />
+                </g>
 
                 {/* GDQP Zone */}
                 <g
@@ -198,12 +236,17 @@ export function ReferenceMapModal({
                   onMouseEnter={() => setHoveredName('Trung tâm GDQP & AN (Click để dịch chuyển)')}
                   onMouseLeave={() => setHoveredName(null)}
                 >
-                  <rect x={113.5} y={48} width={44.5} height={80} fill="#cbb18c" stroke="#1e293b" strokeWidth={0.8} />
-                  <rect x={117.5} y={50.5} width={13} height={6.5} fill="#d97757" />
-                  <rect x={126} y={58.5} width={7} height={19} fill="#eab308" />
-                  <rect x={139} y={56} width={7} height={20} fill="#eab308" />
-                  <rect x={130.5} y={79} width={15} height={9} fill="#dc2626" />
-                  <rect x={125} y={96} width={19} height={22} fill="#a86250" />
+                  <rect x={113.5} y={46} width={70.5} height={84} fill="#cbb18c" stroke="#1e293b" strokeWidth={0.8} />
+                  <rect x={114.9} y={61.5} width={5.6} height={24} fill="#437d32" />
+                  <rect x={114.9} y={104.0} width={5.6} height={21.5} fill="#437d32" />
+                  <rect x={110} y={95.5} width={6} height={5} fill="#525a65" />
+                  <rect x={110} y={54.5} width={6} height={4.5} fill="#525a65" />
+                  <rect x={126.0} y={48.3} width={13.0} height={6.6} fill="#d97757" stroke="#0f172a" strokeWidth={0.45} />
+                  <rect x={126.6} y={60.0} width={7.2} height={18.0} fill="#eab308" stroke="#0f172a" strokeWidth={0.45} />
+                  <rect x={143.9} y={56.0} width={7.2} height={19.0} fill="#eab308" stroke="#0f172a" strokeWidth={0.45} />
+                  <rect x={156.1} y={74.8} width={14.8} height={8.4} fill="#dc2626" stroke="#0f172a" strokeWidth={0.45} />
+                  <rect x={170.2} y={101.0} width={8.6} height={14.0} fill="#e2e8f0" stroke="#0f172a" strokeWidth={0.45} />
+                  <rect x={123.0} y={90.5} width={42.0} height={29.5} fill="#a86250" stroke="#7c2d12" strokeWidth={0.5} />
                 </g>
 
                 {/* Stadium Oval */}
@@ -255,12 +298,13 @@ export function ReferenceMapModal({
                         height={lm.footprint.depth}
                         rx={lm.id === 'thu_vien_c4' ? lm.footprint.width / 2 : 1.5}
                         fill={isVisited ? '#14b8a6' : lm.footprint.color}
+                        fillOpacity={lm.id === 'tt_gdqp' ? (isVisited ? 0.28 : 0.16) : 1}
                         stroke="#0f172a"
                         strokeWidth={0.8}
                       />
                       <text
                         x={toSvgX(lm.footprint.x)}
-                        y={toSvgY(lm.footprint.z) + 2.5}
+                        y={lm.id === 'tt_gdqp' ? fy + 8.5 : toSvgY(lm.footprint.z) + 2.5}
                         textAnchor="middle"
                         fontSize="6"
                         fontWeight="700"

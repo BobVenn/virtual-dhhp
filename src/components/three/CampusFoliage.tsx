@@ -52,11 +52,11 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
       scale: 0.98,
     }));
 
-    // Twin Royal Palm rows lining the wide walkway between B7 (z=75.2) and B8-B9 (z=63.8) (image_b736f7f0.png)
+    // Twin Royal Palm rows lining the wide walkway between B7 (z=73.4) and B8-B9 (z=59.5) (image_b736f7f0.png)
     const b7b8PalmXs = [-8, -1, 6, 13, 20];
     const b7b8Palms = [
-      ...b7b8PalmXs.map((px) => ({ x: px, z: 75.4, scale: 0.96 })),
-      ...b7b8PalmXs.map((px) => ({ x: px, z: 63.6, scale: 0.96 })),
+      ...b7b8PalmXs.map((px) => ({ x: px, z: 72.4, scale: 0.96 })),
+      ...b7b8PalmXs.map((px) => ({ x: px, z: 60.0, scale: 0.96 })),
     ];
 
     return [...courtyardPalms, ...medianPalms, ...eastAvenuePalms, ...b7b8Palms];

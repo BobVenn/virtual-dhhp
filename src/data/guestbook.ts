@@ -33,7 +33,7 @@ export const GUESTBOOK_HOTSPOTS: GuestbookHotspot[] = [
     landmarkId: 'khu_a',
     title: 'Lưu bút Hội trường Lớn A1',
     subtitle: 'Quảng trường trước Hội trường 1 tầng A1 — Khu A',
-    position: [55.5, 0, 104.2],
+    position: [56.5, 0, 105.2],
     radius: 5.0,
     accentColor: '#6366f1',
   },

@@ -579,7 +579,7 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
             {lod !== 'low' &&
               [
                 { x: -30.5, z: 76.0, rotY: Math.PI / 2, mat: mats.stuccoWhite },
-                { x: -42.5, z: 98.5, rotY: Math.PI / 2, mat: mats.metalDark },
+                { x: -40.5, z: 96.8, rotY: Math.PI / 2, mat: mats.metalDark },
               ].map((car, cIdx) => (
                 <group key={`car-${cIdx}`} position={[car.x, 0, car.z]} rotation={[0, car.rotY, 0]}>
                   <mesh position={[0, 0.52, 0]} material={car.mat} castShadow={castShad}>
@@ -888,7 +888,7 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
 
       {/* 5. CỤM KHU A: HỘI TRƯỜNG 1 TẦNG A1 & CÁC DÃY A2, A3, A5, A6, A7, A8, A9 (ĐỒNG BỘ BẢN ĐỒ VỆ TINH & 11 ẢNH THỰC TẾ) */}
       <BuildingLOD
-        center={[55.5, 88]}
+        center={[57.5, 86]}
         quality={quality}
         gamePhase={gamePhase}
         playerPosRef={playerPosRef}
@@ -918,7 +918,7 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
             ))}
 
             {/* MẶT TIỀN ĐẶC TRƯNG NHÀ A8: VÁCH GỖ LAM ĐỨNG LOGO & CHỮ VÀNG ĐH HẢI PHÒNG + BỒN HOA RỰC RỠ (ảnh cuối image_d4e92cb8 & image_b1fba5b6) */}
-            <group name="a8-bespoke-wood-portal" position={[39.6, 0, 66.0]}>
+            <group name="a8-bespoke-wood-portal" position={[38.8, 0, 66.0]}>
               {/* 5 black granite front entrance steps (z = 5.4 .. 7.1) */}
               {[0, 1, 2, 3].map((si) => {
                 const sh = (0.24 * (4 - si)) / 4;
@@ -1015,7 +1015,7 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
 
             {/* CHI TIẾT ĐẶC TRƯNG NHÀ A5: CỬA CUỐN MÀU KEM TẦNG 1 & DIỀM NGÓI ĐỎ GIỮA TẦNG */}
             {lod !== 'low' && (
-              <group name="a5-facade-accents" position={[72.2, 0, 100.0]}>
+              <group name="a5-facade-accents" position={[76.2, 0, 99.6]}>
                 <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + 0.04, 0]} material={mats.roofRedTile}>
                   <boxGeometry args={[8.5, 0.22, 9.7]} />
                 </mesh>
@@ -1032,7 +1032,7 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
             {lod !== 'low' && (
               <group
                 name="a6-arched-pediment"
-                position={[70.12, WORLD_PLINTH_H + WORLD_FLOOR_H * 2 + 0.08, 84.4]}
+                position={[73.72, WORLD_PLINTH_H + WORLD_FLOOR_H * 2 + 0.08, 82.0]}
                 rotation={[0, -Math.PI / 2, 0]}
               >
                 <mesh material={mats.crimsonRed} castShadow={castShad}>
@@ -1045,19 +1045,19 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
             )}
 
             {/* NHÀ XE ĐÔNG BẮC KHU A MÁI ĐỎ (bắc A6, đông A7/A9 — đúng sơ đồ & vệ tinh image_d1b7e544) */}
-            <group position={[73.2, 0, 67.2]}>
+            <group position={[77.2, 0, 65.2]}>
               <mesh position={[0, 2.85, 0]} material={mats.roofRedTile} castShadow={castShad}>
-                <boxGeometry args={[7.2, 0.24, 10.2]} />
+                <boxGeometry args={[7.2, 0.24, 9.4]} />
               </mesh>
               {[-3.1, 3.1].map((px, xi) =>
-                [-4.4, 0, 4.4].map((pz, zi) => (
+                [-3.9, 0, 3.9].map((pz, zi) => (
                   <mesh key={`ne-pk-${xi}-${zi}`} position={[px, 1.42, pz]} material={mats.metalDark}>
                     <cylinderGeometry args={[0.09, 0.09, 2.85, 8]} />
                   </mesh>
                 ))
               )}
               {lod !== 'low' &&
-                [-3.2, -1.6, 0, 1.6, 3.2].map((bz, bi) => (
+                [-2.8, -1.4, 0, 1.4, 2.8].map((bz, bi) => (
                   <group key={`ne-bike-${bi}`} position={[-0.6, 0.03, bz]} rotation={[0, Math.PI / 2, 0]}>
                     <mesh
                       position={[0, 0.42, 0]}
@@ -1078,16 +1078,16 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
             {/* BỒN CÂY GẠCH ĐỎ QUANH HỘI TRƯỜNG A1 & DẢI TẬP THỂ DỤC NGOÀI TRỜI TRƯỚC NHÀ A3 (image_08603465, image_ec4a4022, image_cd20f65a) */}
             <group name="khu-a-courtyard-planters">
               {/* Two red-brick palm planters flanking West & East sides of Auditorium A1 */}
-              {[46.6, 64.4].map((px, pi) => (
-                <group key={`a1-side-planter-${pi}`} position={[px, 0, 90.5]}>
+              {[46.5, 66.6].map((px, pi) => (
+                <group key={`a1-side-planter-${pi}`} position={[px, 0, 92.2]}>
                   <mesh position={[0, 0.14, 0]} material={mats.brickRed} receiveShadow={castShad}>
-                    <boxGeometry args={[2.1, 0.28, 11.6]} />
+                    <boxGeometry args={[1.6, 0.28, 10.8]} />
                   </mesh>
                   <mesh position={[0, 0.285, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                    <planeGeometry args={[1.82, 11.3]} />
+                    <planeGeometry args={[1.36, 10.5]} />
                     <meshStandardMaterial color="#3f7334" roughness={0.94} />
                   </mesh>
-                  {[-4.2, 0, 4.2].map((pz, pzi) => (
+                  {[-3.8, 0, 3.8].map((pz, pzi) => (
                     <group key={`palm-${pzi}`} position={[0, 0.28, pz]}>
                       <mesh position={[0, 1.85, 0]} castShadow={castShad}>
                         <cylinderGeometry args={[0.14, 0.2, 3.7, 8]} />
@@ -1103,12 +1103,12 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
               ))}
 
               {/* Red-brick median planter in front of A3 with outdoor yellow/blue exercise machines (image_08603465 & image_ec4a4022) */}
-              <group position={[42.6, 0, 90.2]}>
+              <group position={[43.4, 0, 89.0]}>
                 <mesh position={[0, 0.13, 0]} material={mats.brickRed} receiveShadow={castShad}>
-                  <boxGeometry args={[2.0, 0.26, 15.6]} />
+                  <boxGeometry args={[1.5, 0.26, 14.8]} />
                 </mesh>
                 <mesh position={[0, 0.265, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                  <planeGeometry args={[1.74, 15.3]} />
+                  <planeGeometry args={[1.28, 14.5]} />
                   <meshStandardMaterial color="#467c39" roughness={0.94} />
                 </mesh>
                 {lod !== 'low' &&
@@ -1128,15 +1128,15 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
               </group>
 
               {/* Red-brick planter island in front of A7 left wing (image_cd20f65a) */}
-              <group position={[50.8, 0, 78.6]}>
+              <group position={[50.8, 0, 79.6]}>
                 <mesh position={[0, 0.14, 0]} material={mats.brickRed} receiveShadow={castShad}>
-                  <boxGeometry args={[4.6, 0.28, 3.0]} />
+                  <boxGeometry args={[4.2, 0.28, 2.2]} />
                 </mesh>
                 <mesh position={[0, 0.285, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                  <planeGeometry args={[4.3, 2.7]} />
+                  <planeGeometry args={[3.9, 1.9]} />
                   <meshStandardMaterial color="#3f7334" roughness={0.94} />
                 </mesh>
-                {[-1.5, 1.5].map((sx, si) => (
+                {[-1.3, 1.3].map((sx, si) => (
                   <mesh key={`a7-sh-${si}`} position={[sx, 1.15, 0]} castShadow={castShad}>
                     <coneGeometry args={[0.72, 1.85, 10]} />
                     <meshStandardMaterial color="#285e2e" roughness={0.86} />

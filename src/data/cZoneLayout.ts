@@ -149,31 +149,31 @@ export const C_ZONE_SKYBRIDGE_DECKS: SkybridgeDeckRect[] = [
   {
     id: 'skybridge-c5-c6',
     label: 'Hành lang cầu tầng 2 (C5–C9–C8–C6)',
-    minX: -54.5,
-    maxX: -29.9,
+    minX: -57.75,
+    maxX: -29.45,
     minZ: 4.95,
     maxZ: 7.45,
   },
   {
     id: 'skybridge-c3-c5',
     label: 'Hành lang cầu tầng 2 (C3–C5)',
-    minX: -56.85,
-    maxX: -54.35,
-    minZ: 20.15,
-    maxZ: 43.1,
+    minX: -57.75,
+    maxX: -55.25,
+    minZ: 19.45,
+    maxZ: 43.25,
   },
 ];
 
 // Exterior open staircase descending from C5-C6 skybridge (South side between C9 & C8) to ground courtyard
 export const C_ZONE_COURTYARD_STAIR = {
-  minX: -44.8,
-  maxX: -38.6,
+  minX: -46.8,
+  maxX: -40.6,
   minZ: 7.35,
   maxZ: 9.25,
-  topX: -44.2, // flat landing at [-44.8..-44.2], ramp slopes down to Y=0 at X=-38.6
-  bottomX: -38.6,
-  gapMinX: -45.0,
-  gapMaxX: -43.3,
+  topX: -46.2, // flat landing at [-46.8..-46.2], ramp slopes down to Y=0 at X=-40.6
+  bottomX: -40.6,
+  gapMinX: -47.0,
+  gapMaxX: -45.3,
 };
 
 export function getSkybridgeSupportAt(
@@ -238,28 +238,28 @@ export function getSkybridgeOverheadCeilingAt(
 export const C_ZONE_PARAPET_SEGMENTS = {
   // East-West skybridge (Z = 5.0..7.4)
   ewNorth: [
-    [-54.4, -52.0],
-    [-42.4, -41.2],
-    [-31.6, -30.1],
+    [-57.7, -54.2],
+    [-44.8, -41.8],
+    [-32.4, -29.5],
   ] as [number, number][],
   ewSouth: [
-    [-54.4, C_ZONE_COURTYARD_STAIR.gapMinX],
-    [C_ZONE_COURTYARD_STAIR.gapMaxX, -30.0],
+    [-57.7, C_ZONE_COURTYARD_STAIR.gapMinX],
+    [C_ZONE_COURTYARD_STAIR.gapMaxX, -29.5],
   ] as [number, number][],
-  // North-South skybridge (X = -56.8..-54.4)
-  nsMinZ: 20.25,
-  nsMaxZ: 43.0,
+  // North-South skybridge (X = -57.75..-55.25)
+  nsMinZ: 19.55,
+  nsMaxZ: 43.15,
 };
 
 export const EW_PIER_SPECS: { x: number; northPier: boolean }[] = [
-  { x: -52.8, northPier: true },
-  { x: -47.2, northPier: false }, // C9 front uses building facade edge on North side
-  { x: -41.8, northPier: true },
-  { x: -36.4, northPier: false }, // C8 front uses building facade edge on North side
-  { x: -31.2, northPier: true },
+  { x: -56.0, northPier: true },
+  { x: -49.5, northPier: false }, // C9 front uses building facade edge on North side
+  { x: -43.3, northPier: true },
+  { x: -37.1, northPier: false }, // C8 front uses building facade edge on North side
+  { x: -30.9, northPier: true },
 ];
 
-export const NS_PIER_ZS = [23.2, 28.0, 32.8, 37.6, 41.6];
+export const NS_PIER_ZS = [23.0, 28.0, 33.0, 38.0, 41.6];
 
 export function getSkybridgeStaticColliders(): CampusCollider[] {
   const cols: CampusCollider[] = [];
@@ -297,8 +297,8 @@ export function getSkybridgeStaticColliders(): CampusCollider[] {
     {
       id: 'col-sky-ns-w',
       type: 'box',
-      minX: -56.88,
-      maxX: -56.66,
+      minX: -57.78,
+      maxX: -57.56,
       minZ: C_ZONE_PARAPET_SEGMENTS.nsMinZ,
       maxZ: C_ZONE_PARAPET_SEGMENTS.nsMaxZ,
       minY: pMinY,
@@ -307,8 +307,8 @@ export function getSkybridgeStaticColliders(): CampusCollider[] {
     {
       id: 'col-sky-ns-e',
       type: 'box',
-      minX: -54.54,
-      maxX: -54.32,
+      minX: -55.44,
+      maxX: -55.22,
       minZ: C_ZONE_PARAPET_SEGMENTS.nsMinZ,
       maxZ: C_ZONE_PARAPET_SEGMENTS.nsMaxZ,
       minY: pMinY,
@@ -364,7 +364,7 @@ export function getSkybridgeStaticColliders(): CampusCollider[] {
     });
   });
   NS_PIER_ZS.forEach((pz, idx) => {
-    [-56.72, -54.48].forEach((px, si) => {
+    [-57.62, -55.38].forEach((px, si) => {
       cols.push({
         id: `col-sky-ns-pier-${idx}-${si}`,
         type: 'box',

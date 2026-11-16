@@ -44,8 +44,8 @@ export const OUTDOOR_FITNESS_STATIONS: OutdoorFitnessStationDef[] = [
     promptLabel: 'Tập đi bộ trên không',
     benefitText:
       'Đang tập Máy đi bộ trên không — Rèn luyện sự dẻo dai khớp gối, vai, eo & hỗ trợ tim mạch!',
-    x: -8.6,
-    z: 55.6,
+    x: -8.8,
+    z: 56.6,
     rotationY: 0.24,
     localSeatPos: [0, 0.24, -0.05],
     localSeatYaw: 0,
@@ -60,7 +60,7 @@ export const OUTDOOR_FITNESS_STATIONS: OutdoorFitnessStationDef[] = [
     benefitText:
       'Đang đạp Xe đạp tập ngoài trời — Lưu thông máu, săn chắc cơ đùi & bảo vệ khớp gối!',
     x: -7.5,
-    z: 51.8,
+    z: 53.0,
     rotationY: 0.24,
     localSeatPos: [0, 0.34, -0.22],
     localSeatYaw: 0,

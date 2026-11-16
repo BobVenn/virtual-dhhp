@@ -252,7 +252,7 @@ function GdqpCompound({
 
   return (
     <BuildingLOD
-      center={[56, -44]}
+      center={[68, -44]}
       quality={quality}
       gamePhase={gamePhase}
       playerPosRef={playerPosRef}
@@ -262,17 +262,17 @@ function GdqpCompound({
         return (
           <group name="trung-tam-gdqp">
             {/* =====================================================
-                1. HÀNG RÀO BAO QUANH KHU GDQP (x=33.5..78.0, z=-84.0..-4.0)
-                Chừa: Cổng Chính Tây (z=-37..-30), Cổng Phụ Nhà ăn (z=-77.5..-72.5)
+                1. HÀNG RÀO BAO QUANH KHU GDQP MỞ RỘNG (x=33.5..104.0, z=-86.0..-2.0)
+                Chừa: Cổng Chính Tây (z=-37..-29.5), Cổng Phụ Nhà ăn (z=-77.5..-72.5)
             ===================================================== */}
-            <GdqpFenceRun x={33.5} z={-80.75} length={6.5} axis="z" mats={mats} castShad={castShad} detailed={detailed} />
+            <GdqpFenceRun x={33.5} z={-81.75} length={8.5} axis="z" mats={mats} castShad={castShad} detailed={detailed} />
             <GdqpFenceRun x={33.5} z={-54.75} length={35.5} axis="z" mats={mats} castShad={castShad} detailed={detailed} />
-            <GdqpFenceRun x={33.5} z={-16.75} length={25.5} axis="z" mats={mats} castShad={castShad} detailed={detailed} />
-            <GdqpFenceRun x={78.0} z={-44.0} length={80.0} axis="z" mats={mats} castShad={castShad} detailed={detailed} />
-            <GdqpFenceRun x={38.0} z={-4.0} length={9.0} axis="x" mats={mats} castShad={castShad} detailed={detailed} />
-            <GdqpFenceRun x={63.75} z={-4.0} length={28.5} axis="x" mats={mats} castShad={castShad} detailed={detailed} />
-            <GdqpFenceRun x={36.0} z={-84.0} length={5.0} axis="x" mats={mats} castShad={castShad} detailed={detailed} />
-            <GdqpFenceRun x={60.75} z={-84.0} length={34.5} axis="x" mats={mats} castShad={castShad} detailed={detailed} />
+            <GdqpFenceRun x={33.5} z={-15.75} length={27.5} axis="z" mats={mats} castShad={castShad} detailed={detailed} />
+            <GdqpFenceRun x={104.0} z={-44.0} length={84.0} axis="z" mats={mats} castShad={castShad} detailed={detailed} />
+            <GdqpFenceRun x={38.0} z={-2.0} length={9.0} axis="x" mats={mats} castShad={castShad} detailed={detailed} />
+            <GdqpFenceRun x={76.75} z={-2.0} length={54.5} axis="x" mats={mats} castShad={castShad} detailed={detailed} />
+            <GdqpFenceRun x={36.0} z={-86.0} length={5.0} axis="x" mats={mats} castShad={castShad} detailed={detailed} />
+            <GdqpFenceRun x={73.75} z={-86.0} length={60.5} axis="x" mats={mats} castShad={castShad} detailed={detailed} />
 
             {/* =====================================================
                 2. CỔNG CHÍNH GDQP-AN (x=33.5, z=-34) & CỔNG PHỤ NHÀ ĂN (x=33.5, z=-75)
@@ -367,7 +367,7 @@ function GdqpCompound({
             </group>
 
             {detailed && (
-              <group position={[41.8, 0, -56.0]}>
+              <group position={[41.8, 0, -64.5]}>
                 <mesh position={[0, 0.08, 0]} material={mats.concretePlinth} receiveShadow={castShad}>
                   <boxGeometry args={[1.6, 0.16, 12.6]} />
                 </mesh>
@@ -405,21 +405,21 @@ function GdqpCompound({
             )}
 
             {/* =====================================================
-                4. HÀNH LANG CÓ MÁI CHE ĐỎ NỐI KTX B ↔ CỔNG NỘI BỘ ↔ HỘI TRƯỜNG ↔ G1
-                   & SÂN ĐIỀU LỆNH GẠCH ĐỎ GIỮA G1–G2–GIẢNG ĐƯỜNG VÒNG CUNG (image_72bc5600)
+                4. HÀNH LANG CÓ MÁI CHE ĐỎ GIỮA SÂN KTX A–B & SÂN ĐIỀU LỆNH MỞ RỘNG
+                   Từ bên phải vườn cây Tây (x=43.0) kéo dài tới Giảng đường vòng cung (x=85.0)
             ===================================================== */}
             <group name="gdqp-covered-walkways">
-              {/* Hành lang nối từ đầu Nam KTX B (z=-54.5) sang cổng nội bộ & Hội trường */}
-              <group position={[45.2, 0, -52.2]}>
-                <mesh position={[-0.78, 1.45, 0]} material={mats.stuccoCream} castShadow={castShad}>
+              {/* Nhánh Bắc hành lang mái đỏ giữa sân KTX B ↔ KTX A */}
+              <group position={[58.0, 0, -64.6]}>
+                <mesh position={[-0.75, 1.45, 0]} material={mats.stuccoCream} castShadow={castShad}>
                   <boxGeometry args={[0.22, 2.9, 0.22]} />
                 </mesh>
-                <mesh position={[0.78, 1.45, 0]} material={mats.stuccoCream} castShadow={castShad}>
+                <mesh position={[0.75, 1.45, 0]} material={mats.stuccoCream} castShadow={castShad}>
                   <boxGeometry args={[0.22, 2.9, 0.22]} />
                 </mesh>
                 <PitchedHippedRoof
-                  width={2.1}
-                  depth={3.8}
+                  width={2.0}
+                  depth={3.6}
                   height={0.72}
                   yBase={2.9}
                   material={mats.roofRedTile}
@@ -428,19 +428,19 @@ function GdqpCompound({
                 />
               </group>
 
-              {/* Cổng nội bộ mái ngói đỏ (image_2a5507e2 & image_72bc5600) */}
-              <group position={[45.2, 0, -48.2]}>
-                {[-1.75, 1.75].map((px) =>
-                  [-2.0, 2.0].map((pz, i) => (
+              {/* Cổng nội bộ mái ngói đỏ giữa sân KTX A – KTX B */}
+              <group position={[58.0, 0, -60.5]}>
+                {[-1.55, 1.55].map((px) =>
+                  [-1.75, 1.75].map((pz, i) => (
                     <mesh key={`gpv-${px}-${i}`} position={[px, 1.75, pz]} material={mats.stuccoCream} castShadow={castShad}>
-                      <boxGeometry args={[0.38, 3.5, 0.38]} />
+                      <boxGeometry args={[0.36, 3.5, 0.36]} />
                     </mesh>
                   ))
                 )}
                 <PitchedHippedRoof
-                  width={4.3}
-                  depth={4.8}
-                  height={1.25}
+                  width={3.8}
+                  depth={4.2}
+                  height={1.2}
                   yBase={3.5}
                   material={mats.roofRedTile}
                   trimMaterial={mats.stuccoCream}
@@ -448,17 +448,17 @@ function GdqpCompound({
                 />
               </group>
 
-              {/* Nhánh nối từ Cổng nội bộ sang Hội trường & G1 */}
-              <group position={[48.6, 0, -48.2]}>
-                <mesh position={[0, 1.45, -0.75]} material={mats.stuccoCream} castShadow={castShad}>
+              {/* Nhánh Nam hành lang mái đỏ dẫn ra sân G1 & Hội trường */}
+              <group position={[58.0, 0, -56.4]}>
+                <mesh position={[-0.75, 1.45, 0]} material={mats.stuccoCream} castShadow={castShad}>
                   <boxGeometry args={[0.22, 2.9, 0.22]} />
                 </mesh>
-                <mesh position={[0, 1.45, 0.75]} material={mats.stuccoCream} castShadow={castShad}>
+                <mesh position={[0.75, 1.45, 0]} material={mats.stuccoCream} castShadow={castShad}>
                   <boxGeometry args={[0.22, 2.9, 0.22]} />
                 </mesh>
                 <PitchedHippedRoof
-                  width={3.4}
-                  depth={1.9}
+                  width={2.0}
+                  depth={3.6}
                   height={0.72}
                   yBase={2.9}
                   material={mats.roofRedTile}
@@ -468,9 +468,9 @@ function GdqpCompound({
               </group>
             </group>
 
-            {/* Nền Sân Điều Lệnh giữa G1 (z=-39.0), G2 (z=-8.5) & Giảng đường vòng cung */}
-            <mesh position={[54.2, 0.032, -23.5]} rotation={[-Math.PI / 2, 0, 0]} material={terracottaYardMat} receiveShadow={castShad}>
-              <planeGeometry args={[18.8, 22.0]} />
+            {/* Nền Sân Điều Lệnh mở rộng từ phải vườn cây Tây (x=43.0..85.0, z=-41.5..-12.0) */}
+            <mesh position={[64.0, 0.032, -26.75]} rotation={[-Math.PI / 2, 0, 0]} material={terracottaYardMat} receiveShadow={castShad}>
+              <planeGeometry args={[42.0, 29.5]} />
             </mesh>
 
             {/* =====================================================
@@ -488,8 +488,8 @@ function GdqpCompound({
               />
             ))}
 
-            {/* Nhà tập gấp nội vụ (đặt gọn góc Đông Nam sau Hội trường) */}
-            <group position={[70.5, 0, -48.5]}>
+            {/* Nhà tập gấp nội vụ (đặt gọn góc Đông Bắc sau Hội trường) */}
+            <group position={[96.0, 0, -68.0]}>
               <mesh position={[0, 0.1, 0]} material={mats.concretePlinth} receiveShadow={castShad}>
                 <boxGeometry args={[6.4, 0.2, 6.4]} />
               </mesh>
@@ -528,8 +528,8 @@ function GdqpCompound({
                 6. KỲ ĐÀI THẢM ĐỎ TRƯỚC GIẢNG ĐƯỜNG, ĐỘI HÌNH SV & HÀNG CAU VUA
             ===================================================== */}
             {detailed &&
-              [-44.5, -27.5, -20.5, -13.5].map((pz, pIdx) => (
-                <group key={`gdqp-palm-${pIdx}`} position={[42.2, 0, pz]}>
+              [-28.0, -21.0, -14.0, -7.5].map((pz, pIdx) => (
+                <group key={`gdqp-palm-${pIdx}`} position={[41.6, 0, pz]}>
                   <mesh position={[0, 0.24, 0]} material={mats.brickRed} castShadow={castShad} receiveShadow={castShad}>
                     <boxGeometry args={[1.3, 0.48, 1.3]} />
                   </mesh>
@@ -544,7 +544,7 @@ function GdqpCompound({
               ))}
 
             {detailed && (
-              <group position={[54.5, 0, -23.5]}>
+              <group position={[60.5, 0, -24.0]}>
                 {[-1.35, -0.45, 0.45, 1.35].map((sx, xi) =>
                   [-1.5, -0.5, 0.5, 1.5].map((sz, zi) => (
                     <group key={`sv-${xi}-${zi}`} position={[sx, 0, sz]}>
@@ -565,7 +565,7 @@ function GdqpCompound({
             )}
 
             {detailed && (
-              <group position={[63.8, 0, -23.5]}>
+              <group position={[78.0, 0, -24.0]}>
                 <mesh position={[0, 0.28, 0]} material={mats.concretePlinth} castShadow={castShad} receiveShadow={castShad}>
                   <boxGeometry args={[2.6, 0.56, 4.2]} />
                 </mesh>
@@ -646,8 +646,8 @@ export function ZoneBEast({ quality, gamePhase, playerPosRef }: ZoneProps) {
             {/* Bụi cây cắt tỉa bo tròn & 2 bồn cây gạch đỏ hình tròn trước Nhà B5 (theo ảnh thực tế B5) */}
             {lod !== 'low' && (
               <group name="b5-front-landscaping">
-                {[-2.4, 0.4, 10.6, 13.4].map((sx, idx) => (
-                  <group key={`b5-shrub-${idx}`} position={[sx, 0, 100.3]}>
+                {[0.2, 2.6, 11.4, 13.8].map((sx, idx) => (
+                  <group key={`b5-shrub-${idx}`} position={[sx, 0, 101.0]}>
                     <mesh position={[0, 0.12, 0]} material={mats.brickRed}>
                       <cylinderGeometry args={[0.88, 0.94, 0.24, 12]} />
                     </mesh>
@@ -661,8 +661,8 @@ export function ZoneBEast({ quality, gamePhase, playerPosRef }: ZoneProps) {
                     </mesh>
                   </group>
                 ))}
-                {[-1.2, 12.2].map((lx, idx) => (
-                  <group key={`b5-planter-${idx}`} position={[lx, 0, 105.6]}>
+                {[0.5, 13.5].map((lx, idx) => (
+                  <group key={`b5-planter-${idx}`} position={[lx, 0, 106.0]}>
                     <mesh position={[0, 0.18, 0]} material={mats.brickRed} receiveShadow={castShad}>
                       <cylinderGeometry args={[1.95, 2.02, 0.36, 20]} />
                     </mesh>
@@ -697,7 +697,7 @@ export function ZoneBEast({ quality, gamePhase, playerPosRef }: ZoneProps) {
             </mesh>
             {/* Outdoor Patio Paving in front of Căng tin B8 */}
             <mesh
-              position={[-10.2, 0.032, 43.0]}
+              position={[-10.4, 0.032, 44.5]}
               rotation={[-Math.PI / 2, 0, 0]}
               material={mats.pavingStone}
               receiveShadow={castShad}
@@ -719,10 +719,10 @@ export function ZoneBEast({ quality, gamePhase, playerPosRef }: ZoneProps) {
 
             {/* Khối mái ngói đỏ nối liền các góc cong của B10 & ban công cong đầu cánh Đông (ảnh thực tế B10) */}
             <group name="b10-continuous-roof-joints">
-              <group position={[18.2, 0, 27.2]} rotation={[0, -0.39, 0]}>
+              <group position={[19.5, 0, 27.0]} rotation={[0, -0.39, 0]}>
                 <PitchedHippedRoof
-                  width={7.8}
-                  depth={7.8}
+                  width={7.2}
+                  depth={7.2}
                   height={1.85}
                   yBase={WORLD_PLINTH_H + WORLD_FLOOR_H * 4}
                   material={mats.roofRedTile}
@@ -730,10 +730,10 @@ export function ZoneBEast({ quality, gamePhase, playerPosRef }: ZoneProps) {
                   castShad={castShad}
                 />
               </group>
-              <group position={[22.7, 0, 35.8]} rotation={[0, -1.18, 0]}>
+              <group position={[23.2, 0, 35.6]} rotation={[0, -1.18, 0]}>
                 <PitchedHippedRoof
-                  width={7.8}
-                  depth={7.8}
+                  width={7.2}
+                  depth={7.2}
                   height={1.85}
                   yBase={WORLD_PLINTH_H + WORLD_FLOOR_H * 4}
                   material={mats.roofRedTile}
@@ -743,7 +743,7 @@ export function ZoneBEast({ quality, gamePhase, playerPosRef }: ZoneProps) {
               </group>
               {/* Ban công bán nguyệt & lam che cầu thang đầu Nam cánh Đông B10 */}
               {lod !== 'low' && (
-                <group position={[23.6, 0, 57.7]}>
+                <group position={[23.6, 0, 56.0]}>
                   {[1, 2, 3].map((f, bi) => {
                     const by = WORLD_PLINTH_H + f * WORLD_FLOOR_H;
                     return (
