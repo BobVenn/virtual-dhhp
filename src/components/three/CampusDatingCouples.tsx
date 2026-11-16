@@ -89,12 +89,12 @@ const COUPLE_SPECS: DatingCoupleSpec[] = [
     id: SECRET_COUPLE_SVD_ID,
     label: 'Cặp đôi hẹn hò hàng ghế trên cùng Khán đài Sân vận động',
     mode: 'seated',
-    boyPos: [-22.26, 4.73, -51.67],
-    girlPos: [-21.62, 4.73, -51.67],
-    boyYaw: Math.PI - 0.26,
-    girlYaw: Math.PI + 0.26,
-    bubbleAnchor: [-21.94, 6.86, -51.67],
-    heartAnchor: [-21.94, 6.28, -51.67],
+    boyPos: [-22.26, 4.3, -51.68],
+    girlPos: [-21.62, 4.3, -51.68],
+    boyYaw: Math.PI - 0.18,
+    girlYaw: Math.PI + 0.18,
+    bubbleAnchor: [-21.94, 6.58, -51.68],
+    heartAnchor: [-21.94, 6.02, -51.68],
     boyShirt: '#1d4ed8',
     boyPants: '#1e293b',
     girlShirt: '#0ea5e9',
@@ -128,6 +128,8 @@ const COUPLE_SPECS: DatingCoupleSpec[] = [
 
 interface CoupleSharedGeoMat {
   legGeo: THREE.CapsuleGeometry;
+  thighGeo: THREE.CapsuleGeometry;
+  shinGeo: THREE.CapsuleGeometry;
   shoeGeo: THREE.BoxGeometry;
   torsoGeo: THREE.CapsuleGeometry;
   collarGeo: THREE.CylinderGeometry;
@@ -152,6 +154,8 @@ interface CoupleSharedGeoMat {
 function createCoupleShared(): CoupleSharedGeoMat {
   return {
     legGeo: new THREE.CapsuleGeometry(0.085, 0.44, 4, 8),
+    thighGeo: new THREE.CapsuleGeometry(0.082, 0.18, 4, 8),
+    shinGeo: new THREE.CapsuleGeometry(0.074, 0.21, 4, 8),
     shoeGeo: new THREE.BoxGeometry(0.14, 0.1, 0.22),
     torsoGeo: new THREE.CapsuleGeometry(0.2, 0.34, 4, 10),
     collarGeo: new THREE.CylinderGeometry(0.115, 0.135, 0.08, 10),
@@ -222,53 +226,107 @@ function CoupleCharacter({
     };
   }, [mats]);
 
-  const legRotX = isSeated ? -Math.PI / 2 : 0;
-  const armRotX = isSeated ? -0.45 : -0.14;
-  const bodyY = isSeated ? -0.22 : 0;
+  const armRotX = isSeated ? -0.52 : -0.14;
+  const bodyY = isSeated ? -0.245 : 0;
+  const torsoZ = isSeated ? -0.02 : 0;
+  const torsoRotX = isSeated ? -0.06 : 0;
 
   return (
     <group position={position} userData={{ noCastShadow: !castShad }}>
       <group ref={bodyRef} position={[0, bodyY, 0]} rotation={[0, baseYaw, 0]}>
-        {/* Left Leg */}
-        <group position={[-0.125, 0.72, 0]} rotation={[legRotX, 0, 0]}>
-          <mesh
-            position={[0, -0.32, 0]}
-            geometry={shared.legGeo}
-            material={mats.pants}
-            castShadow={castShad}
-          />
-          <mesh
-            position={[0, -0.66, 0.04]}
-            geometry={shared.shoeGeo}
-            material={shared.shoeMat}
-          />
-        </group>
+        {isSeated ? (
+          <>
+            {/* Seated Left Leg: thigh resting horizontally on chair pan + bent knee with shin & shoe down to tier step */}
+            <group position={[-0.115, 0.72, -0.01]}>
+              <mesh
+                position={[0, 0, 0.12]}
+                rotation={[Math.PI / 2, 0, 0]}
+                geometry={shared.thighGeo}
+                material={mats.pants}
+                castShadow={castShad}
+              />
+              <mesh
+                position={[0, -0.19, 0.26]}
+                rotation={[0.08, 0, 0]}
+                geometry={shared.shinGeo}
+                material={mats.pants}
+                castShadow={castShad}
+              />
+              <mesh
+                position={[0, -0.415, 0.31]}
+                geometry={shared.shoeGeo}
+                material={shared.shoeMat}
+              />
+            </group>
 
-        {/* Right Leg */}
-        <group position={[0.125, 0.72, 0]} rotation={[legRotX, 0, 0]}>
-          <mesh
-            position={[0, -0.32, 0]}
-            geometry={shared.legGeo}
-            material={mats.pants}
-            castShadow={castShad}
-          />
-          <mesh
-            position={[0, -0.66, 0.04]}
-            geometry={shared.shoeGeo}
-            material={shared.shoeMat}
-          />
-        </group>
+            {/* Seated Right Leg */}
+            <group position={[0.115, 0.72, -0.01]}>
+              <mesh
+                position={[0, 0, 0.12]}
+                rotation={[Math.PI / 2, 0, 0]}
+                geometry={shared.thighGeo}
+                material={mats.pants}
+                castShadow={castShad}
+              />
+              <mesh
+                position={[0, -0.19, 0.26]}
+                rotation={[0.08, 0, 0]}
+                geometry={shared.shinGeo}
+                material={mats.pants}
+                castShadow={castShad}
+              />
+              <mesh
+                position={[0, -0.415, 0.31]}
+                geometry={shared.shoeGeo}
+                material={shared.shoeMat}
+              />
+            </group>
+          </>
+        ) : (
+          <>
+            {/* Standing Left Leg */}
+            <group position={[-0.125, 0.72, 0]}>
+              <mesh
+                position={[0, -0.32, 0]}
+                geometry={shared.legGeo}
+                material={mats.pants}
+                castShadow={castShad}
+              />
+              <mesh
+                position={[0, -0.66, 0.04]}
+                geometry={shared.shoeGeo}
+                material={shared.shoeMat}
+              />
+            </group>
+
+            {/* Standing Right Leg */}
+            <group position={[0.125, 0.72, 0]}>
+              <mesh
+                position={[0, -0.32, 0]}
+                geometry={shared.legGeo}
+                material={mats.pants}
+                castShadow={castShad}
+              />
+              <mesh
+                position={[0, -0.66, 0.04]}
+                geometry={shared.shoeGeo}
+                material={shared.shoeMat}
+              />
+            </group>
+          </>
+        )}
 
         {/* Torso */}
         <mesh
-          position={[0, 1.06, 0]}
+          position={[0, 1.05, torsoZ]}
+          rotation={[torsoRotX, 0, 0]}
           scale={isFemale ? [1.06, 0.98, 0.7] : [1.15, 1.0, 0.72]}
           geometry={shared.torsoGeo}
           material={mats.shirt}
           castShadow={castShad}
         />
         <mesh
-          position={[0, 1.37, 0.02]}
+          position={[0, 1.36, torsoZ + 0.02]}
           geometry={shared.collarGeo}
           material={shared.collarMat}
         />
@@ -426,7 +484,7 @@ function DatingCoupleActor({
     const cz = spec.bubbleAnchor[2];
 
     const dx = p.x - cx;
-    const dy = p.y - (spec.mode === 'seated' ? cy - 0.43 : cy);
+    const dy = p.y - cy;
     const dz = p.z - cz;
     const dist3D = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
@@ -597,6 +655,8 @@ export function CampusDatingCouples({
   useEffect(() => {
     return () => {
       shared.legGeo.dispose();
+      shared.thighGeo.dispose();
+      shared.shinGeo.dispose();
       shared.shoeGeo.dispose();
       shared.torsoGeo.dispose();
       shared.collarGeo.dispose();

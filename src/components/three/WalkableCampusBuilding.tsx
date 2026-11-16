@@ -859,34 +859,80 @@ export function WalkableCampusBuilding({
                       </mesh>
                     ))}
                   </>
-                ) : (
-                  <>
-                    {/* Sleek framing pillars flanking stairwell glass */}
-                    {[-stairW / 2 - 0.16, stairW / 2 + 0.16].map((fx, fi) => (
-                      <mesh
-                        key={fi}
-                        position={[fx, WORLD_PLINTH_H + totalHeight / 2, 0]}
-                        material={
-                          def.style === 'c5_foreign' ? mats.metalDark : mats.stuccoWhite
+                ) : (() => {
+                  const hasF2SkybridgePortal = getSkybridgeBalconyGaps(def.id).some(
+                    (g) => g.minX < stairW / 2 + 0.25 && g.maxX > -stairW / 2 - 0.25
+                  );
+                  const glassMinY = hasF2SkybridgePortal
+                    ? WORLD_PLINTH_H + WORLD_FLOOR_H * 2
+                    : WORLD_PLINTH_H + WORLD_FLOOR_H;
+                  const glassH = WORLD_PLINTH_H + totalHeight - glassMinY - 0.16;
+                  const pillarMat =
+                    def.style === 'c5_foreign' ? mats.metalDark : mats.stuccoWhite;
+
+                  return (
+                    <>
+                      {/* Sleek framing pillars flanking stairwell glass (split cleanly around Floor 2 skybridge mouth if overlapping) */}
+                      {[-stairW / 2 - 0.16, stairW / 2 + 0.16].map((fx, fi) => {
+                        const inBridgeMouth = isInsideSkybridgeBalconyGap(def.id, fx, 0.25);
+                        if (inBridgeMouth) {
+                          const lowTopY = WORLD_PLINTH_H + WORLD_FLOOR_H;
+                          const highMinY = WORLD_PLINTH_H + WORLD_FLOOR_H * 2;
+                          const highTopY = WORLD_PLINTH_H + totalHeight + 0.2;
+                          const highH = Math.max(0, highTopY - highMinY);
+                          return (
+                            <group key={fi}>
+                              <mesh
+                                position={[fx, lowTopY / 2, 0]}
+                                material={pillarMat}
+                                castShadow={castShad}
+                              >
+                                <boxGeometry args={[0.34, lowTopY, 0.34]} />
+                              </mesh>
+                              {highH > 0.1 && (
+                                <mesh
+                                  position={[fx, highMinY + highH / 2, 0]}
+                                  material={pillarMat}
+                                  castShadow={castShad}
+                                >
+                                  <boxGeometry args={[0.34, highH, 0.34]} />
+                                </mesh>
+                              )}
+                            </group>
+                          );
                         }
-                        castShadow={castShad}
-                      >
-                        <boxGeometry args={[0.34, totalHeight + 0.4, 0.34]} />
-                      </mesh>
-                    ))}
-                    {/* Upper semi-transparent teal glass curtain above ground portico */}
-                    <mesh
-                      position={[
-                        0,
-                        WORLD_PLINTH_H + WORLD_FLOOR_H + (totalHeight - WORLD_FLOOR_H) / 2,
-                        0,
-                      ]}
-                      material={SHARED_GLASS_CLEAR}
-                    >
-                      <boxGeometry args={[stairW, totalHeight - WORLD_FLOOR_H - 0.2, 0.08]} />
-                    </mesh>
-                  </>
-                )}
+                        return (
+                          <mesh
+                            key={fi}
+                            position={[fx, WORLD_PLINTH_H + totalHeight / 2, 0]}
+                            material={pillarMat}
+                            castShadow={castShad}
+                          >
+                            <boxGeometry args={[0.34, totalHeight + 0.4, 0.34]} />
+                          </mesh>
+                        );
+                      })}
+                      {/* Clean horizontal portal header beam at Floor 3 when Floor 2 opens onto Skybridge */}
+                      {hasF2SkybridgePortal && glassH > 0.2 && (
+                        <mesh
+                          position={[0, glassMinY + 0.06, 0]}
+                          material={pillarMat}
+                        >
+                          <boxGeometry args={[stairW + 0.36, 0.14, 0.22]} />
+                        </mesh>
+                      )}
+                      {/* Upper semi-transparent teal glass curtain (starts at Floor 3 on C5 so Floor 2 Skybridge passage is wide open) */}
+                      {glassH > 0.2 && (
+                        <mesh
+                          position={[0, glassMinY + glassH / 2 + 0.08, 0]}
+                          material={SHARED_GLASS_CLEAR}
+                        >
+                          <boxGeometry args={[stairW, glassH, 0.08]} />
+                        </mesh>
+                      )}
+                    </>
+                  );
+                })()}
               </group>
             )}
         </group>
@@ -968,11 +1014,23 @@ export function WalkableCampusBuilding({
           ) : (
             <group>
               <mesh
-                position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + 0.14, -0.22]}
+                position={[
+                  0,
+                  def.id === 'bld-c5'
+                    ? WORLD_PLINTH_H + WORLD_FLOOR_H - 0.115
+                    : WORLD_PLINTH_H + WORLD_FLOOR_H + 0.14,
+                  -0.22,
+                ]}
                 material={mats.stuccoWhite}
                 castShadow={castShad}
               >
-                <boxGeometry args={[def.id === 'bld-b5' ? 6.2 : 5.4, def.id === 'bld-b5' ? 0.42 : 0.36, 2.45]} />
+                <boxGeometry
+                  args={[
+                    def.id === 'bld-b5' ? 6.2 : 5.4,
+                    def.id === 'bld-b5' ? 0.42 : def.id === 'bld-c5' ? 0.21 : 0.36,
+                    2.45,
+                  ]}
+                />
               </mesh>
               {def.id === 'bld-b5' && (
                 <>

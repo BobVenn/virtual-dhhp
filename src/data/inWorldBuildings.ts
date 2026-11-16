@@ -1378,30 +1378,63 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
     });
   }
 
-  // Central Stairwell Front Framing Pillars & Upper Glass Curtain Bay (Floors 2..N)
+  // Central Stairwell Front Framing Pillars & Upper Glass Curtain Bay (Floors 2..N, or Floors 3..N when Floor 2 connects to a skybridge)
   if (hasCenterGlassBay) {
+    const hasF2SkybridgePortal = getSkybridgeBalconyGaps(def.id).some(
+      (g) => g.minX < stairW / 2 + 0.25 && g.maxX > -stairW / 2 - 0.25
+    );
     [-stairW / 2 - 0.16, stairW / 2 + 0.16].forEach((fx, fi) => {
+      if (isInsideSkybridgeBalconyGap(def.id, fx, 0.25)) {
+        floorColliders.push({
+          id: `${def.id}-st-frame-${fi}-low`,
+          type: 'box',
+          minX: fx - 0.17,
+          maxX: fx + 0.17,
+          minZ: halfD - 0.11,
+          maxZ: halfD + 0.23,
+          minY: 0,
+          maxY: WORLD_PLINTH_H + WORLD_FLOOR_H,
+        });
+        if (topY > WORLD_PLINTH_H + WORLD_FLOOR_H * 2 + 0.1) {
+          floorColliders.push({
+            id: `${def.id}-st-frame-${fi}-high`,
+            type: 'box',
+            minX: fx - 0.17,
+            maxX: fx + 0.17,
+            minZ: halfD - 0.11,
+            maxZ: halfD + 0.23,
+            minY: WORLD_PLINTH_H + WORLD_FLOOR_H * 2,
+            maxY: topY + 0.2,
+          });
+        }
+      } else {
+        floorColliders.push({
+          id: `${def.id}-st-frame-${fi}`,
+          type: 'box',
+          minX: fx - 0.17,
+          maxX: fx + 0.17,
+          minZ: halfD - 0.11,
+          maxZ: halfD + 0.23,
+          minY: 0,
+          maxY: topY + 0.2,
+        });
+      }
+    });
+    const glassMinY = hasF2SkybridgePortal
+      ? WORLD_PLINTH_H + WORLD_FLOOR_H * 2
+      : WORLD_PLINTH_H + WORLD_FLOOR_H;
+    if (topY > glassMinY + 0.1) {
       floorColliders.push({
-        id: `${def.id}-st-frame-${fi}`,
+        id: `${def.id}-st-glass`,
         type: 'box',
-        minX: fx - 0.17,
-        maxX: fx + 0.17,
-        minZ: halfD - 0.11,
-        maxZ: halfD + 0.23,
-        minY: 0,
-        maxY: topY + 0.2,
+        minX: -stairW / 2,
+        maxX: stairW / 2,
+        minZ: halfD + 0.01,
+        maxZ: halfD + 0.11,
+        minY: glassMinY,
+        maxY: topY,
       });
-    });
-    floorColliders.push({
-      id: `${def.id}-st-glass`,
-      type: 'box',
-      minX: -stairW / 2,
-      maxX: stairW / 2,
-      minZ: halfD + 0.01,
-      maxZ: halfD + 0.11,
-      minY: WORLD_PLINTH_H + WORLD_FLOOR_H,
-      maxY: topY,
-    });
+    }
   }
 
   // Upper Floors Front Balcony Railings (Floors 2..N), split cleanly at Floor 2 skybridge connections
@@ -1720,6 +1753,9 @@ export function getWalkableBuildingPorticoRoofY(
   }
 
   if (Math.abs(lx) <= 2.74 && pz >= -1.42 && pz <= 0.92) {
+    if (def.id === 'bld-c5') {
+      return WORLD_PLINTH_H + WORLD_FLOOR_H;
+    }
     return WORLD_PLINTH_H + WORLD_FLOOR_H + 0.33;
   }
   return null;
@@ -2666,10 +2702,16 @@ export function resolveWorldBuildingMovement(
     const roofBaseY = WORLD_PLINTH_H + matchedDef.floors * WORLD_FLOOR_H;
 
     // 2a. Rooftop Perching & Walking Mode (Main roof, Cupola, or Front Portico Canopy!)
+    const onSkybridgeTransition =
+      getSkybridgeSupportAt(prevX, prevZ, prevY) !== null ||
+      getSkybridgeSupportAt(targetX, targetZ, prevY) !== null ||
+      isInsideSkybridgeBalconyGap(matchedDef.id, matchedPrevLx, 0.25) ||
+      isInsideSkybridgeBalconyGap(matchedDef.id, matchedNextLx, 0.25);
     const prePorticoY = getWalkableBuildingPorticoRoofY(matchedDef, matchedNextLx, matchedNextLz);
     const onMainRoof = prevY >= roofBaseY - 0.42;
     const onPorticoRoof =
       !onMainRoof &&
+      !onSkybridgeTransition &&
       prePorticoY !== null &&
       prevY >= prePorticoY - 0.42 &&
       matchedPrevLz > halfD - 0.35;

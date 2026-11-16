@@ -40,7 +40,7 @@ export const STADIUM_STANDS: readonly StadiumStandSpec[] = [
     dirZ: 1,
     seatYaw: Math.PI, // Look North (-Z) toward pitch
     archXs: [-15.2, -10.85, -6.5, -2.15, 2.15, 6.5, 10.85, 15.2],
-    roofY: 6.35,
+    roofY: 8.85,
   },
   {
     id: 'north',
@@ -51,7 +51,7 @@ export const STADIUM_STANDS: readonly StadiumStandSpec[] = [
     dirZ: -1,
     seatYaw: 0, // Look South (+Z) toward pitch
     archXs: [-6.6, -2.2, 2.2, 6.6],
-    roofY: 6.25,
+    roofY: 8.75,
   },
 ] as const;
 

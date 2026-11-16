@@ -1326,7 +1326,7 @@ export function StadiumFootball({
       </group>
 
       {/* 3D LED SCOREBOARD ABOVE NORTH GRANDSTAND */}
-      <group position={[0, 8.75, -13.15]}>
+      <group position={[0, 11.25, -13.15]}>
         {/* Steel mounting pillars resting cleanly onto North grandstand canopy */}
         <mesh position={[-3.3, -1.8, -0.15]}>
           <boxGeometry args={[0.24, 3.6, 0.24]} />
