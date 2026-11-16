@@ -166,16 +166,11 @@ function EnvironmentLightRig({ quality }: { quality: QualityPreset }) {
   const { gl, scene } = useThree();
 
   useEffect(() => {
-    if (quality === 'low') {
-      scene.environment = null;
-      return;
-    }
-
     const pmremGenerator = new THREE.PMREMGenerator(gl);
     const roomEnv = new RoomEnvironment();
     const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
     scene.environment = envRT.texture;
-    scene.environmentIntensity = quality === 'ultra' ? 0.65 : 0.5;
+    scene.environmentIntensity = quality === 'ultra' ? 0.76 : 0.72;
     roomEnv.dispose();
     pmremGenerator.dispose();
 
@@ -258,8 +253,8 @@ function SunLightRig({
     <directionalLight
       ref={sunRef}
       position={[100, 150, 80]}
-      intensity={quality === 'low' ? 1.5 : 1.85}
-      color="#fff6e6"
+      intensity={2.05}
+      color="#fffaf0"
       castShadow={enableShadows}
       shadow-mapSize={[shadowMapSize, shadowMapSize]}
       shadow-bias={-0.0005}
@@ -283,7 +278,7 @@ function SceneShadowSynchronizer({
   useEffect(() => {
     gl.outputColorSpace = THREE.SRGBColorSpace;
     gl.toneMapping = THREE.ACESFilmicToneMapping;
-    gl.toneMappingExposure = 1.05;
+    gl.toneMappingExposure = 1.2;
     gl.shadowMap.enabled = enableShadows;
     gl.shadowMap.type = THREE.PCFSoftShadowMap;
     gl.shadowMap.needsUpdate = true;
@@ -513,15 +508,15 @@ export function CampusScene({
     ? [1, 1.4]
     : [1, 1.85];
   const fogRange: [number, number] = isWebView
-    ? [105, 215]
+    ? [115, 225]
     : isMobileDevice
-    ? [130, 260]
+    ? [135, 270]
     : effectiveQuality === 'low'
-    ? [160, 330]
+    ? [165, 340]
     : effectiveQuality === 'high'
     ? [195, 450]
     : [230, 540];
-  const useLightSky = effectiveQuality === 'low' && (isMobileDevice || isWebView);
+  const useLightSky = safeMode;
 
   const handleRetryWebGL = (useSafeMode: boolean) => {
     setSafeMode(useSafeMode);
@@ -581,15 +576,15 @@ export function CampusScene({
             failIfMajorPerformanceCaveat: false,
             stencil: false,
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.05,
+            toneMappingExposure: 1.2,
           }}
           onCreated={({ gl }) => {
             if (isMobileDevice) {
-              gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+              gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
             }
             gl.outputColorSpace = THREE.SRGBColorSpace;
             gl.toneMapping = THREE.ACESFilmicToneMapping;
-            gl.toneMappingExposure = 1.05;
+            gl.toneMappingExposure = 1.2;
             gl.shadowMap.enabled = enableShadows;
             gl.shadowMap.type = THREE.PCFSoftShadowMap;
             configureRendererAnisotropy(gl.capabilities.getMaxAnisotropy());
@@ -604,17 +599,17 @@ export function CampusScene({
             });
           }}
         >
-        <color attach="background" args={['#cfe1f0']} />
-        <fog attach="fog" args={['#d8e7f4', fogRange[0], fogRange[1]]} />
+        <color attach="background" args={['#daf0ff']} />
+        <fog attach="fog" args={['#e2f2ff', fogRange[0], fogRange[1]]} />
 
         {!useLightSky && (
           <Sky
             distance={4500}
             sunPosition={[100, 150, 80]}
-            turbidity={4.0}
-            rayleigh={1.1}
-            mieCoefficient={0.0045}
-            mieDirectionalG={0.82}
+            turbidity={3.4}
+            rayleigh={1.0}
+            mieCoefficient={0.0038}
+            mieDirectionalG={0.8}
           />
         )}
 
@@ -631,8 +626,9 @@ export function CampusScene({
             gamePhase={gamePhase}
           />
 
-          {/* Natural Daylight Hemisphere (Sky Blue + Warm Earth) & Sun/Rim Fill */}
-          <hemisphereLight args={['#bfe3ff', '#6f5f4b', 0.92]} />
+          {/* Bright Natural Daylight Hemisphere + Soft Indoor Fill + Sun/Rim */}
+          <ambientLight intensity={0.28} color="#fffef8" />
+          <hemisphereLight args={['#dff2ff', '#b5aa99', 1.28]} />
           <SunLightRig
             quality={effectiveQuality}
             enableShadows={enableShadows}
@@ -641,9 +637,9 @@ export function CampusScene({
             playerPosRef={playerPosRef}
           />
           <directionalLight
-            position={[-80, 45, -60]}
-            intensity={0.32}
-            color="#c9dff5"
+            position={[-80, 55, -60]}
+            intensity={0.52}
+            color="#dff0ff"
           />
 
           <CampusTerrain quality={effectiveQuality} />

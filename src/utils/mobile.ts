@@ -38,13 +38,15 @@ export function isMobileGpuDevice(): boolean {
   if (isInAppWebView()) {
     return true;
   }
-  // Handle iPadOS / tablet Safari reporting Macintosh UA with touch screen
-  const minScreen = Math.min(window.screen?.width ?? 1200, window.screen?.height ?? 1200);
-  return detectTouchCapability() && minScreen <= 1024;
+  // Handle iPadOS Safari reporting Macintosh UA with multi-touch screen (never match Windows touchscreen laptops)
+  if (/\bMacintosh\b/i.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1) {
+    return true;
+  }
+  return false;
 }
 
 export function shouldDefaultLowQuality(): boolean {
-  return isInAppWebView() || isMobileGpuDevice();
+  return isInAppWebView();
 }
 
 export function useShowTouchControls(mode: TouchControlsMode): boolean {
