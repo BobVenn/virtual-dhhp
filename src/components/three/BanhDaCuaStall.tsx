@@ -41,23 +41,24 @@ function createBanhDaCuaSignTexture(): THREE.CanvasTexture {
 
     // Classic hand-painted Vietnamese street-food banner style
     ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
     ctx.fillStyle = '#fef08a';
     ctx.strokeStyle = '#991b1b';
     ctx.lineWidth = 10;
-    ctx.font = 'bold 74px sans-serif';
-    ctx.strokeText('BÁNH ĐA CUA - PHỞ TÁI', 435, 118);
-    ctx.fillText('BÁNH ĐA CUA - PHỞ TÁI', 435, 118);
+    ctx.font = '800 72px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.strokeText('BÁNH ĐA CUA - PHỞ TÁI', 435, 118, 760);
+    ctx.fillText('BÁNH ĐA CUA - PHỞ TÁI', 435, 118, 760);
 
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#dc2626';
     ctx.lineWidth = 6;
-    ctx.font = 'bold 42px sans-serif';
-    ctx.strokeText('BÚN CÁ · MIẾN TRỘN · CHÚC QUÝ KHÁCH NGON MIỆNG', 435, 198);
-    ctx.fillText('BÚN CÁ · MIẾN TRỘN · CHÚC QUÝ KHÁCH NGON MIỆNG', 435, 198);
+    ctx.font = '800 40px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.strokeText('BÚN CÁ · MIẾN TRỘN · CHÚC QUÝ KHÁCH NGON MIỆNG', 435, 198, 760);
+    ctx.fillText('BÚN CÁ · MIẾN TRỘN · CHÚC QUÝ KHÁCH NGON MIỆNG', 435, 198, 760);
 
     ctx.fillStyle = '#e0f2fe';
-    ctx.font = '600 28px sans-serif';
-    ctx.fillText('ĐỐI DIỆN CỔNG B ĐH HẢI PHÒNG · 171 PHAN ĐĂNG LƯU (6H - 20H)', 435, 266);
+    ctx.font = '700 28px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('ĐỐI DIỆN CỔNG B ĐH HẢI PHÒNG · 171 PHAN ĐĂNG LƯU (6H - 20H)', 435, 266, 760);
 
     // Bowl emblem on right (matching banner in photo)
     ctx.fillStyle = '#ffffff';
@@ -79,7 +80,10 @@ function createBanhDaCuaSignTexture(): THREE.CanvasTexture {
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -242,7 +246,7 @@ export function BanhDaCuaStall({
       </mesh>
       <mesh position={[-16.0, 3.05, 134.42]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[6.4, 1.9]} />
-        <meshStandardMaterial map={signTex} roughness={0.45} />
+        <meshBasicMaterial map={signTex} toneMapped={false} />
       </mesh>
 
       {/* Sloped Red Tarp Awning (Mái bạt đỏ che quầy & bàn vỉa hè) */}

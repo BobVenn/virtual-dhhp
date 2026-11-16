@@ -919,7 +919,7 @@ export function WalkableCampusBuilding({
               {doanTnSloganTex && (
                 <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H - 0.14, 0.43]}>
                   <planeGeometry args={[9.05, 0.62]} />
-                  <meshStandardMaterial map={doanTnSloganTex} roughness={0.44} />
+                  <meshBasicMaterial map={doanTnSloganTex} toneMapped={false} />
                 </mesh>
               )}
               {/* Mái sảnh che phẳng nối từ thân tòa nhà ra dầm khẩu hiệu */}
@@ -942,7 +942,7 @@ export function WalkableCampusBuilding({
               {doanTnHeaderTex && (
                 <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + 0.96, 0.39]}>
                   <planeGeometry args={[6.15, 1.38]} />
-                  <meshStandardMaterial map={doanTnHeaderTex} roughness={0.4} />
+                  <meshBasicMaterial map={doanTnHeaderTex} toneMapped={false} />
                 </mesh>
               )}
             </group>
@@ -1031,7 +1031,7 @@ export function WalkableCampusBuilding({
                 def.hasGdqpEmblem ? 1.5 : 0.86,
               ]}
             />
-            <meshStandardMaterial map={emblemTex} roughness={0.42} />
+            <meshBasicMaterial map={emblemTex} toneMapped={false} />
           </mesh>
           {def.id === 'bld-b5' && (
             <>
@@ -1061,11 +1061,11 @@ export function WalkableCampusBuilding({
         <>
           <mesh position={[-def.width * 0.28, WORLD_PLINTH_H + WORLD_FLOOR_H * 2 + 0.42, halfD + 0.04]}>
             <planeGeometry args={[def.width * 0.32, 0.56]} />
-            <meshStandardMaterial map={bannerBlueTex} roughness={0.48} />
+            <meshBasicMaterial map={bannerBlueTex} toneMapped={false} />
           </mesh>
           <mesh position={[def.width * 0.28, WORLD_PLINTH_H + WORLD_FLOOR_H * 2 + 0.42, halfD + 0.04]}>
             <planeGeometry args={[def.width * 0.32, 0.56]} />
-            <meshStandardMaterial map={bannerRedTex} roughness={0.48} />
+            <meshBasicMaterial map={bannerRedTex} toneMapped={false} />
           </mesh>
         </>
       )}

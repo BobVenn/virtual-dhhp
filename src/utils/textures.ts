@@ -9,7 +9,59 @@ export interface PBRMapSet {
 
 const mapSetCache = new Map<string, PBRMapSet>();
 const singleTexCache = new Map<string, THREE.CanvasTexture>();
-let currentMaxAnisotropy = 8;
+let currentMaxAnisotropy = 16;
+let signFontsReady = false;
+const pendingSignRedraws: Array<() => void> = [];
+
+if (typeof document !== 'undefined' && document.fonts?.ready) {
+  document.fonts.ready.then(() => {
+    signFontsReady = true;
+    while (pendingSignRedraws.length > 0) {
+      const fn = pendingSignRedraws.shift();
+      fn?.();
+    }
+  });
+}
+
+function finalizeSignCanvasTexture(
+  canvas: HTMLCanvasElement,
+  redrawFn: () => void
+): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = currentMaxAnisotropy;
+  tex.needsUpdate = true;
+
+  if (!signFontsReady) {
+    pendingSignRedraws.push(() => {
+      redrawFn();
+      tex.needsUpdate = true;
+    });
+  }
+  return tex;
+}
+
+function drawCrispText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  strokeWidth = 6,
+  strokeColor = 'rgba(2, 6, 23, 0.55)'
+) {
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.miterLimit = 2;
+  ctx.lineWidth = strokeWidth;
+  ctx.strokeStyle = strokeColor;
+  ctx.strokeText(text, x, y, maxWidth);
+  ctx.restore();
+  ctx.fillText(text, x, y, maxWidth);
+}
 
 export function configureRendererAnisotropy(maxAniso: number) {
   currentMaxAnisotropy = Math.max(1, maxAniso);
@@ -27,8 +79,7 @@ export function configureRendererAnisotropy(maxAniso: number) {
 }
 
 function getAnisoForQuality(quality: QualityPreset): number {
-  if (quality === 'low') return Math.min(4, currentMaxAnisotropy);
-  if (quality === 'high') return Math.min(8, currentMaxAnisotropy);
+  if (quality === 'low') return Math.min(8, currentMaxAnisotropy);
   return Math.min(16, currentMaxAnisotropy);
 }
 
@@ -650,41 +701,41 @@ export function getSignTexture(
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx] = makeCanvas(1024, 256);
+  const w = 1024;
+  const h = 256;
+  const [canvas, ctx] = makeCanvas(w, h);
 
-  // Subtle architectural metallic/painted gradient
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, 256);
-  bgGrad.addColorStop(0, bgColor);
-  bgGrad.addColorStop(1, bgColor);
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, 1024, 256);
+  const render = () => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, w, h);
 
-  // Crisp subtle top/bottom trim line
-  ctx.fillStyle = 'rgba(255,255,255,0.16)';
-  ctx.fillRect(0, 0, 1024, 6);
-  ctx.fillStyle = 'rgba(0,0,0,0.22)';
-  ctx.fillRect(0, 250, 1024, 6);
+    // Subtle crisp architectural top/bottom bevel & inner frame
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(0, 0, w, 6);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(0, h - 6, w, 6);
+    ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(10, 10, w - 20, h - 20);
 
-  ctx.fillStyle = textColor;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(0,0,0,0.4)';
-  ctx.shadowBlur = 8;
-  ctx.shadowOffsetY = 3;
-  ctx.font = subtext
-    ? '800 68px "Plus Jakarta Sans", sans-serif'
-    : '800 72px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(text, 512, subtext ? 96 : 128, 940);
+    ctx.fillStyle = textColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = subtext
+      ? '800 68px "Plus Jakarta Sans", "Segoe UI", sans-serif'
+      : '800 74px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    drawCrispText(ctx, text, w / 2, subtext ? 96 : 128, w - 72, 7, 'rgba(2, 6, 23, 0.5)');
 
-  if (subtext) {
-    ctx.font = '700 40px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillText(subtext, 512, 184, 920);
-  }
+    if (subtext) {
+      ctx.font = '700 42px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillStyle = '#f8fafc';
+      drawCrispText(ctx, subtext, w / 2, 186, w - 84, 5, 'rgba(2, 6, 23, 0.48)');
+    }
+  };
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = currentMaxAnisotropy;
+  render();
+  const tex = finalizeSignCanvasTexture(canvas, render);
   singleTexCache.set(key, tex);
   return tex;
 }
@@ -700,54 +751,61 @@ export function getBuildingBadgeTexture(
   if (existing) return existing;
 
   const isWide = code.length > 4 || Boolean(sublabel);
-  const w = isWide ? 768 : 512;
-  const h = 256;
+  const w = isWide ? 1536 : 1024;
+  const h = 512;
   const [canvas, ctx] = makeCanvas(w, h);
 
-  // Clean royal/navy architectural enamel plate
-  ctx.fillStyle = bgColor;
-  ctx.fillRect(0, 0, w, h);
+  const render = () => {
+    ctx.clearRect(0, 0, w, h);
 
-  // Subtle top highlight & bottom bevel
-  const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, 'rgba(255,255,255,0.12)');
-  grad.addColorStop(0.5, 'rgba(255,255,255,0)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.22)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
+    // Clean royal/navy architectural enamel plate
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, w, h);
 
-  // Crisp inner white border frame (matching ĐHHP blue-and-white signage)
-  const pad = 14;
-  ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+    // Subtle top highlight & bottom bevel
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, 'rgba(255,255,255,0.10)');
+    grad.addColorStop(0.5, 'rgba(255,255,255,0)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.18)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
 
-  ctx.fillStyle = textColor;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(0,0,0,0.45)';
-  ctx.shadowBlur = 8;
-  ctx.shadowOffsetY = 3;
+    // Crisp inner white border frame (matching ĐHHP blue-and-white signage)
+    const pad = 28;
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
 
-  if (sublabel) {
-    const mainSize = code.length <= 4 ? 116 : 74;
-    ctx.font = `900 ${mainSize}px "Plus Jakarta Sans", sans-serif`;
-    ctx.fillText(code, w / 2, h * 0.4, w - 64);
+    ctx.fillStyle = textColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
 
-    ctx.shadowBlur = 4;
-    ctx.font = '700 34px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = '#fde68a';
-    ctx.fillText(sublabel, w / 2, h * 0.77, w - 64);
-  } else {
-    const mainSize =
-      code.length <= 2 ? 156 : code.length <= 3 ? 136 : code.length <= 5 ? 104 : 76;
-    ctx.font = `900 ${mainSize}px "Plus Jakarta Sans", sans-serif`;
-    ctx.fillText(code, w / 2, h / 2 + 4, w - 56);
-  }
+    if (sublabel) {
+      const mainSize = code.length <= 4 ? 228 : 148;
+      ctx.font = `800 ${mainSize}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
+      drawCrispText(ctx, code, w / 2, h * 0.4, w - 120, 10, 'rgba(2, 6, 23, 0.55)');
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = currentMaxAnisotropy;
+      ctx.font = '700 72px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillStyle = '#fde68a';
+      drawCrispText(ctx, sublabel, w / 2, h * 0.77, w - 120, 7, 'rgba(2, 6, 23, 0.55)');
+    } else {
+      const mainSize =
+        code.length <= 2
+          ? 308
+          : code.length <= 3
+          ? 268
+          : code.length <= 5
+          ? 208
+          : code.length <= 8
+          ? 168
+          : 152;
+      ctx.font = `800 ${mainSize}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
+      drawCrispText(ctx, code, w / 2, h / 2 + 8, w - 112, 10, 'rgba(2, 6, 23, 0.55)');
+    }
+  };
+
+  render();
+  const tex = finalizeSignCanvasTexture(canvas, render);
   singleTexCache.set(key, tex);
   return tex;
 }
@@ -758,47 +816,48 @@ export function getChalkboardTexture(subject: string, lines: string[]): THREE.Ca
   if (existing) return existing;
 
   const [canvas, ctx] = makeCanvas(1024, 512);
-  const grad = ctx.createLinearGradient(0, 0, 1024, 512);
-  grad.addColorStop(0, '#183f2e');
-  grad.addColorStop(0.5, '#1d4935');
-  grad.addColorStop(1, '#153728');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 1024, 512);
+  const render = () => {
+    const grad = ctx.createLinearGradient(0, 0, 1024, 512);
+    grad.addColorStop(0, '#183f2e');
+    grad.addColorStop(0.5, '#1d4935');
+    grad.addColorStop(1, '#153728');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 512);
 
-  const rand = seededRand(991);
-  for (let i = 0; i < 24; i++) {
-    const x = rand() * 1024;
-    const y = rand() * 512;
-    const r = 60 + rand() * 120;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(235, 245, 240, 0.045)');
-    g.addColorStop(1, 'rgba(235, 245, 240, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  }
+    const rand = seededRand(991);
+    for (let i = 0; i < 24; i++) {
+      const x = rand() * 1024;
+      const y = rand() * 512;
+      const r = 60 + rand() * 120;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(235, 245, 240, 0.045)');
+      g.addColorStop(1, 'rgba(235, 245, 240, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
 
-  ctx.fillStyle = 'rgba(253, 224, 71, 0.92)';
-  ctx.font = '700 40px "Plus Jakarta Sans", sans-serif';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillText(subject, 54, 42, 916);
+    ctx.fillStyle = '#fde047';
+    ctx.font = '800 42px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(subject, 54, 40, 916);
 
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(54, 100);
-  ctx.lineTo(970, 100);
-  ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.52)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(54, 100);
+    ctx.lineTo(970, 100);
+    ctx.stroke();
 
-  ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
-  ctx.font = '500 32px "Plus Jakarta Sans", sans-serif';
-  lines.slice(0, 5).forEach((line, idx) => {
-    ctx.fillText(line, 62, 128 + idx * 66, 900);
-  });
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '600 33px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    lines.slice(0, 5).forEach((line, idx) => {
+      ctx.fillText(line, 62, 126 + idx * 66, 900);
+    });
+  };
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = currentMaxAnisotropy;
+  render();
+  const tex = finalizeSignCanvasTexture(canvas, render);
   singleTexCache.set(key, tex);
   return tex;
 }
@@ -886,58 +945,58 @@ export function getLibraryPosterTexture(
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx] = makeCanvas(512, 256);
+  const [canvas, ctx] = makeCanvas(1024, 512);
+  const render = () => {
+    ctx.clearRect(0, 0, 1024, 512);
+    if (variant === 'info') {
+      ctx.fillStyle = '#9a4f25';
+      ctx.fillRect(0, 0, 1024, 512);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 392, 1024, 120);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 88px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('INFORMATION DESK', 512, 204);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 44px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText('THƯ VIỆN TRUNG TÂM · C4', 512, 452);
+    } else if (variant === 'startbig') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 1024, 512);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(0, 424, 1024, 88);
+      ctx.fillStyle = '#1d4ed8';
+      ctx.font = '800 64px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('START SMALL', 512, 144);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 116px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillText('THINK BIG!', 512, 296);
+    } else {
+      const sky = ctx.createLinearGradient(0, 0, 0, 300);
+      sky.addColorStop(0, '#38bdf8');
+      sky.addColorStop(1, '#bae6fd');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 1024, 320);
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.moveTo(0, 320);
+      ctx.lineTo(260, 176);
+      ctx.lineTo(540, 280);
+      ctx.lineTo(820, 152);
+      ctx.lineTo(1024, 260);
+      ctx.lineTo(1024, 320);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#0369a1';
+      ctx.fillRect(0, 320, 1024, 192);
+    }
+  };
 
-  if (variant === 'info') {
-    ctx.fillStyle = '#9a4f25';
-    ctx.fillRect(0, 0, 512, 256);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 196, 512, 60);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 44px "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('INFORMATION DESK', 256, 102);
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('THƯ VIỆN TRUNG TÂM · C4', 256, 226);
-  } else if (variant === 'startbig') {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 512, 256);
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(0, 212, 512, 44);
-    ctx.fillStyle = '#1d4ed8';
-    ctx.font = '800 32px "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('START SMALL', 256, 72);
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '900 58px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('THINK BIG!', 256, 148);
-  } else {
-    // Framed landscape wall art for Manager Office (per image_ecb37cdc.png)
-    const sky = ctx.createLinearGradient(0, 0, 0, 150);
-    sky.addColorStop(0, '#38bdf8');
-    sky.addColorStop(1, '#bae6fd');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, 512, 160);
-    ctx.fillStyle = '#15803d';
-    ctx.beginPath();
-    ctx.moveTo(0, 160);
-    ctx.lineTo(130, 88);
-    ctx.lineTo(270, 140);
-    ctx.lineTo(410, 76);
-    ctx.lineTo(512, 130);
-    ctx.lineTo(512, 160);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#0369a1';
-    ctx.fillRect(0, 160, 512, 96);
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = currentMaxAnisotropy;
+  render();
+  const tex = finalizeSignCanvasTexture(canvas, render);
   singleTexCache.set(key, tex);
   return tex;
 }
@@ -948,42 +1007,58 @@ export function getGdqpPlaqueTexture(): THREE.CanvasTexture {
   if (existing) return existing;
 
   const [canvas, ctx] = makeCanvas(1024, 512);
-  // Deep maroon-brown enameled metal plaque matching image_8afc8791.png
-  const grad = ctx.createLinearGradient(0, 0, 1024, 512);
-  grad.addColorStop(0, '#5a1f1a');
-  grad.addColorStop(0.5, '#68241e');
-  grad.addColorStop(1, '#4c1814');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 1024, 512);
+  const render = () => {
+    const grad = ctx.createLinearGradient(0, 0, 1024, 512);
+    grad.addColorStop(0, '#5a1f1a');
+    grad.addColorStop(0.5, '#68241e');
+    grad.addColorStop(1, '#4c1814');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 512);
 
-  ctx.strokeStyle = '#d4af37';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(14, 14, 996, 484);
+    ctx.strokeStyle = '#e5c158';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(14, 14, 996, 484);
 
-  ctx.fillStyle = '#f3d879';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fde68a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
 
-  ctx.font = '800 44px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 512, 86, 940);
+    ctx.font = '800 44px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    drawCrispText(ctx, 'TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 512, 86, 940, 5, 'rgba(20, 5, 5, 0.7)');
 
-  ctx.font = '900 54px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('TRUNG TÂM', 512, 166, 940);
+    ctx.font = '800 54px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    drawCrispText(ctx, 'TRUNG TÂM', 512, 166, 940, 6, 'rgba(20, 5, 5, 0.7)');
 
-  ctx.font = '900 64px "Plus Jakarta Sans", sans-serif';
-  ctx.fillStyle = '#fde68a';
-  ctx.fillText('GIÁO DỤC QUỐC PHÒNG - AN NINH', 512, 260, 950);
+    ctx.font = '800 62px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillStyle = '#fef08a';
+    drawCrispText(ctx, 'GIÁO DỤC QUỐC PHÒNG - AN NINH', 512, 260, 950, 7, 'rgba(20, 5, 5, 0.75)');
 
-  ctx.fillStyle = '#f3d879';
-  ctx.font = '700 28px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('ĐỊA CHỈ: 171 ĐƯỜNG PHAN ĐĂNG LƯU - KIẾN AN - HẢI PHÒNG', 512, 362, 940);
+    ctx.fillStyle = '#fde68a';
+    ctx.font = '700 29px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    drawCrispText(
+      ctx,
+      'ĐỊA CHỈ: 171 ĐƯỜNG PHAN ĐĂNG LƯU - KIẾN AN - HẢI PHÒNG',
+      512,
+      362,
+      940,
+      4,
+      'rgba(20, 5, 5, 0.65)'
+    );
 
-  ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('ĐIỆN THOẠI: 031 3.591721 · 069 813 263', 512, 424, 940);
+    ctx.font = '700 27px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    drawCrispText(
+      ctx,
+      'ĐIỆN THOẠI: 031 3.591721 · 069 813 263',
+      512,
+      424,
+      940,
+      4,
+      'rgba(20, 5, 5, 0.65)'
+    );
+  };
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = currentMaxAnisotropy;
+  render();
+  const tex = finalizeSignCanvasTexture(canvas, render);
   singleTexCache.set(key, tex);
   return tex;
 }
@@ -993,26 +1068,43 @@ export function getGdqpBannerTexture(): THREE.CanvasTexture {
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx] = makeCanvas(1024, 192);
-  ctx.fillStyle = '#c81e1e';
-  ctx.fillRect(0, 0, 1024, 192);
-  ctx.strokeStyle = '#fde047';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(8, 8, 1008, 176);
+  const [canvas, ctx] = makeCanvas(1024, 256);
+  const render = () => {
+    ctx.fillStyle = '#c81e1e';
+    ctx.fillRect(0, 0, 1024, 256);
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(10, 10, 1004, 236);
 
-  ctx.fillStyle = '#fef08a';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '800 40px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('NHIỆT LIỆT CHÀO MỪNG TÂN SINH VIÊN ĐHHP', 512, 68, 960);
+    ctx.fillStyle = '#fef08a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 46px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    drawCrispText(
+      ctx,
+      'NHIỆT LIỆT CHÀO MỪNG TÂN SINH VIÊN ĐHHP',
+      512,
+      88,
+      960,
+      6,
+      'rgba(69, 10, 10, 0.7)'
+    );
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('TRUNG TÂM GIÁO DỤC QUỐC PHÒNG - AN NINH', 512, 128, 960);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 40px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    drawCrispText(
+      ctx,
+      'TRUNG TÂM GIÁO DỤC QUỐC PHÒNG - AN NINH',
+      512,
+      172,
+      960,
+      6,
+      'rgba(69, 10, 10, 0.7)'
+    );
+  };
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = currentMaxAnisotropy;
+  render();
+  const tex = finalizeSignCanvasTexture(canvas, render);
   singleTexCache.set(key, tex);
   return tex;
 }
@@ -1022,60 +1114,58 @@ export function getWhiteboardTexture(): THREE.CanvasTexture {
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx] = makeCanvas(512, 256);
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(0, 0, 512, 256);
+  const [canvas, ctx] = makeCanvas(1024, 512);
+  const render = () => {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, 1024, 512);
 
-  // Subtle glossy dry-erase reflection band
-  const sheen = ctx.createLinearGradient(0, 0, 512, 256);
-  sheen.addColorStop(0, 'rgba(255,255,255,0.4)');
-  sheen.addColorStop(0.5, 'rgba(226,232,240,0.22)');
-  sheen.addColorStop(1, 'rgba(255,255,255,0.35)');
-  ctx.fillStyle = sheen;
-  ctx.fillRect(0, 0, 512, 256);
+    const sheen = ctx.createLinearGradient(0, 0, 1024, 512);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.4)');
+    sheen.addColorStop(0.5, 'rgba(226,232,240,0.22)');
+    sheen.addColorStop(1, 'rgba(255,255,255,0.35)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, 1024, 512);
 
-  // Thin lecture notes & math/diagram strokes matching real classroom whiteboards
-  ctx.fillStyle = '#1e3a8a';
-  ctx.font = 'bold 20px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('BÀI GIẢNG ĐH HẢI PHÒNG', 24, 38);
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = '800 40px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('BÀI GIẢNG ĐH HẢI PHÒNG', 48, 76);
 
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(24, 52);
-  ctx.lineTo(295, 52);
-  ctx.stroke();
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(48, 104);
+    ctx.lineTo(590, 104);
+    ctx.stroke();
 
-  ctx.fillStyle = '#1e293b';
-  ctx.font = '15px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('1. Khái niệm cơ bản & Mô hình hóa', 26, 84);
-  ctx.fillText('2. Phân tích thuật toán: O(n log n)', 26, 114);
-  ctx.fillText('3. Ứng dụng thực tiễn & Thảo luận nhóm', 26, 144);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '600 30px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('1. Khái niệm cơ bản & Mô hình hóa', 52, 168);
+    ctx.fillText('2. Phân tích thuật toán: O(n log n)', 52, 228);
+    ctx.fillText('3. Ứng dụng thực tiễn & Thảo luận nhóm', 52, 288);
 
-  ctx.fillStyle = '#b91c1c';
-  ctx.font = 'italic 14px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('Ghi chú: Sinh viên chuẩn bị bài tập tuần tới', 26, 184);
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = '700 28px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('Ghi chú: Sinh viên chuẩn bị bài tập tuần tới', 52, 368);
 
-  // Small coordinate axis / chart sketch on the right side
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(355, 195);
-  ctx.lineTo(355, 78);
-  ctx.moveTo(355, 195);
-  ctx.lineTo(482, 195);
-  ctx.stroke();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(710, 390);
+    ctx.lineTo(710, 156);
+    ctx.moveTo(710, 390);
+    ctx.lineTo(964, 390);
+    ctx.stroke();
 
-  ctx.strokeStyle = '#2563eb';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(362, 182);
-  ctx.quadraticCurveTo(410, 168, 472, 92);
-  ctx.stroke();
+    ctx.strokeStyle = '#2563eb';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(724, 364);
+    ctx.quadraticCurveTo(820, 336, 944, 184);
+    ctx.stroke();
+  };
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = currentMaxAnisotropy;
+  render();
+  const tex = finalizeSignCanvasTexture(canvas, render);
   singleTexCache.set(key, tex);
   return tex;
 }
@@ -1086,53 +1176,51 @@ export function getDoanTnHeaderTexture(): THREE.CanvasTexture {
   if (existing) return existing;
 
   const [canvas, ctx] = makeCanvas(1024, 320);
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(0, 0, 1024, 320);
+  const render = () => {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 1024, 320);
 
-  // Faint watermark crest behind pediment text
-  ctx.save();
-  ctx.globalAlpha = 0.08;
-  ctx.fillStyle = '#1d4ed8';
-  ctx.beginPath();
-  ctx.arc(760, 190, 118, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // 3 Top Circular Emblems (Đoàn TNCS, Hội SVVN, ĐHHP)
-  const emblems = [
-    { x: 432, bg: '#166534', ring: '#facc15', inner: '#dc2626', label: 'ĐTN' },
-    { x: 512, bg: '#1d4ed8', ring: '#93c5fd', inner: '#ffffff', label: 'HSV' },
-    { x: 592, bg: '#0369a1', ring: '#e0f2fe', inner: '#facc15', label: 'HP' },
-  ];
-  emblems.forEach((em) => {
-    ctx.fillStyle = em.ring;
+    ctx.save();
+    ctx.globalAlpha = 0.08;
+    ctx.fillStyle = '#1d4ed8';
     ctx.beginPath();
-    ctx.arc(em.x, 62, 34, 0, Math.PI * 2);
+    ctx.arc(760, 190, 118, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = em.bg;
-    ctx.beginPath();
-    ctx.arc(em.x, 62, 28, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = em.inner;
-    ctx.beginPath();
-    ctx.arc(em.x, 62, 13, 0, Math.PI * 2);
-    ctx.fill();
-  });
+    ctx.restore();
 
-  // Main Header Lines (matching image_d81ba905.png)
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#1e50b5';
-  ctx.font = '900 52px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('ĐOÀN THANH NIÊN - HỘI SINH VIÊN', 512, 168, 960);
+    const emblems = [
+      { x: 432, bg: '#166534', ring: '#facc15', inner: '#dc2626' },
+      { x: 512, bg: '#1d4ed8', ring: '#93c5fd', inner: '#ffffff' },
+      { x: 592, bg: '#0369a1', ring: '#e0f2fe', inner: '#facc15' },
+    ];
+    emblems.forEach((em) => {
+      ctx.fillStyle = em.ring;
+      ctx.beginPath();
+      ctx.arc(em.x, 62, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = em.bg;
+      ctx.beginPath();
+      ctx.arc(em.x, 62, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = em.inner;
+      ctx.beginPath();
+      ctx.arc(em.x, 62, 13, 0, Math.PI * 2);
+      ctx.fill();
+    });
 
-  ctx.fillStyle = '#c81e1e';
-  ctx.font = '900 42px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 512, 248, 860);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#1e50b5';
+    ctx.font = '800 52px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('ĐOÀN THANH NIÊN - HỘI SINH VIÊN', 512, 168, 960);
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = currentMaxAnisotropy;
+    ctx.fillStyle = '#c81e1e';
+    ctx.font = '800 44px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 512, 248, 880);
+  };
+
+  render();
+  const tex = finalizeSignCanvasTexture(canvas, render);
   singleTexCache.set(key, tex);
   return tex;
 }
@@ -1142,32 +1230,36 @@ export function getDoanTnSloganTexture(): THREE.CanvasTexture {
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx] = makeCanvas(1024, 112);
-  const grad = ctx.createLinearGradient(0, 0, 1024, 0);
-  grad.addColorStop(0, '#1256a8');
-  grad.addColorStop(0.5, '#1b6dc8');
-  grad.addColorStop(1, '#1256a8');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 1024, 112);
+  const [canvas, ctx] = makeCanvas(1024, 128);
+  const render = () => {
+    const grad = ctx.createLinearGradient(0, 0, 1024, 0);
+    grad.addColorStop(0, '#1256a8');
+    grad.addColorStop(0.5, '#1b6dc8');
+    grad.addColorStop(1, '#1256a8');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 128);
 
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(4, 4, 1016, 104);
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, 1016, 120);
 
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(
-    'TUỔI TRẺ TRƯỜNG ĐẠI HỌC HẢI PHÒNG ĐOÀN KẾT - TIÊN PHONG - BẢN LĨNH - SÁNG TẠO - PHÁT TRIỂN',
-    512,
-    57,
-    980
-  );
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 32px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    drawCrispText(
+      ctx,
+      'TUỔI TRẺ TRƯỜNG ĐẠI HỌC HẢI PHÒNG ĐOÀN KẾT - TIÊN PHONG - BẢN LĨNH - SÁNG TẠO - PHÁT TRIỂN',
+      512,
+      65,
+      984,
+      4,
+      'rgba(10, 30, 68, 0.65)'
+    );
+  };
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = currentMaxAnisotropy;
+  render();
+  const tex = finalizeSignCanvasTexture(canvas, render);
   singleTexCache.set(key, tex);
   return tex;
 }

@@ -341,17 +341,20 @@ function AdaptivePixelRatio({
 
   const maxDpr = useMemo(() => {
     if (isSoftwareGl) return 1;
+    const rawDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     if (isWebView) {
-      return quality === 'low' ? 0.9 : Math.min(window.devicePixelRatio || 1, 1.15);
-    }
-    if (quality === 'low') {
-      return isMobileDevice ? Math.min(window.devicePixelRatio || 1, 1.0) : 1;
+      return quality === 'low'
+        ? Math.min(rawDpr, 1.15)
+        : Math.min(rawDpr, 1.35);
     }
     if (isMobileDevice) {
-      return Math.min(window.devicePixelRatio || 1, 1.35);
+      return quality === 'low'
+        ? Math.min(rawDpr, 1.25)
+        : Math.min(rawDpr, 1.65);
     }
-    const device = Math.min(window.devicePixelRatio || 1, 1.85);
-    return quality === 'ultra' ? device : Math.min(1.4, device);
+    if (quality === 'low') return Math.min(rawDpr, 1.35);
+    if (quality === 'high') return Math.min(rawDpr, 1.75);
+    return Math.min(rawDpr, 2.0);
   }, [isMobileDevice, isSoftwareGl, isWebView, quality]);
 
   useEffect(() => {
@@ -362,14 +365,14 @@ function AdaptivePixelRatio({
   useEffect(() => {
     const persp = camera as THREE.PerspectiveCamera;
     const targetFar = isWebView
-      ? 220
+      ? 290
       : isMobileDevice
-      ? 255
+      ? 350
       : quality === 'low'
-      ? 330
+      ? 410
       : quality === 'high'
-      ? 450
-      : 540;
+      ? 530
+      : 630;
     if (persp.far !== targetFar) {
       persp.far = targetFar;
       persp.updateProjectionMatrix();
@@ -378,7 +381,6 @@ function AdaptivePixelRatio({
 
   useFrame((_, rawDelta) => {
     if (isSoftwareGl) return;
-    if (quality === 'low' && !isMobileDevice && !isWebView) return;
     const acc = accumRef.current;
     acc.frames += 1;
     acc.time += rawDelta;
@@ -387,12 +389,12 @@ function AdaptivePixelRatio({
       const avgFps = acc.frames / Math.max(0.001, acc.time);
       acc.frames = 0;
       acc.time = 0;
-      const floorDpr = isWebView ? 0.72 : isMobileDevice ? 0.8 : 1.0;
+      const floorDpr = isWebView ? 0.8 : isMobileDevice ? 0.95 : 1.0;
 
-      if (avgFps < 32 && scaleRef.current > 0.72) {
+      if (avgFps < 34 && scaleRef.current > 0.72) {
         scaleRef.current = Math.max(0.72, scaleRef.current - 0.12);
         gl.setPixelRatio(Math.max(floorDpr, maxDpr * scaleRef.current));
-      } else if (avgFps > 55 && scaleRef.current < 1.0) {
+      } else if (avgFps > 54 && scaleRef.current < 1.0) {
         scaleRef.current = Math.min(1.0, scaleRef.current + 0.06);
         gl.setPixelRatio(Math.max(floorDpr, maxDpr * scaleRef.current));
       }
@@ -494,28 +496,32 @@ export function CampusScene({
     !isSoftwareGl &&
     !safeMode &&
     effectiveQuality !== 'low';
-  const mobileCap =
-    typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.35) : 1.35;
+  const rawDeviceDpr =
+    typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
   const dpr: [number, number] = isWebView
     ? effectiveQuality === 'low'
-      ? [0.75, 0.9]
-      : [0.85, 1.15]
-    : isSoftwareGl || safeMode || effectiveQuality === 'low'
+      ? [0.8, Math.min(rawDeviceDpr, 1.15)]
+      : [0.9, Math.min(rawDeviceDpr, 1.35)]
+    : isSoftwareGl || safeMode
     ? [1, 1]
     : isMobileDevice
-    ? [0.85, mobileCap]
-    : effectiveQuality === 'high'
-    ? [1, 1.4]
-    : [1, 1.85];
-  const fogRange: [number, number] = isWebView
-    ? [115, 225]
-    : isMobileDevice
-    ? [135, 270]
+    ? effectiveQuality === 'low'
+      ? [0.95, Math.min(rawDeviceDpr, 1.25)]
+      : [1, Math.min(rawDeviceDpr, 1.65)]
     : effectiveQuality === 'low'
-    ? [165, 340]
+    ? [1, Math.min(rawDeviceDpr, 1.35)]
     : effectiveQuality === 'high'
-    ? [195, 450]
-    : [230, 540];
+    ? [1, Math.min(rawDeviceDpr, 1.75)]
+    : [1, Math.min(rawDeviceDpr, 2.0)];
+  const fogRange: [number, number] = isWebView
+    ? [165, 280]
+    : isMobileDevice
+    ? [195, 340]
+    : effectiveQuality === 'low'
+    ? [220, 400]
+    : effectiveQuality === 'high'
+    ? [260, 520]
+    : [300, 620];
   const useLightSky = safeMode;
 
   const handleRetryWebGL = (useSafeMode: boolean) => {
@@ -567,11 +573,11 @@ export function CampusScene({
           camera={{
             fov: 50,
             near: 0.25,
-            far: isMobileDevice ? 265 : 540,
+            far: isWebView ? 290 : isMobileDevice ? 350 : 630,
             position: [0, 48, 128],
           }}
           gl={{
-            antialias: !isSoftwareGl && !safeMode && !isMobileDevice,
+            antialias: !isSoftwareGl && !safeMode && !isWebView,
             powerPreference: 'default',
             failIfMajorPerformanceCaveat: false,
             stencil: false,
@@ -579,8 +585,14 @@ export function CampusScene({
             toneMappingExposure: 1.2,
           }}
           onCreated={({ gl }) => {
-            if (isMobileDevice) {
-              gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+            if (isWebView) {
+              gl.setPixelRatio(
+                Math.min(window.devicePixelRatio || 1, effectiveQuality === 'low' ? 1.15 : 1.35)
+              );
+            } else if (isMobileDevice) {
+              gl.setPixelRatio(
+                Math.min(window.devicePixelRatio || 1, effectiveQuality === 'low' ? 1.25 : 1.65)
+              );
             }
             gl.outputColorSpace = THREE.SRGBColorSpace;
             gl.toneMapping = THREE.ACESFilmicToneMapping;

@@ -1,5 +1,42 @@
 import * as THREE from 'three';
 
+const SPRITE_FONT = '"Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif';
+
+let fontsReadyResolved = false;
+const pendingSpriteRedraws: Array<() => void> = [];
+
+if (typeof document !== 'undefined' && document.fonts?.ready) {
+  document.fonts.ready.then(() => {
+    fontsReadyResolved = true;
+    while (pendingSpriteRedraws.length > 0) {
+      const fn = pendingSpriteRedraws.shift();
+      fn?.();
+    }
+  });
+}
+
+function finalizeSpriteTexture(
+  canvas: HTMLCanvasElement,
+  redrawOnFontReady?: () => void
+): THREE.CanvasTexture {
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+
+  if (!fontsReadyResolved && redrawOnFontReady && pendingSpriteRedraws.length < 64) {
+    pendingSpriteRedraws.push(() => {
+      redrawOnFontReady();
+      texture.needsUpdate = true;
+    });
+  }
+
+  return texture;
+}
+
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -23,84 +60,83 @@ export function createNameplateTexture(params: {
   playerName: string;
   accentColor: string;
 }): THREE.CanvasTexture {
-  const width = 512;
-  const height = 96;
+  const width = 1024;
+  const height = 192;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
 
   const ctx = canvas.getContext('2d');
-  if (ctx) {
+  const render = () => {
+    if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
 
     const tagText = `[${params.facultyShort}]`;
     const nameText = params.playerName.slice(0, 24);
 
-    ctx.font = 'bold 28px "Inter", "Segoe UI", sans-serif';
+    ctx.font = `800 56px ${SPRITE_FONT}`;
     const tagW = ctx.measureText(tagText).width;
-    ctx.font = '600 28px "Inter", "Segoe UI", sans-serif';
+    ctx.font = `700 56px ${SPRITE_FONT}`;
     const nameW = ctx.measureText(nameText).width;
 
-    const padX = 22;
-    const gap = 10;
-    const pillW = Math.min(width - 20, Math.max(180, tagW + gap + nameW + padX * 2));
-    const pillH = 56;
+    const padX = 44;
+    const gap = 20;
+    const pillW = Math.min(width - 36, Math.max(360, tagW + gap + nameW + padX * 2));
+    const pillH = 114;
     const pillX = (width - pillW) / 2;
     const pillY = (height - pillH) / 2;
 
-    // Outer dark pill
-    drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 16);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+    // High-contrast dark slate pill
+    drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 32);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
     ctx.fill();
 
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 6;
     ctx.strokeStyle = params.accentColor || '#38bdf8';
     ctx.stroke();
 
-    // Text centered inside pill
+    // Crisp text centered inside pill
     ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
     const contentW = tagW + gap + nameW;
     const startX = (width - Math.min(contentW, pillW - padX * 2)) / 2;
-    const midY = height / 2 + 1;
+    const midY = height / 2 + 2;
 
-    ctx.font = 'bold 28px "Inter", "Segoe UI", sans-serif';
-    ctx.fillStyle = '#fbbf24';
+    ctx.font = `800 56px ${SPRITE_FONT}`;
+    ctx.strokeStyle = 'rgba(2, 6, 23, 0.85)';
+    ctx.lineWidth = 5;
+    ctx.strokeText(tagText, startX, midY);
+    ctx.fillStyle = '#fde047';
     ctx.fillText(tagText, startX, midY);
 
-    ctx.font = '600 28px "Inter", "Segoe UI", sans-serif';
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillText(
-      nameText,
-      startX + tagW + gap,
-      midY,
-      Math.max(60, pillW - padX * 2 - tagW - gap)
-    );
-  }
+    ctx.font = `700 56px ${SPRITE_FONT}`;
+    const maxNameW = Math.max(120, pillW - padX * 2 - tagW - gap);
+    ctx.strokeText(nameText, startX + tagW + gap, midY, maxNameW);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(nameText, startX + tagW + gap, midY, maxNameW);
+  };
 
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  texture.needsUpdate = true;
-  return texture;
+  render();
+  return finalizeSpriteTexture(canvas, render);
 }
 
 export function createChatBubbleTexture(
   text: string,
   borderColor = '#0284c7'
 ): THREE.CanvasTexture {
-  const width = 560;
-  const height = 200;
+  const width = 1120;
+  const height = 400;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
 
   const ctx = canvas.getContext('2d');
-  if (ctx) {
+  const render = () => {
+    if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
 
-    ctx.font = '600 28px "Inter", "Segoe UI", sans-serif';
-    const maxLineWidth = width - 84;
+    ctx.font = `700 56px ${SPRITE_FONT}`;
+    const maxLineWidth = width - 168;
     const words = text.trim().slice(0, 100).split(/\s+/);
     const lines: string[] = [];
     let currentLine = '';
@@ -127,70 +163,66 @@ export function createChatBubbleTexture(
       lines.push('...');
     }
 
-    const lineHeight = 36;
+    const lineHeight = 72;
     const measuredW = Math.max(
-      110,
+      220,
       ...lines.map((l) => ctx.measureText(l).width)
     );
-    const bubbleW = Math.min(width - 24, measuredW + 48);
-    const bubbleH = lines.length * lineHeight + 30;
+    const bubbleW = Math.min(width - 48, measuredW + 96);
+    const bubbleH = lines.length * lineHeight + 60;
     const bubbleX = (width - bubbleW) / 2;
-    const bubbleY = height - 24 - bubbleH;
+    const bubbleY = height - 48 - bubbleH;
 
-    // Drop shadow
+    // Clean subtle drop shadow on bubble card
     ctx.save();
-    ctx.shadowColor = 'rgba(15, 23, 42, 0.35)';
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetY = 4;
-    drawRoundedRect(ctx, bubbleX, bubbleY, bubbleW, bubbleH, 22);
-    ctx.fillStyle = '#fffdf9';
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.32)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    drawRoundedRect(ctx, bubbleX, bubbleY, bubbleW, bubbleH, 42);
+    ctx.fillStyle = '#ffffff';
     ctx.fill();
     ctx.restore();
 
-    // Crisp border
-    drawRoundedRect(ctx, bubbleX, bubbleY, bubbleW, bubbleH, 22);
-    ctx.lineWidth = 4;
+    // Crisp outer border
+    drawRoundedRect(ctx, bubbleX, bubbleY, bubbleW, bubbleH, 42);
+    ctx.lineWidth = 8;
     ctx.strokeStyle = borderColor;
     ctx.stroke();
 
     // Speech pointer triangle at bottom center
     ctx.beginPath();
-    ctx.moveTo(width / 2 - 14, bubbleY + bubbleH - 2);
-    ctx.lineTo(width / 2, bubbleY + bubbleH + 16);
-    ctx.lineTo(width / 2 + 14, bubbleY + bubbleH - 2);
+    ctx.moveTo(width / 2 - 28, bubbleY + bubbleH - 4);
+    ctx.lineTo(width / 2, bubbleY + bubbleH + 32);
+    ctx.lineTo(width / 2 + 28, bubbleY + bubbleH - 4);
     ctx.closePath();
-    ctx.fillStyle = '#fffdf9';
+    ctx.fillStyle = '#ffffff';
     ctx.fill();
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 7;
     ctx.strokeStyle = borderColor;
     ctx.stroke();
 
     // Cover top edge of triangle seam
-    ctx.fillStyle = '#fffdf9';
-    ctx.fillRect(width / 2 - 14, bubbleY + bubbleH - 6, 28, 7);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(width / 2 - 28, bubbleY + bubbleH - 12, 56, 14);
 
-    // Draw wrapped message lines
+    // Draw wrapped message lines with razor-sharp contrast
     ctx.fillStyle = '#0f172a';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const textStartY = bubbleY + 15 + lineHeight / 2;
+    const textStartY = bubbleY + 30 + lineHeight / 2;
     lines.forEach((line, idx) => {
       ctx.fillText(line, width / 2, textStartY + idx * lineHeight);
     });
-  }
+  };
 
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  texture.needsUpdate = true;
-  return texture;
+  render();
+  return finalizeSpriteTexture(canvas, render);
 }
 
 export function createEmoteBubbleTexture(
   emote: 'wave' | 'celebrate' | 'heart'
 ): THREE.CanvasTexture {
-  const size = 256;
+  const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -201,10 +233,10 @@ export function createEmoteBubbleTexture(
 
     const cx = size / 2;
     const cy = size / 2;
-    const r = 82;
+    const r = 164;
 
     ctx.beginPath();
-    ctx.arc(cx, cy, r + 14, 0, Math.PI * 2);
+    ctx.arc(cx, cy, r + 28, 0, Math.PI * 2);
     ctx.fillStyle =
       emote === 'heart'
         ? 'rgba(244, 63, 94, 0.25)'
@@ -215,9 +247,9 @@ export function createEmoteBubbleTexture(
 
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = '#fffdf9';
+    ctx.fillStyle = '#ffffff';
     ctx.fill();
-    ctx.lineWidth = 8;
+    ctx.lineWidth = 16;
     ctx.strokeStyle =
       emote === 'heart'
         ? '#e11d48'
@@ -228,17 +260,11 @@ export function createEmoteBubbleTexture(
 
     const glyph =
       emote === 'wave' ? '👋' : emote === 'celebrate' ? '🎉' : '❤️';
-    ctx.font = '96px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+    ctx.font = '192px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(glyph, cx, cy + 4);
+    ctx.fillText(glyph, cx, cy + 8);
   }
 
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  texture.needsUpdate = true;
-  return texture;
+  return finalizeSpriteTexture(canvas);
 }
-

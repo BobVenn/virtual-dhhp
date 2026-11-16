@@ -126,11 +126,11 @@ function SmartParkingTicketGate({
       </mesh>
       <mesh position={[0, 3.72, 0.18]}>
         <planeGeometry args={[signWidth, 0.56]} />
-        <meshStandardMaterial map={parkingSignTex} roughness={0.42} />
+        <meshBasicMaterial map={parkingSignTex} toneMapped={false} />
       </mesh>
       <mesh position={[0, 3.72, -0.18]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[signWidth, 0.56]} />
-        <meshStandardMaterial map={parkingSignTex} roughness={0.42} />
+        <meshBasicMaterial map={parkingSignTex} toneMapped={false} />
       </mesh>
     </group>
   );
@@ -254,11 +254,11 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
             </mesh>
             <mesh position={[0, 5.25, 0.5]}>
               <planeGeometry args={[10.6, 1.0]} />
-              <meshStandardMaterial map={congBSignTex} roughness={0.42} />
+              <meshBasicMaterial map={congBSignTex} toneMapped={false} />
             </mesh>
             <mesh position={[0, 5.25, -0.5]} rotation={[0, Math.PI, 0]}>
               <planeGeometry args={[10.6, 1.0]} />
-              <meshStandardMaterial map={congBSignTex} roughness={0.42} />
+              <meshBasicMaterial map={congBSignTex} toneMapped={false} />
             </mesh>
 
             {/* Circular HPUni Logo Medallion crowning the A-frame apex */}
@@ -268,11 +268,11 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
               </mesh>
               <mesh position={[0, 0, 0.19]}>
                 <circleGeometry args={[0.78, 20]} />
-                <meshStandardMaterial map={congBCrestTex} roughness={0.35} />
+                <meshBasicMaterial map={congBCrestTex} toneMapped={false} />
               </mesh>
               <mesh position={[0, 0, -0.19]} rotation={[0, Math.PI, 0]}>
                 <circleGeometry args={[0.78, 20]} />
-                <meshStandardMaterial map={congBCrestTex} roughness={0.35} />
+                <meshBasicMaterial map={congBCrestTex} toneMapped={false} />
               </mesh>
             </group>
 
@@ -340,7 +340,7 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
                 {[-5.8, 0, 5.8].map((bz, bi) => (
                   <mesh key={`bd-banner-${bi}`} position={[-0.08, 1.52, bz]} rotation={[0, -Math.PI / 2, 0]}>
                     <planeGeometry args={[4.8, 1.85]} />
-                    <meshStandardMaterial map={boulevardBannerTex} roughness={0.45} />
+                    <meshBasicMaterial map={boulevardBannerTex} toneMapped={false} />
                   </mesh>
                 ))}
               </group>
@@ -467,7 +467,7 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
         )}
         <mesh position={[0, 2.75, -1.86]} rotation={[0, Math.PI, 0]}>
           <planeGeometry args={[4.6, 0.62]} />
-          <meshStandardMaterial map={guardSignTex} roughness={0.45} />
+          <meshBasicMaterial map={guardSignTex} toneMapped={false} />
         </mesh>
         <BuildingSign code="BẢO VỆ" position={[3.16, 2.66, 0]} rotationY={Math.PI / 2} width={2.1} height={0.72} />
         <BuildingSign code="BẢO VỆ" position={[0, 2.1, 1.86]} rotationY={0} width={2.4} height={0.82} />

@@ -644,6 +644,7 @@ function RemotePlayerActor({
           map={nameplateTexture}
           transparent
           depthWrite={false}
+          toneMapped={false}
           sizeAttenuation
         />
       </sprite>
@@ -655,6 +656,7 @@ function RemotePlayerActor({
             map={emoteTexture}
             transparent
             depthWrite={false}
+            toneMapped={false}
             sizeAttenuation
           />
         </sprite>
@@ -672,6 +674,7 @@ function RemotePlayerActor({
             map={chatTexture}
             transparent
             depthWrite={false}
+            toneMapped={false}
             sizeAttenuation
           />
         </sprite>

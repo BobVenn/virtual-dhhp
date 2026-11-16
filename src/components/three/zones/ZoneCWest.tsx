@@ -77,11 +77,11 @@ export function ZoneCWest({ quality, gamePhase, playerPosRef }: ZoneProps) {
               </mesh>
               <mesh position={[0.16, 1.05, 0]} rotation={[0, Math.PI / 2, 0]}>
                 <planeGeometry args={[3.0, 1.15]} />
-                <meshStandardMaterial map={fitSignTex} roughness={0.45} />
+                <meshBasicMaterial map={fitSignTex} toneMapped={false} />
               </mesh>
               <mesh position={[-0.16, 1.05, 0]} rotation={[0, -Math.PI / 2, 0]}>
                 <planeGeometry args={[3.0, 1.15]} />
-                <meshStandardMaterial map={fitSignTex} roughness={0.45} />
+                <meshBasicMaterial map={fitSignTex} toneMapped={false} />
               </mesh>
             </group>
 

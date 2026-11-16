@@ -529,11 +529,11 @@ export function OutdoorFitnessZone({
           </mesh>
           <mesh position={[0, 1.08, 0.035]}>
             <planeGeometry args={[1.3, 0.36]} />
-            <meshStandardMaterial map={signTex} roughness={0.45} />
+            <meshBasicMaterial map={signTex} toneMapped={false} />
           </mesh>
           <mesh position={[0, 1.08, -0.035]} rotation={[0, Math.PI, 0]}>
             <planeGeometry args={[1.3, 0.36]} />
-            <meshStandardMaterial map={signTex} roughness={0.45} />
+            <meshBasicMaterial map={signTex} toneMapped={false} />
           </mesh>
         </group>
       )}

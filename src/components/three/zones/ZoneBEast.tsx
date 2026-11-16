@@ -279,7 +279,7 @@ function GdqpCompound({
               </mesh>
               <mesh position={[33.24, 1.48, -40.5]} rotation={[0, -Math.PI / 2, 0]}>
                 <planeGeometry args={[4.4, 2.15]} />
-                <meshStandardMaterial map={plaqueTex} roughness={0.42} />
+                <meshBasicMaterial map={plaqueTex} toneMapped={false} />
               </mesh>
               {[-38.0, -31.8, -29.2].map((gz, i) => (
                 <mesh key={`gcol-${i}`} position={[33.5, 1.9, gz]} material={mats.stuccoCream} castShadow={castShad}>
@@ -291,11 +291,11 @@ function GdqpCompound({
               </mesh>
               <mesh position={[33.14, 3.56, -33.6]} rotation={[0, -Math.PI / 2, 0]}>
                 <planeGeometry args={[9.0, 0.88]} />
-                <meshStandardMaterial map={bannerTex} roughness={0.48} />
+                <meshBasicMaterial map={bannerTex} toneMapped={false} />
               </mesh>
               <mesh position={[33.86, 3.56, -33.6]} rotation={[0, Math.PI / 2, 0]}>
                 <planeGeometry args={[9.0, 0.88]} />
-                <meshStandardMaterial map={bannerTex} roughness={0.48} />
+                <meshBasicMaterial map={bannerTex} toneMapped={false} />
               </mesh>
               <PitchedHippedRoof
                 width={3.4}
@@ -330,11 +330,11 @@ function GdqpCompound({
               </mesh>
               <mesh position={[-0.26, 3.55, 0]} rotation={[0, -Math.PI / 2, 0]}>
                 <planeGeometry args={[4.8, 0.68]} />
-                <meshStandardMaterial map={sideGateTex} roughness={0.44} />
+                <meshBasicMaterial map={sideGateTex} toneMapped={false} />
               </mesh>
               <mesh position={[0.26, 3.55, 0]} rotation={[0, Math.PI / 2, 0]}>
                 <planeGeometry args={[4.8, 0.68]} />
-                <meshStandardMaterial map={sideGateTex} roughness={0.44} />
+                <meshBasicMaterial map={sideGateTex} toneMapped={false} />
               </mesh>
               <mesh position={[0.9, 0.95, 2.1]} rotation={[0, 1.35, 0]} material={mats.greenIron} castShadow={castShad}>
                 <boxGeometry args={[0.1, 1.85, 1.8]} />
@@ -382,7 +382,7 @@ function GdqpCompound({
                 </mesh>
                 <mesh position={[0.48, 2.42, 0]} rotation={[0, Math.PI / 2, 0]}>
                   <planeGeometry args={[3.4, 0.48]} />
-                  <meshStandardMaterial map={rackBannerTex} roughness={0.45} />
+                  <meshBasicMaterial map={rackBannerTex} toneMapped={false} />
                 </mesh>
                 {[-4.4, -3.3, -2.2, -1.1, 1.1, 2.2, 3.3, 4.4].map((uz, ui) => (
                   <mesh key={`u-${ui}`} position={[0, 2.08, uz]} material={uniformMat} castShadow={castShad}>

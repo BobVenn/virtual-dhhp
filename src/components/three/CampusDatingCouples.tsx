@@ -565,6 +565,7 @@ function DatingCoupleActor({
           map={shared.heartTex}
           transparent
           depthWrite={false}
+          toneMapped={false}
         />
       </sprite>
 
@@ -578,6 +579,7 @@ function DatingCoupleActor({
           map={activeTexture}
           transparent
           depthWrite={false}
+          toneMapped={false}
         />
       </sprite>
     </group>

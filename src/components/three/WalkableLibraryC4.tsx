@@ -525,7 +525,7 @@ function LibraryFurnishedInterior({
           </mesh>
           <mesh position={[2.14, 0.7, 0]} rotation={[0, Math.PI / 2, 0]}>
             <planeGeometry args={[2.6, 0.55]} />
-            <meshStandardMaterial map={infoDeskTex} roughness={0.42} />
+            <meshBasicMaterial map={infoDeskTex} toneMapped={false} />
           </mesh>
           {/* Librarian Desk Computer & Stack of Returned Books on Countertop */}
           <mesh position={[0.45, 1.24, 0.28]} rotation={[0, -0.2, 0]} material={LIB_MONITOR}>
@@ -546,7 +546,7 @@ function LibraryFurnishedInterior({
               rotation={[0, labIdx === 0 ? 0 : Math.PI, 0]}
             >
               <planeGeometry args={[2.6, 0.42]} />
-              <meshStandardMaterial map={labIdx === 0 ? lab1Tex : lab2Tex} roughness={0.45} />
+              <meshBasicMaterial map={labIdx === 0 ? lab1Tex : lab2Tex} toneMapped={false} />
             </mesh>
             {[-1.6, 0.8].map((dx, di) => (
               <group key={`comp-row-${di}`} position={[dx, 0, 0]}>
@@ -572,7 +572,7 @@ function LibraryFurnishedInterior({
         <group key={`mgr-furn-${fIdx}`} position={[-5.2, WORLD_PLINTH_H + fIdx * WORLD_FLOOR_H, 2.8]}>
           <mesh position={[1.15, 2.35, 0]} rotation={[0, Math.PI / 2, 0]}>
             <planeGeometry args={[2.1, 0.36]} />
-            <meshStandardMaterial map={managerTex} roughness={0.45} />
+            <meshBasicMaterial map={managerTex} toneMapped={false} />
           </mesh>
           <mesh position={[-0.2, 0.4, 0]} material={LIB_DESK_WOOD}>
             <boxGeometry args={[0.85, 0.72, 1.35]} />

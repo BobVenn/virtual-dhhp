@@ -1129,6 +1129,7 @@ export function StudentCharacter({
             map={localEmoteTexture}
             transparent
             depthWrite={false}
+            toneMapped={false}
             sizeAttenuation
           />
         </sprite>
@@ -1141,6 +1142,7 @@ export function StudentCharacter({
             map={localChatTexture}
             transparent
             depthWrite={false}
+            toneMapped={false}
             sizeAttenuation
           />
         </sprite>
