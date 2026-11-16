@@ -9,7 +9,8 @@ export interface PBRMapSet {
 
 const mapSetCache = new Map<string, PBRMapSet>();
 const singleTexCache = new Map<string, THREE.CanvasTexture>();
-let currentMaxAnisotropy = 16;
+const tiledTexCache = new Map<string, THREE.CanvasTexture>();
+let currentMaxAnisotropy = 8;
 let signFontsReady = false;
 const pendingSignRedraws: Array<() => void> = [];
 
@@ -32,7 +33,7 @@ function finalizeSignCanvasTexture(
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = currentMaxAnisotropy;
+  tex.anisotropy = Math.min(8, currentMaxAnisotropy);
   tex.needsUpdate = true;
 
   if (!signFontsReady) {
@@ -63,8 +64,12 @@ function drawCrispText(
   ctx.fillText(text, x, y, maxWidth);
 }
 
+export function getEffectiveAnisotropy(): number {
+  return Math.min(8, currentMaxAnisotropy);
+}
+
 export function configureRendererAnisotropy(maxAniso: number) {
-  currentMaxAnisotropy = Math.max(1, maxAniso);
+  currentMaxAnisotropy = Math.min(8, Math.max(1, maxAniso));
   const apply = (tex?: THREE.Texture) => {
     if (!tex) return;
     tex.anisotropy = currentMaxAnisotropy;
@@ -76,16 +81,16 @@ export function configureRendererAnisotropy(maxAniso: number) {
     apply(set.roughnessMap);
   });
   singleTexCache.forEach((tex) => apply(tex));
+  tiledTexCache.forEach((tex) => apply(tex));
 }
 
-function getAnisoForQuality(quality: QualityPreset): number {
-  if (quality === 'low') return Math.min(4, currentMaxAnisotropy);
+function getAnisoForQuality(_quality: QualityPreset): number {
   return Math.min(8, currentMaxAnisotropy);
 }
 
 function getResForQuality(quality: QualityPreset, hero = false): number {
-  if (quality === 'low') return 256;
-  if (quality === 'high') return 512;
+  if (quality === 'low') return 512;
+  if (quality === 'high') return hero ? 1024 : 512;
   return hero ? 1024 : 512;
 }
 
@@ -144,6 +149,49 @@ function finalizeTexture(
   return tex;
 }
 
+/**
+ * Creates/returns a cached repeat-adjusted clone sharing the same GPU image source
+ * so each world road, plaza, and courtyard gets sharp 1:1 metric detail with zero extra VRAM.
+ */
+export function getTiledTexture(
+  baseTex: THREE.CanvasTexture,
+  cacheKey: string,
+  repeatX: number,
+  repeatY: number
+): THREE.CanvasTexture {
+  const fullKey = `${cacheKey}|${repeatX.toFixed(2)}x${repeatY.toFixed(2)}`;
+  const existing = tiledTexCache.get(fullKey);
+  if (existing) return existing;
+
+  const clone = baseTex.clone();
+  clone.wrapS = THREE.RepeatWrapping;
+  clone.wrapT = THREE.RepeatWrapping;
+  clone.repeat.set(repeatX, repeatY);
+  clone.anisotropy = Math.min(8, currentMaxAnisotropy);
+  clone.minFilter = THREE.LinearMipmapLinearFilter;
+  clone.magFilter = THREE.LinearFilter;
+  clone.needsUpdate = true;
+  tiledTexCache.set(fullKey, clone);
+  return clone;
+}
+
+export function getTiledPBRMaps(
+  baseSet: PBRMapSet,
+  cacheKey: string,
+  repeatX: number,
+  repeatY: number
+): PBRMapSet {
+  return {
+    map: getTiledTexture(baseSet.map, `${cacheKey}-c`, repeatX, repeatY),
+    bumpMap: baseSet.bumpMap
+      ? getTiledTexture(baseSet.bumpMap, `${cacheKey}-b`, repeatX, repeatY)
+      : undefined,
+    roughnessMap: baseSet.roughnessMap
+      ? getTiledTexture(baseSet.roughnessMap, `${cacheKey}-r`, repeatX, repeatY)
+      : undefined,
+  };
+}
+
 // Fast tileable 256x256 mineral noise pattern for crisp 2K/4K architectural textures
 function createNoiseTile(
   seed: number,
@@ -174,30 +222,50 @@ export function getPBRAsphaltMaps(quality: QualityPreset): PBRMapSet {
   const size = getResForQuality(quality, true);
   const [cColor, ctxC] = makeCanvas(size, size);
 
-  const grain = createNoiseTile(101, [74, 80, 88], 30);
+  const grain = createNoiseTile(101, [68, 74, 82], 34);
   const pat = ctxC.createPattern(grain, 'repeat')!;
   ctxC.fillStyle = pat;
   ctxC.fillRect(0, 0, size, size);
 
-  // Subtle asphalt aggregate speckles & wear streaks
+  // Crisp crushed mineral aggregate speckles & tarmac grit
   const rand = seededRand(202);
-  const count = isLow ? 900 : quality === 'high' ? 4500 : 8000;
+  const count = isLow ? 2200 : quality === 'high' ? 7500 : 12000;
   for (let i = 0; i < count; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const r = 1 + rand() * (size / 512);
-    const bright = rand() > 0.5;
-    ctxC.fillStyle = bright ? 'rgba(210,215,222,0.12)' : 'rgba(20,24,28,0.18)';
+    const r = Math.max(1, 0.9 + rand() * (size / 380));
+    const tone = rand();
+    ctxC.fillStyle =
+      tone > 0.62
+        ? 'rgba(205, 212, 222, 0.16)'
+        : tone > 0.25
+        ? 'rgba(28, 32, 38, 0.22)'
+        : 'rgba(130, 138, 148, 0.14)';
     ctxC.fillRect(x, y, r, r);
   }
 
-  // Subtle longitudinal tire wear gradient
+  // Subtle weathered hairline road seams & longitudinal surface texture
+  ctxC.strokeStyle = 'rgba(22, 26, 32, 0.22)';
+  ctxC.lineWidth = Math.max(1, size / 512);
+  for (let i = 0; i < 6; i++) {
+    let cx = rand() * size;
+    let cy = rand() * size;
+    ctxC.beginPath();
+    ctxC.moveTo(cx, cy);
+    for (let s = 0; s < 5; s++) {
+      cx += (rand() - 0.5) * (size * 0.14);
+      cy += rand() * (size * 0.16);
+      ctxC.lineTo(cx, cy);
+    }
+    ctxC.stroke();
+  }
+
   const wear = ctxC.createLinearGradient(0, 0, size, 0);
-  wear.addColorStop(0, 'rgba(0,0,0,0.08)');
-  wear.addColorStop(0.25, 'rgba(255,255,255,0.03)');
+  wear.addColorStop(0, 'rgba(0,0,0,0.09)');
+  wear.addColorStop(0.28, 'rgba(255,255,255,0.04)');
   wear.addColorStop(0.5, 'rgba(0,0,0,0.04)');
-  wear.addColorStop(0.75, 'rgba(255,255,255,0.03)');
-  wear.addColorStop(1, 'rgba(0,0,0,0.08)');
+  wear.addColorStop(0.72, 'rgba(255,255,255,0.04)');
+  wear.addColorStop(1, 'rgba(0,0,0,0.09)');
   ctxC.fillStyle = wear;
   ctxC.fillRect(0, 0, size, size);
 
@@ -206,11 +274,11 @@ export function getPBRAsphaltMaps(quality: QualityPreset): PBRMapSet {
   if (!isLow) {
     const [cBump, ctxB] = makeCanvas(size, size);
     const [cRough, ctxR] = makeCanvas(size, size);
-    const bumpTile = createNoiseTile(103, [128, 128, 128], 65);
+    const bumpTile = createNoiseTile(103, [128, 128, 128], 82);
     ctxB.fillStyle = ctxB.createPattern(bumpTile, 'repeat')!;
     ctxB.fillRect(0, 0, size, size);
 
-    const roughTile = createNoiseTile(104, [218, 218, 218], 24);
+    const roughTile = createNoiseTile(104, [215, 215, 215], 34);
     ctxR.fillStyle = ctxR.createPattern(roughTile, 'repeat')!;
     ctxR.fillRect(0, 0, size, size);
 
@@ -238,41 +306,59 @@ export function getPBRPavingMaps(quality: QualityPreset): PBRMapSet {
   const pairB = isLow ? null : makeCanvas(size, size);
   const pairR = isLow ? null : makeCanvas(size, size);
 
-  const tileNoise = createNoiseTile(301, [196, 189, 176], 18);
-  ctxC.fillStyle = ctxC.createPattern(tileNoise, 'repeat')!;
+  // Dark gray mortar grout base so every tile joint is sharp
+  ctxC.fillStyle = '#5a5853';
   ctxC.fillRect(0, 0, size, size);
 
   if (pairB && pairR) {
-    pairB[1].fillStyle = '#c8c8c8';
+    pairB[1].fillStyle = '#2c2c2c';
     pairB[1].fillRect(0, 0, size, size);
-    pairR[1].fillStyle = '#d8d8d8';
+    pairR[1].fillStyle = '#ececec';
     pairR[1].fillRect(0, 0, size, size);
   }
 
-  const grid = 8;
+  const tileGrain = createNoiseTile(301, [196, 192, 184], 24);
+  const grainPat = ctxC.createPattern(tileGrain, 'repeat')!;
+
+  const grid = 6;
   const cell = size / grid;
+  const grout = Math.max(3, size / 140);
   const rand = seededRand(309);
+
   for (let row = 0; row < grid; row++) {
-    for (let col = 0; col < grid; col++) {
+    for (let col = -1; col <= grid; col++) {
       const offset = (row % 2) * (cell * 0.5);
-      const x = (col * cell + offset) % size;
+      const x = col * cell + offset;
       const y = row * cell;
-      const shade = Math.floor((rand() - 0.5) * 18);
-      ctxC.fillStyle = `rgba(${198 + shade}, ${190 + shade}, ${176 + shade}, 0.42)`;
-      ctxC.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+      const shade = Math.floor((rand() - 0.5) * 20);
 
-      ctxC.strokeStyle = 'rgba(72, 68, 60, 0.55)';
-      ctxC.lineWidth = Math.max(2, size / 256);
-      ctxC.strokeRect(x, y, cell, cell);
+      // Textured stone body inside grout
+      ctxC.save();
+      ctxC.beginPath();
+      ctxC.rect(x + grout, y + grout, cell - grout * 2, cell - grout * 2);
+      ctxC.clip();
+      ctxC.fillStyle = grainPat;
+      ctxC.fillRect(x, y, cell, cell);
+      ctxC.fillStyle = `rgba(${198 + shade}, ${194 + shade}, ${186 + shade}, 0.52)`;
+      ctxC.fillRect(x + grout, y + grout, cell - grout * 2, cell - grout * 2);
 
-      const rVal = 195 + Math.floor(rand() * 35);
+      // Crisp chamfer top/left highlight & bottom/right edge shadow for depth
+      ctxC.fillStyle = 'rgba(255, 255, 255, 0.24)';
+      ctxC.fillRect(x + grout, y + grout, cell - grout * 2, Math.max(2, grout * 0.8));
+      ctxC.fillRect(x + grout, y + grout, Math.max(2, grout * 0.8), cell - grout * 2);
+      ctxC.fillStyle = 'rgba(30, 32, 36, 0.22)';
+      ctxC.fillRect(x + grout, y + cell - grout * 1.8, cell - grout * 2, Math.max(2, grout * 0.8));
+      ctxC.restore();
+
+      const rVal = 192 + Math.floor(rand() * 32);
       if (pairB && pairR) {
-        pairB[1].strokeStyle = '#383838';
-        pairB[1].lineWidth = Math.max(2, size / 220);
-        pairB[1].strokeRect(x, y, cell, cell);
+        pairB[1].fillStyle = '#d4d4d4';
+        pairB[1].fillRect(x + grout, y + grout, cell - grout * 2, cell - grout * 2);
+        pairB[1].fillStyle = '#efefef';
+        pairB[1].fillRect(x + grout, y + grout, cell - grout * 2, Math.max(2, grout * 0.7));
 
         pairR[1].fillStyle = `rgb(${rVal},${rVal},${rVal})`;
-        pairR[1].fillRect(x + 2, y + 2, cell - 4, cell - 4);
+        pairR[1].fillRect(x + grout, y + grout, cell - grout * 2, cell - grout * 2);
       }
     }
   }
@@ -281,6 +367,80 @@ export function getPBRPavingMaps(quality: QualityPreset): PBRMapSet {
     map: finalizeTexture(cColor, true, quality, 6, 6),
     bumpMap: pairB ? finalizeTexture(pairB[0], false, quality, 6, 6) : undefined,
     roughnessMap: pairR ? finalizeTexture(pairR[0], false, quality, 6, 6) : undefined,
+  };
+  mapSetCache.set(key, set);
+  return set;
+}
+
+export function getPBRTerracottaBrickMaps(quality: QualityPreset): PBRMapSet {
+  const key = `terracotta-yard-${quality}`;
+  const cached = mapSetCache.get(key);
+  if (cached) return cached;
+
+  const isLow = quality === 'low';
+  const size = getResForQuality(quality, true);
+  const [cColor, ctxC] = makeCanvas(size, size);
+  const pairB = isLow ? null : makeCanvas(size, size);
+  const pairR = isLow ? null : makeCanvas(size, size);
+
+  // Dark gray-brown courtyard mortar grout so terracotta bricks stand out crisply
+  ctxC.fillStyle = '#4e423d';
+  ctxC.fillRect(0, 0, size, size);
+
+  if (pairB && pairR) {
+    pairB[1].fillStyle = '#242424';
+    pairB[1].fillRect(0, 0, size, size);
+    pairR[1].fillStyle = '#e8e8e8';
+    pairR[1].fillRect(0, 0, size, size);
+  }
+
+  const clayGrain = createNoiseTile(351, [176, 86, 62], 24);
+  const clayPat = ctxC.createPattern(clayGrain, 'repeat')!;
+
+  const rows = 8;
+  const cols = 4;
+  const rowH = size / rows;
+  const colW = size / cols;
+  const grout = Math.max(3, size / 145);
+  const rand = seededRand(361);
+
+  for (let r = 0; r < rows; r++) {
+    const offset = (r % 2) * (colW * 0.5);
+    for (let c = -1; c <= cols; c++) {
+      const x = c * colW + offset;
+      const y = r * rowH;
+      const delta = Math.floor((rand() - 0.5) * 26);
+
+      ctxC.save();
+      ctxC.beginPath();
+      ctxC.rect(x + grout, y + grout, colW - grout * 2, rowH - grout * 2);
+      ctxC.clip();
+      ctxC.fillStyle = clayPat;
+      ctxC.fillRect(x, y, colW, rowH);
+      ctxC.fillStyle = `rgba(${176 + delta}, ${84 + Math.floor(delta * 0.5)}, ${58 + Math.floor(delta * 0.4)}, 0.58)`;
+      ctxC.fillRect(x + grout, y + grout, colW - grout * 2, rowH - grout * 2);
+
+      // Subtle beveled clay brick top/bottom highlights
+      ctxC.fillStyle = 'rgba(255, 224, 196, 0.16)';
+      ctxC.fillRect(x + grout, y + grout, colW - grout * 2, Math.max(2, grout * 0.7));
+      ctxC.fillStyle = 'rgba(35, 14, 10, 0.22)';
+      ctxC.fillRect(x + grout, y + rowH - grout * 1.7, colW - grout * 2, Math.max(2, grout * 0.7));
+      ctxC.restore();
+
+      const rVal = 188 + Math.floor(rand() * 34);
+      if (pairB && pairR) {
+        pairB[1].fillStyle = '#d6d6d6';
+        pairB[1].fillRect(x + grout, y + grout, colW - grout * 2, rowH - grout * 2);
+        pairR[1].fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+        pairR[1].fillRect(x + grout, y + grout, colW - grout * 2, rowH - grout * 2);
+      }
+    }
+  }
+
+  const set: PBRMapSet = {
+    map: finalizeTexture(cColor, true, quality, 12, 9),
+    bumpMap: pairB ? finalizeTexture(pairB[0], false, quality, 12, 9) : undefined,
+    roughnessMap: pairR ? finalizeTexture(pairR[0], false, quality, 12, 9) : undefined,
   };
   mapSetCache.set(key, set);
   return set;
@@ -454,13 +614,30 @@ export function getPBRStuccoMaps(quality: QualityPreset, tintHex: string): PBRMa
     Math.round(col.b * 255),
   ];
 
-  const tile = createNoiseTile(601, baseRgb, 12);
+  // Crisp architectural sand-plaster grain with warm mineral depth
+  const tile = createNoiseTile(601, baseRgb, 18);
   ctxC.fillStyle = ctxC.createPattern(tile, 'repeat')!;
   ctxC.fillRect(0, 0, size, size);
 
-  // Subtle architectural panel joints & weather streak
-  ctxC.strokeStyle = 'rgba(40,36,30,0.08)';
-  ctxC.lineWidth = Math.max(1, size / 256);
+  const rand = seededRand(611);
+  const mottles = isLow ? 70 : 180;
+  for (let i = 0; i < mottles; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const rad = (size / 20) * (0.5 + rand() * 1.1);
+    const g = ctxC.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(
+      0,
+      rand() > 0.45 ? 'rgba(56, 48, 38, 0.055)' : 'rgba(255, 255, 255, 0.055)'
+    );
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctxC.fillStyle = g;
+    ctxC.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+
+  // Fine architectural mortar reveal joints (crisp plaster block seams)
+  ctxC.strokeStyle = 'rgba(42, 36, 28, 0.11)';
+  ctxC.lineWidth = Math.max(1.5, size / 240);
   for (let i = 1; i < 4; i++) {
     const p = (size / 4) * i;
     ctxC.beginPath();
@@ -472,14 +649,23 @@ export function getPBRStuccoMaps(quality: QualityPreset, tintHex: string): PBRMa
   let bumpMap: THREE.CanvasTexture | undefined;
   if (!isLow) {
     const [cBump, ctxB] = makeCanvas(size, size);
-    const bTile = createNoiseTile(602, [128, 128, 128], 32);
+    const bTile = createNoiseTile(602, [128, 128, 128], 46);
     ctxB.fillStyle = ctxB.createPattern(bTile, 'repeat')!;
     ctxB.fillRect(0, 0, size, size);
-    bumpMap = finalizeTexture(cBump, false, quality, 2, 2);
+    ctxB.strokeStyle = '#525252';
+    ctxB.lineWidth = Math.max(1.5, size / 240);
+    for (let i = 1; i < 4; i++) {
+      const p = (size / 4) * i;
+      ctxB.beginPath();
+      ctxB.moveTo(0, p);
+      ctxB.lineTo(size, p);
+      ctxB.stroke();
+    }
+    bumpMap = finalizeTexture(cBump, false, quality, 3, 2);
   }
 
   const set: PBRMapSet = {
-    map: finalizeTexture(cColor, true, quality, 2, 2),
+    map: finalizeTexture(cColor, true, quality, 3, 2),
     bumpMap,
   };
   mapSetCache.set(key, set);
@@ -722,7 +908,7 @@ export function getSignTexture(
 
   const w = 1024;
   const h = 256;
-  const [canvas, ctx, runScaled] = makeScaledSignCanvas(w, h, 0.75);
+  const [canvas, ctx, runScaled] = makeScaledSignCanvas(w, h, 1.0);
 
   const render = () =>
     runScaled(() => {
@@ -774,7 +960,7 @@ export function getBuildingBadgeTexture(
   const isWide = code.length > 4 || Boolean(sublabel);
   const w = isWide ? 1536 : 1024;
   const h = 512;
-  const scale = compact ? 0.375 : 0.5;
+  const scale = compact ? 0.75 : 1.0;
   const [canvas, ctx, runScaled] = makeScaledSignCanvas(w, h, scale);
 
   const render = () =>
@@ -838,7 +1024,7 @@ export function getChalkboardTexture(subject: string, lines: string[]): THREE.Ca
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx, runScaled] = makeScaledSignCanvas(1024, 512, 0.625);
+  const [canvas, ctx, runScaled] = makeScaledSignCanvas(1024, 512, 0.85);
   const render = () =>
     runScaled(() => {
       const grad = ctx.createLinearGradient(0, 0, 1024, 512);
@@ -1367,7 +1553,7 @@ export function getA1CrownSignTexture(): THREE.CanvasTexture {
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx, runScaled] = makeScaledSignCanvas(2048, 256, 0.625);
+  const [canvas, ctx, runScaled] = makeScaledSignCanvas(2048, 256, 1.0);
   const render = () =>
     runScaled(() => {
       const bg = ctx.createLinearGradient(0, 0, 0, 256);
@@ -1415,7 +1601,7 @@ export function getA8WoodWallTexture(): THREE.CanvasTexture {
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx, runScaled] = makeScaledSignCanvas(1024, 1024, 0.625);
+  const [canvas, ctx, runScaled] = makeScaledSignCanvas(1024, 1024, 1.0);
   const render = () =>
     runScaled(() => {
       // Rich warm vertical teak wood-slat background (per photo image_d4e92cb8.png)
@@ -1501,7 +1687,7 @@ export function getA1WelcomeStandeeTexture(): THREE.CanvasTexture {
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx, runScaled] = makeScaledSignCanvas(1024, 640, 0.625);
+  const [canvas, ctx, runScaled] = makeScaledSignCanvas(1024, 640, 0.85);
   const render = () =>
     runScaled(() => {
     const sky = ctx.createLinearGradient(0, 0, 1024, 640);

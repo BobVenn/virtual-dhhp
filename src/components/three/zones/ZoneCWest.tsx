@@ -33,7 +33,7 @@ const ZONE_C_NORTH_IDS = new Set([
 
 export function ZoneCWest({ quality, gamePhase, playerPosRef }: ZoneProps) {
   const mats = useMemo(() => getCampusMaterials(quality), [quality]);
-  const castShad = quality !== 'low';
+  const castShad = true;
 
   const fitSignTex = useMemo(
     () => getSignTexture('I ♥ FIT', '#0f766e', '#ffffff', 'KHOA CNTT · ĐHHP'),

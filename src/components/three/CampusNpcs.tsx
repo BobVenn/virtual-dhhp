@@ -370,7 +370,7 @@ export function CampusNpcs({
   nearbyNpcId,
 }: CampusNpcsProps) {
   const shared = useMemo(() => createSharedResources(), []);
-  const castShad = quality === 'ultra';
+  const castShad = quality !== 'low';
 
   useEffect(() => {
     return () => {

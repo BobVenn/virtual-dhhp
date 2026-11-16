@@ -3,7 +3,7 @@ import { TV_CHANNELS } from '../data/interactables';
 
 const cachedTvTextures = new Map<number, THREE.CanvasTexture>();
 
-// Tiny 256x128 procedural canvas texture per channel (~128KB VRAM each, singleton cache)
+// 512x256 crisp procedural canvas texture per channel (singleton cache)
 export function getTvChannelTexture(channel: number, locationBadge = 'ĐH HẢI PHÒNG'): THREE.CanvasTexture {
   const ch = TV_CHANNELS[channel] ? channel : 1;
   const cacheKey = ch;
@@ -12,10 +12,11 @@ export function getTvChannelTexture(channel: number, locationBadge = 'ĐH HẢI 
 
   const info = TV_CHANNELS[ch];
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
+  canvas.width = 512;
+  canvas.height = 256;
   const ctx = (canvas.getContext('2d', { willReadFrequently: true }) ||
     canvas.getContext('2d'))!;
+  ctx.scale(2, 2);
 
   if (ch === 0) {
     // TV Off / Standby screen
@@ -84,8 +85,10 @@ export function getTvChannelTexture(channel: number, locationBadge = 'ĐH HẢI 
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   cachedTvTextures.set(cacheKey, tex);
   return tex;

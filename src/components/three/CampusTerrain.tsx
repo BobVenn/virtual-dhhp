@@ -6,6 +6,8 @@ import {
   getPBRAsphaltMaps,
   getPBRLawnMaps,
   getPBRPavingMaps,
+  getTiledPBRMaps,
+  PBRMapSet,
 } from '../../utils/textures';
 
 interface CampusTerrainProps {
@@ -101,7 +103,7 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
 
   const isLow = quality === 'low';
   const showFurniture = !isLow;
-  const receiveShad = !isLow;
+  const receiveShad = true;
 
   useLayoutEffect(() => {
     if (!poleRef.current || !armRef.current || !bulbRef.current) return;
@@ -155,13 +157,48 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
     benchBackRef.current.computeBoundingSphere();
   }, [showFurniture]);
 
-  const asphaltProps = {
-    map: asphaltMaps.map,
-    bumpMap: isLow ? undefined : asphaltMaps.bumpMap,
-    bumpScale: 0.025,
-    roughnessMap: isLow ? undefined : asphaltMaps.roughnessMap,
-    roughness: 0.88,
-    metalness: 0.04,
+  const makeAsphaltProps = (w: number, h: number) => {
+    const rx = Math.max(1, Math.round(w / 4.2));
+    const ry = Math.max(1, Math.round(h / 4.2));
+    const set: PBRMapSet = getTiledPBRMaps(asphaltMaps, `asph-${quality}`, rx, ry);
+    return {
+      map: set.map,
+      bumpMap: isLow ? undefined : set.bumpMap,
+      bumpScale: 0.032,
+      roughnessMap: isLow ? undefined : set.roughnessMap,
+      roughness: 0.9,
+      metalness: 0.03,
+      envMapIntensity: 0.35,
+    };
+  };
+
+  const makePavingProps = (w: number, h: number) => {
+    const rx = Math.max(1, Math.round(w / 2.4));
+    const ry = Math.max(1, Math.round(h / 2.4));
+    const set: PBRMapSet = getTiledPBRMaps(pavingMaps, `pav-${quality}`, rx, ry);
+    return {
+      map: set.map,
+      bumpMap: isLow ? undefined : set.bumpMap,
+      bumpScale: 0.042,
+      roughnessMap: isLow ? undefined : set.roughnessMap,
+      roughness: 0.88,
+      metalness: 0.02,
+      envMapIntensity: 0.36,
+    };
+  };
+
+  const makeLawnProps = (w: number, h: number) => {
+    const rx = Math.max(1, Math.round(w / 8));
+    const ry = Math.max(1, Math.round(h / 8));
+    const set: PBRMapSet = getTiledPBRMaps(lawnMaps, `lawn-${quality}`, rx, ry);
+    return {
+      map: set.map,
+      bumpMap: isLow ? undefined : set.bumpMap,
+      bumpScale: 0.04,
+      roughness: 0.94,
+      metalness: 0.0,
+      envMapIntensity: 0.32,
+    };
   };
 
   return (
@@ -169,13 +206,7 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
       {/* Expansive realistic campus grass */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[460, 520]} />
-        <meshStandardMaterial
-          map={lawnMaps.map}
-          bumpMap={isLow ? undefined : lawnMaps.bumpMap}
-          bumpScale={0.035}
-          roughness={0.94}
-          metalness={0.0}
-        />
+        <meshStandardMaterial {...makeLawnProps(460, 520)} />
       </mesh>
 
       {/* =========================================================
@@ -183,7 +214,7 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
       ========================================================= */}
       <mesh position={[10, 0.02, 120]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[260, 10.2]} />
-        <meshStandardMaterial {...asphaltProps} color="#8b929c" />
+        <meshStandardMaterial {...makeAsphaltProps(260, 10.2)} color="#989fa8" />
       </mesh>
       {/* Đường Phan Đăng Lưu dashed center lane markings */}
       {!isLow &&
@@ -195,19 +226,14 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
             receiveShadow={receiveShad}
           >
             <planeGeometry args={[3.0, 0.16]} />
-            <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
+            <meshStandardMaterial color="#e2e8f0" roughness={0.75} />
           </mesh>
         ))}
 
       {/* Sidewalk along Phan Đăng Lưu with stone pavers & concrete curb */}
       <mesh position={[17, 0.035, 114.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[192, 3.0]} />
-        <meshStandardMaterial
-          map={pavingMaps.map}
-          bumpMap={isLow ? undefined : pavingMaps.bumpMap}
-          bumpScale={0.025}
-          roughness={0.86}
-        />
+        <meshStandardMaterial {...makePavingProps(192, 3.0)} />
       </mesh>
       <mesh position={[17, 0.07, 115.9]} receiveShadow={receiveShad}>
         <boxGeometry args={[192, 0.14, 0.22]} />
@@ -233,24 +259,12 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
       {/* Vỉa hè phía Nam đường Phan Đăng Lưu (đối diện cổng trường) */}
       <mesh position={[10, 0.034, 127.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[230, 5.0]} />
-        <meshStandardMaterial
-          map={pavingMaps.map}
-          bumpMap={isLow ? undefined : pavingMaps.bumpMap}
-          bumpScale={0.028}
-          color="#cfc9bd"
-          roughness={0.86}
-        />
+        <meshStandardMaterial {...makePavingProps(230, 5.0)} color="#cfc9bd" />
       </mesh>
       {/* Sân vỉa hè lát gạch rộng khu vực Quán Bánh Đa Cua đối diện Cổng B */}
       <mesh position={[-16.0, 0.037, 130.4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[23.5, 10.6]} />
-        <meshStandardMaterial
-          map={pavingMaps.map}
-          bumpMap={isLow ? undefined : pavingMaps.bumpMap}
-          bumpScale={0.028}
-          color="#d5cfc3"
-          roughness={0.85}
-        />
+        <meshStandardMaterial {...makePavingProps(23.5, 10.6)} color="#d5cfc3" />
       </mesh>
       {/* Bó vỉa hè phía Nam */}
       <mesh position={[10, 0.04, 125.12]} receiveShadow={receiveShad}>
@@ -261,13 +275,13 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
       {/* Đường Đại Hồng Môn (West perimeter) */}
       <mesh position={[-76, 0.02, -4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[6.8, 256]} />
-        <meshStandardMaterial {...asphaltProps} color="#8f96a0" />
+        <meshStandardMaterial {...makeAsphaltProps(6.8, 256)} color="#9aa1aa" />
       </mesh>
 
       {/* Đường Khúc Trì (East perimeter shifted East for wider campus & expanded GDQP) */}
       <mesh position={[109, 0.02, 16]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[6.8, 212]} />
-        <meshStandardMaterial {...asphaltProps} color="#8f96a0" />
+        <meshStandardMaterial {...makeAsphaltProps(6.8, 212)} color="#9aa1aa" />
       </mesh>
 
       {/* =========================================================
@@ -276,9 +290,9 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
       {/* Trục đường chính (Cổng Chính x = -18 -> Sân vận động) */}
       <mesh position={[-18, 0.026, 36]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[9.2, 158]} />
-        <meshStandardMaterial {...asphaltProps} color="#a0a7b0" />
+        <meshStandardMaterial {...makeAsphaltProps(9.2, 158)} color="#a4abb5" />
       </mesh>
-      {/* Dải phân cách trồng cau cảnh giữa đại lộ Cổng Chính (image_56eafdd7.png) */}
+      {/* Dải phân cách trồng cau cảnh giữa đại lộ Cổng Chính */}
       {[91, 57, 19, -9].map((mz, idx) => (
         <group key={`median-${idx}`} position={[-18, 0, mz]}>
           <mesh position={[0, 0.08, 0]} receiveShadow={receiveShad}>
@@ -287,22 +301,16 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           </mesh>
           <mesh position={[0, 0.165, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
             <planeGeometry args={[0.85, 21.4]} />
-            <meshStandardMaterial map={lawnMaps.map} color="#8fb076" roughness={0.94} />
+            <meshStandardMaterial {...makeLawnProps(1, 21.4)} color="#8fb076" />
           </mesh>
         </group>
       ))}
-      {/* Quảng trường Thể thao lát đá sáng giữa Bể bơi (-33) và Nhà thi đấu Đa năng (+12) (image_aa78204e.png) */}
+      {/* Quảng trường Thể thao lát đá sáng giữa Bể bơi (-33) và Nhà thi đấu Đa năng (+12) */}
       <mesh position={[-11, 0.027, -43]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[32, 22]} />
-        <meshStandardMaterial
-          map={pavingMaps.map}
-          bumpMap={isLow ? undefined : pavingMaps.bumpMap}
-          bumpScale={0.02}
-          color="#ddd7cc"
-          roughness={0.86}
-        />
+        <meshStandardMaterial {...makePavingProps(32, 22)} color="#ddd7cc" />
       </mesh>
-      {/* Concrete curbs + West tiled stone sidewalk (per photo image_e8875b9c) + East palm lawn curb (per image_210f4ac8) */}
+      {/* Concrete curbs + West tiled stone sidewalk + East palm lawn curb */}
       {!isLow && (
         <>
           <mesh position={[-22.7, 0.06, 28]} receiveShadow={receiveShad}>
@@ -320,16 +328,16 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           {/* West stone-tiled sidewalk from Cổng Chính along tree-lined yard (z = 44..97 & 105.5..112.5) */}
           <mesh position={[-24.15, 0.028, 70.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
             <planeGeometry args={[2.7, 53.0]} />
-            <meshStandardMaterial map={pavingMaps.map} color="#cbc5b9" roughness={0.86} />
+            <meshStandardMaterial {...makePavingProps(2.7, 53.0)} color="#cbc5b9" />
           </mesh>
           <mesh position={[-24.15, 0.028, 109.0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
             <planeGeometry args={[2.7, 7.0]} />
-            <meshStandardMaterial map={pavingMaps.map} color="#cbc5b9" roughness={0.86} />
+            <meshStandardMaterial {...makePavingProps(2.7, 7.0)} color="#cbc5b9" />
           </mesh>
           {/* East green palm planting strip along main boulevard curb (z = 72..108) */}
           <mesh position={[-12.82, 0.032, 90.0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
             <planeGeometry args={[0.85, 36.0]} />
-            <meshStandardMaterial map={lawnMaps.map} color="#63964a" roughness={0.94} />
+            <meshStandardMaterial {...makeLawnProps(1, 36)} color="#63964a" />
           </mesh>
         </>
       )}
@@ -337,28 +345,28 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
       {/* Trục đường Đông-Trung tâm (x = 30) */}
       <mesh position={[30, 0.025, 14]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[5.8, 200]} />
-        <meshStandardMaterial {...asphaltProps} color="#9aa1ab" />
+        <meshStandardMaterial {...makeAsphaltProps(5.8, 200)} color="#a0a7b0" />
       </mesh>
 
-      {/* Sân nhựa rộng toàn cụm Khu A (A1–A9) & Lối vào Cổng A (x = 56.0) đồng bộ vệ tinh image_d1b7e544 */}
+      {/* Sân nhựa rộng toàn cụm Khu A (A1–A9) & Lối vào Cổng A (x = 56.0) */}
       <mesh position={[58.5, 0.0245, 86.2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[50.2, 55.2]} />
-        <meshStandardMaterial {...asphaltProps} color="#a3aab4" />
+        <meshStandardMaterial {...makeAsphaltProps(50.2, 55.2)} color="#a6adb7" />
       </mesh>
       <mesh position={[56.0, 0.026, 113.8]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[9.2, 5.6]} />
-        <meshStandardMaterial {...asphaltProps} color="#9fa6b0" />
+        <meshStandardMaterial {...makeAsphaltProps(9.2, 5.6)} color="#a2a9b3" />
       </mesh>
       {/* Đường nội bộ phía Bắc Khu A nối từ trục Đông (x = 30) qua A9/Nhà xe ra đường Khúc Trì (x = 109) */}
       <mesh position={[69.5, 0.025, 57.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[79.0, 4.4]} />
-        <meshStandardMaterial {...asphaltProps} color="#9aa1ab" />
+        <meshStandardMaterial {...makeAsphaltProps(79.0, 4.4)} color="#a0a7b0" />
       </mesh>
 
       {/* Trục đường Tây Khu C (nối thẳng từ Cổng C x = -63.5 qua Trạm lấy vé xe vào Nhà xe C1 & lên Bắc) */}
       <mesh position={[-63.5, 0.025, 109.2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[6.8, 13.6]} />
-        <meshStandardMaterial {...asphaltProps} color="#9fa6b0" />
+        <meshStandardMaterial {...makeAsphaltProps(6.8, 13.6)} color="#a2a9b3" />
       </mesh>
       {!isLow &&
         [-64.95, -62.05].map((lx, i) => (
@@ -370,22 +378,22 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
       {/* Nền nhựa khu để xe C1 ([-70.5, 95]) nối thông vào Trục Tây Khu C */}
       <mesh position={[-70.5, 0.0245, 95]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[9.4, 20.4]} />
-        <meshStandardMaterial {...asphaltProps} color="#929aa4" />
+        <meshStandardMaterial {...makeAsphaltProps(9.4, 20.4)} color="#989fa9" />
       </mesh>
       <mesh position={[-63.5, 0.024, 42]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[4.4, 136]} />
-        <meshStandardMaterial {...asphaltProps} color="#989fa9" />
+        <meshStandardMaterial {...makeAsphaltProps(4.4, 136)} color="#9da4ae" />
       </mesh>
 
       {/* Đường ngang nội bộ Khu C – Khu B (tới trục x = 30) */}
       <mesh position={[-21.5, 0.023, 66.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[103, 4.8]} />
-        <meshStandardMaterial {...asphaltProps} color="#9ba2ac" />
+        <meshStandardMaterial {...makeAsphaltProps(103, 4.8)} color="#a0a7b0" />
       </mesh>
-      {/* Lối đi rộng lát nhựa giữa Nhà B7 (z=73.4) với cụm B8–B9 (z=56.0) theo image_b736f7f0.png */}
+      {/* Lối đi rộng lát nhựa giữa Nhà B7 (z=73.4) với cụm B8–B9 (z=56.0) */}
       <mesh position={[6.5, 0.025, 66.2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[42, 11.6]} />
-        <meshStandardMaterial {...asphaltProps} color="#9ea5af" />
+        <meshStandardMaterial {...makeAsphaltProps(42, 11.6)} color="#a2a9b3" />
       </mesh>
       {!isLow &&
         [60.4, 72.0].map((cz, i) => (
@@ -397,32 +405,31 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
       {/* Nhánh đường ngang Khu C (nam Thư viện C4) */}
       <mesh position={[-41, 0.023, 41.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[46, 4.8]} />
-        <meshStandardMaterial {...asphaltProps} color="#9ba2ac" />
+        <meshStandardMaterial {...makeAsphaltProps(46, 4.8)} color="#a0a7b0" />
       </mesh>
       {/* Nhánh đường ngang giữa B8-B10 và Vườn Sinh Nông (bắc Căng tin B8) */}
       <mesh position={[16, 0.023, 20.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[72, 4.6]} />
-        <meshStandardMaterial {...asphaltProps} color="#9ba2ac" />
+        <meshStandardMaterial {...makeAsphaltProps(72, 4.6)} color="#a0a7b0" />
       </mesh>
       {/* Đường ngang dẫn thẳng qua Cổng Chính Trung tâm GDQP-AN (x=-60..+65, z=-34) */}
       <mesh position={[2, 0.026, -34]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[128, 5.4]} />
-        <meshStandardMaterial {...asphaltProps} color="#9ea5af" />
+        <meshStandardMaterial {...makeAsphaltProps(128, 5.4)} color="#a2a9b3" />
       </mesh>
       {/* Đường dẫn vào Cổng Phụ bên cạnh Nhà ăn 2 tầng GDQP (x=30..53, z=-75) */}
       <mesh position={[41.5, 0.026, -75]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[23, 4.8]} />
-        <meshStandardMaterial {...asphaltProps} color="#9ea5af" />
+        <meshStandardMaterial {...makeAsphaltProps(23, 4.8)} color="#a2a9b3" />
       </mesh>
       <mesh position={[-12, 0.023, -89]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[124, 4.8]} />
-        <meshStandardMaterial {...asphaltProps} color="#9ba2ac" />
+        <meshStandardMaterial {...makeAsphaltProps(124, 4.8)} color="#a0a7b0" />
       </mesh>
 
       {/* =========================================================
           KHU C: KHU ĐỂ XE (SAU PHÒNG BẢO VỆ), SÂN GẠCH C3, SÂN THỂ THAO CỎ XANH & SÂN BÊ TÔNG C5
       ========================================================= */}
-      {/* Nửa Trái/Tây phía Bắc: Bãi đất trống (z = 73..83.8); Phía Nam (z = 83.8..95.6): Vườn cỏ & Sân gạch bàn ghế mái kính trước C1–C2 */}
       <mesh position={[-39.875, 0.025, 78.4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[10.75, 10.8]} />
         <meshStandardMaterial
@@ -435,22 +442,16 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
       </mesh>
       <mesh position={[-41.5, 0.026, 89.7]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[12.8, 11.8]} />
-        <meshStandardMaterial map={lawnMaps.map} color="#538b3f" roughness={0.93} />
+        <meshStandardMaterial {...makeLawnProps(12.8, 11.8)} color="#68984f" />
       </mesh>
       <mesh position={[-41.5, 0.032, 89.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[5.4, 10.8]} />
-        <meshStandardMaterial
-          map={pavingMaps.map}
-          bumpMap={isLow ? undefined : pavingMaps.bumpMap}
-          bumpScale={0.025}
-          color="#d5cfc4"
-          roughness={0.85}
-        />
+        <meshStandardMaterial {...makePavingProps(5.4, 10.8)} color="#d5cfc4" />
       </mesh>
       <group position={[-29.125, 0, 83.6]}>
         <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
           <planeGeometry args={[10.75, 21.2]} />
-          <meshStandardMaterial {...asphaltProps} color="#8f97a1" />
+          <meshStandardMaterial {...makeAsphaltProps(10.75, 21.2)} color="#969ea8" />
         </mesh>
         {/* Car bay stripes in North-West corner of parking half */}
         {[-8.8, -6.4].map((pz, i) => (
@@ -476,21 +477,19 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
       <group position={[-36.5, 0, 100.5]}>
         <mesh position={[0, 0.024, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
           <planeGeometry args={[23, 13.5]} />
-          <meshStandardMaterial {...asphaltProps} color="#949ca6" />
+          <meshStandardMaterial {...makeAsphaltProps(23, 13.5)} color="#9aa2ac" />
         </mesh>
         {/* Driveway apron connecting Central Avenue (x = -22.6) straight through Ticket Gate (x = -28.2, z = 101.5) */}
         <mesh position={[12.8, 0.025, 1.0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
           <planeGeometry args={[6.2, 9.2]} />
-          <meshStandardMaterial {...asphaltProps} color="#969ea8" />
+          <meshStandardMaterial {...makeAsphaltProps(6.2, 9.2)} color="#9ca4ae" />
         </mesh>
-        {/* Entry & Exit East-West lane guide lines leading through ticket checkpoint (z = 101.5 -> local z = +1.0) */}
         {[-2.2, 2.2].map((lx, i) => (
           <mesh key={`gate-lane-${i}`} position={[9.2, 0.032, 1.0 + lx]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[10.5, 0.16]} />
             <meshStandardMaterial color="#facc15" roughness={0.7} />
           </mesh>
         ))}
-        {/* Crisp white car parking bay markings in South-West apron */}
         {[-8.5, -5.5].map((px, i) => (
           <mesh key={`pk-line-${i}`} position={[px, 0.032, 3.0]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[0.14, 4.4]} />
@@ -501,29 +500,18 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
 
       <mesh position={[-50.5, 0.032, 52]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[9.2, 22]} />
-        <meshStandardMaterial
-          map={pavingMaps.map}
-          bumpMap={isLow ? undefined : pavingMaps.bumpMap}
-          bumpScale={0.025}
-          roughness={0.86}
-        />
+        <meshStandardMaterial {...makePavingProps(9.2, 22)} />
       </mesh>
-      {/* Lối dạo lát đá nối dọc hành lang trắng C1–C3 bên cạnh bãi cỏ xanh (per photo image_6a6f7f39.png) */}
       <mesh position={[-50.5, 0.031, 74.0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[7.2, 22.0]} />
-        <meshStandardMaterial
-          map={pavingMaps.map}
-          bumpMap={isLow ? undefined : pavingMaps.bumpMap}
-          bumpScale={0.022}
-          roughness={0.86}
-        />
+        <meshStandardMaterial {...makePavingProps(7.2, 22.0)} />
       </mesh>
 
-      {/* Sân thể thao Khu C — Thảm cỏ xanh rộng (image_56eafdd7.png & image_aa78204e.png) */}
+      {/* Sân thể thao Khu C — Thảm cỏ xanh rộng */}
       <group position={[-39, 0, 56]}>
         <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
           <planeGeometry args={[18, 24]} />
-          <meshStandardMaterial map={lawnMaps.map} color="#588e42" roughness={0.92} />
+          <meshStandardMaterial {...makeLawnProps(18, 24)} color="#6fa053" />
         </mesh>
         {[-10, 0, 10].map((lz, idx) => (
           <mesh key={idx} position={[0, 0.036, lz]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -533,39 +521,23 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         ))}
       </group>
 
-      {/* Sân lát trước Nhà C5 & lối nối Căng tin Khu C – Thư viện C4 (ảnh 40895252.png) */}
+      {/* Sân lát trước Nhà C5 & lối nối Căng tin Khu C – Thư viện C4 */}
       <mesh position={[-44, 0.029, 6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[20, 34]} />
-        <meshStandardMaterial
-          map={pavingMaps.map}
-          bumpMap={isLow ? undefined : pavingMaps.bumpMap}
-          bumpScale={0.022}
-          color="#cbc5b9"
-          roughness={0.88}
-        />
+        <meshStandardMaterial {...makePavingProps(20, 34)} color="#cfc9bd" />
       </mesh>
       <mesh position={[-44.5, 0.028, 31.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[21, 17]} />
-        <meshStandardMaterial
-          map={pavingMaps.map}
-          bumpMap={isLow ? undefined : pavingMaps.bumpMap}
-          bumpScale={0.022}
-          color="#cfc9bd"
-          roughness={0.88}
-        />
+        <meshStandardMaterial {...makePavingProps(21, 17)} color="#d3cdc1" />
       </mesh>
 
       {/* =========================================================
-          KHU B: VƯỜN SINH NÔNG (có bồn hoa tròn chia 4 góc như vệ tinh image_aa78204e.png) & BÃI ĐỂ XE Ô TÔ
+          KHU B: VƯỜN SINH NÔNG & BÃI ĐỂ XE Ô TÔ
       ========================================================= */}
       <group position={[7, 0, 4]}>
         <mesh position={[0, 0.024, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
           <planeGeometry args={[32, 30]} />
-          <meshStandardMaterial
-            map={pavingMaps.map}
-            color="#c7c2b4"
-            roughness={0.88}
-          />
+          <meshStandardMaterial {...makePavingProps(32, 30)} color="#cdc7ba" />
         </mesh>
         {[-9, 0, 9].map((bx) =>
           [-9, 0, 9].map((bz) => (
@@ -576,24 +548,19 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
               </mesh>
               <mesh position={[0, 0.105, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
                 <planeGeometry args={[7.0, 6.7]} />
-                <meshStandardMaterial
-                  map={lawnMaps.map}
-                  color="#a5be8b"
-                  roughness={0.94}
-                />
+                <meshStandardMaterial {...makeLawnProps(7, 6.7)} color="#a5be8b" />
               </mesh>
             </group>
           ))
         )}
-        {/* Bồn hoa tròn chia 4 ô đường giao nhau ở tâm Vườn Sinh Nông */}
         <group position={[0, 0.12, 2]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
             <circleGeometry args={[5.4, 28]} />
             <meshStandardMaterial color="#d2cbc0" roughness={0.85} />
           </mesh>
-          <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
             <circleGeometry args={[4.4, 28]} />
-            <meshStandardMaterial map={lawnMaps.map} color="#588a43" roughness={0.94} />
+            <meshStandardMaterial {...makeLawnProps(9, 9)} color="#65984c" />
           </mesh>
           <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[9.4, 0.95]} />
@@ -610,7 +577,7 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
       <group position={[7, 0, -21]}>
         <mesh position={[0, 0.028, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
           <planeGeometry args={[32, 16]} />
-          <meshStandardMaterial {...asphaltProps} color="#969ea8" />
+          <meshStandardMaterial {...makeAsphaltProps(32, 16)} color="#9ca4ae" />
         </mesh>
         {[-12, -6, 0, 6, 12].map((px, i) => (
           <group key={i}>
@@ -626,23 +593,17 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         ))}
       </group>
 
-      {/* Vườn Cây phía Bắc Khu A (z = -3..55) & Sân gạch điều lệnh toàn Khu GDQP-AN */}
+      {/* Vườn Cây phía Bắc Khu A (z = -3..55) & Sân gạch đá toàn Khu GDQP-AN */}
       <mesh position={[69.0, 0.018, 26]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[70, 58]} />
-        <meshStandardMaterial map={lawnMaps.map} color="#8fa979" roughness={0.94} />
+        <meshStandardMaterial {...makeLawnProps(70, 58)} color="#8fa979" />
       </mesh>
       <mesh position={[68.75, 0.024, -44.0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[70.5, 84.0]} />
-        <meshStandardMaterial
-          map={pavingMaps.map}
-          bumpMap={isLow ? undefined : pavingMaps.bumpMap}
-          bumpScale={0.022}
-          color="#c7b5a3"
-          roughness={0.88}
-        />
+        <meshStandardMaterial {...makePavingProps(70.5, 84.0)} color="#cfc2b0" />
       </mesh>
 
-      {/* Hàng rào mặt tiền Phan Đăng Lưu (chân tường gạch đỏ + trụ vàng kem + song sắt xanh theo image_819f4d34.png) */}
+      {/* Hàng rào mặt tiền Phan Đăng Lưu */}
       {FENCE_SEGMENTS.map((seg, i) => {
         const postCount = Math.max(2, Math.floor(seg.w / 4.2));
         return (
@@ -650,10 +611,10 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
             <mesh position={[0, 0.32, 0]} material={mats.brickRed} castShadow={receiveShad} receiveShadow={receiveShad}>
               <boxGeometry args={[seg.w, 0.64, 0.44]} />
             </mesh>
-            <mesh position={[0, 1.38, 0]} material={mats.greenIron}>
+            <mesh position={[0, 1.38, 0]} material={mats.greenIron} castShadow={receiveShad}>
               <boxGeometry args={[seg.w - 0.3, 0.07, 0.08]} />
             </mesh>
-            <mesh position={[0, 0.86, 0]} material={mats.greenIron}>
+            <mesh position={[0, 0.86, 0]} material={mats.greenIron} castShadow={receiveShad}>
               <boxGeometry args={[seg.w - 0.3, 0.06, 0.08]} />
             </mesh>
             {Array.from({ length: postCount }).map((_, pIdx) => {
@@ -710,16 +671,15 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         />
       </instancedMesh>
 
-      {/* Outdoor Campus Park Benches (Ghế công viên đen & ghế đá) */}
+      {/* Outdoor Campus Park Benches */}
       {showFurniture && (
         <>
           <instancedMesh
             ref={benchSeatRef}
             args={[undefined, undefined, BENCH_POSITIONS.length]}
-            castShadow={quality === 'ultra'}
+            castShadow={receiveShad}
             receiveShadow={receiveShad}
             frustumCulled={false}
-            userData={{ noCastShadow: quality !== 'ultra' }}
           >
             <boxGeometry args={[1.65, 0.1, 0.52]} />
             <meshStandardMaterial color="#27303b" roughness={0.58} metalness={0.28} />
@@ -727,10 +687,9 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           <instancedMesh
             ref={benchBackRef}
             args={[undefined, undefined, BENCH_POSITIONS.length]}
-            castShadow={quality === 'ultra'}
+            castShadow={receiveShad}
             receiveShadow={receiveShad}
             frustumCulled={false}
-            userData={{ noCastShadow: quality !== 'ultra' }}
           >
             <boxGeometry args={[1.65, 0.44, 0.08]} />
             <meshStandardMaterial color="#1f2732" roughness={0.6} metalness={0.3} />

@@ -508,7 +508,7 @@ export function NorthSportsZone({ quality, gamePhase, playerPosRef }: ZoneProps)
   const pitchTex = useMemo(() => getPitchTexture(quality), [quality]);
   const trackTex = useMemo(() => getTrackTexture(quality), [quality]);
   const trackGeom = useMemo(() => createOvalTrackGeometry(19.0, 11.4, 5.8, 72), []);
-  const castShad = quality !== 'low';
+  const castShad = true;
 
   useEffect(() => {
     return () => {

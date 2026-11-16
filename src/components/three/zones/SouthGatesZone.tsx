@@ -145,7 +145,7 @@ function SmartParkingTicketGate({
 
 export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) {
   const mats = useMemo(() => getCampusMaterials(quality), [quality]);
-  const castShad = quality !== 'low';
+  const castShad = true;
 
   const congBSignTex = useMemo(
     () => getSignTexture('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', '#0c54aa', '#ffd644'),

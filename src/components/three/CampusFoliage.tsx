@@ -75,8 +75,8 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
   const palmTrunkRef = useRef<THREE.InstancedMesh>(null);
   const palmCrownRef = useRef<THREE.InstancedMesh>(null);
 
-  const castTrunkShadows = quality === 'ultra' && !isMobileDevice;
-  const receiveFoliageShadows = quality !== 'low' && !isMobileDevice;
+  const castTrunkShadows = !isMobileDevice;
+  const receiveFoliageShadows = true;
 
   useLayoutEffect(() => {
     if (
@@ -227,14 +227,14 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
         />
       </instancedMesh>
 
-      {/* Layered Botanical Foliage Crowns (Smooth Leaf-Textured Cutout, NO alpha-test shadow pass) */}
+      {/* Layered Botanical Foliage Crowns (Main crown casts crisp soft shadow via single instanced draw) */}
       <instancedMesh
         ref={bough1Ref}
         args={[undefined, undefined, shadeTrees.length]}
-        castShadow={false}
+        castShadow={castTrunkShadows}
         receiveShadow={receiveFoliageShadows}
         frustumCulled={false}
-        userData={{ noCastShadow: true }}
+        userData={{ noCastShadow: !castTrunkShadows }}
       >
         <sphereGeometry args={[1.45, segs, Math.max(6, segs - 2)]} />
         <meshStandardMaterial
@@ -298,10 +298,10 @@ export function CampusFoliage({ quality }: CampusFoliageProps) {
           <instancedMesh
             ref={palmCrownRef}
             args={[undefined, undefined, palmTrees.length]}
-            castShadow={false}
+            castShadow={castTrunkShadows}
             receiveShadow={receiveFoliageShadows}
             frustumCulled={false}
-            userData={{ noCastShadow: true }}
+            userData={{ noCastShadow: !castTrunkShadows }}
           >
             <sphereGeometry args={[1.35, 9, 7]} />
             <meshStandardMaterial

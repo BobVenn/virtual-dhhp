@@ -47,7 +47,7 @@ function finalizeSpriteTexture(
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   texture.needsUpdate = true;
 
   if (!fontsReadyResolved && redrawOnFontReady && pendingSpriteRedraws.length < 48) {
@@ -85,7 +85,7 @@ export function createNameplateTexture(params: {
 }): THREE.CanvasTexture {
   const width = 1024;
   const height = 192;
-  const [canvas, ctx, runScaled] = createCpuCanvas(width, height, 0.5);
+  const [canvas, ctx, runScaled] = createCpuCanvas(width, height, 0.75);
 
   const render = () =>
     runScaled(() => {
@@ -145,7 +145,7 @@ export function createChatBubbleTexture(
 ): THREE.CanvasTexture {
   const width = 1120;
   const height = 400;
-  const [canvas, ctx, runScaled] = createCpuCanvas(width, height, 0.55);
+  const [canvas, ctx, runScaled] = createCpuCanvas(width, height, 0.75);
 
   const render = () =>
     runScaled(() => {

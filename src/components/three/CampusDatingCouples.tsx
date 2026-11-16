@@ -667,7 +667,7 @@ export function CampusDatingCouples({
   onDiscoverCouple,
 }: CampusDatingCouplesProps) {
   const shared = useMemo(() => createCoupleShared(), []);
-  const castShad = quality === 'ultra';
+  const castShad = quality !== 'low';
 
   useEffect(() => {
     return () => {

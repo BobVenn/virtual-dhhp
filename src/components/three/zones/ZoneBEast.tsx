@@ -231,24 +231,14 @@ function GdqpCompound({
     []
   );
 
-  const terracottaYardMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: '#a86250',
-        roughness: 0.9,
-      }),
-    []
-  );
-
   useEffect(() => {
     return () => {
       lawnStripMat.dispose();
       uniformMat.dispose();
       greenCorrugatedMat.dispose();
       matStrawMat.dispose();
-      terracottaYardMat.dispose();
     };
-  }, [lawnStripMat, uniformMat, greenCorrugatedMat, matStrawMat, terracottaYardMat]);
+  }, [lawnStripMat, uniformMat, greenCorrugatedMat, matStrawMat]);
 
   return (
     <BuildingLOD
@@ -468,8 +458,8 @@ function GdqpCompound({
               </group>
             </group>
 
-            {/* Nền Sân Điều Lệnh mở rộng từ phải vườn cây Tây (x=43.0..85.0, z=-41.5..-12.0) */}
-            <mesh position={[64.0, 0.032, -26.75]} rotation={[-Math.PI / 2, 0, 0]} material={terracottaYardMat} receiveShadow={castShad}>
+            {/* Nền Sân Điều Lệnh gạch đỏ mở rộng từ phải vườn cây Tây (x=43.0..85.0, z=-41.5..-12.0) */}
+            <mesh position={[64.0, 0.032, -26.75]} rotation={[-Math.PI / 2, 0, 0]} material={mats.pavingTerracotta} receiveShadow={castShad}>
               <planeGeometry args={[42.0, 29.5]} />
             </mesh>
 
@@ -536,7 +526,7 @@ function GdqpCompound({
                   <mesh position={[0, 4.1, 0]} material={mats.concretePlinth} castShadow={castShad}>
                     <cylinderGeometry args={[0.14, 0.24, 7.6, 8]} />
                   </mesh>
-                  <mesh position={[0, 7.9, 0]}>
+                  <mesh position={[0, 7.9, 0]} castShadow={castShad}>
                     <dodecahedronGeometry args={[1.3, 0]} />
                     <meshStandardMaterial color="#2d6a36" roughness={0.86} />
                   </mesh>
@@ -569,13 +559,13 @@ function GdqpCompound({
                 <mesh position={[0, 0.28, 0]} material={mats.concretePlinth} castShadow={castShad} receiveShadow={castShad}>
                   <boxGeometry args={[2.6, 0.56, 4.2]} />
                 </mesh>
-                <mesh position={[0, 0.57, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.crimsonRed}>
+                <mesh position={[0, 0.57, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.crimsonRed} receiveShadow={castShad}>
                   <planeGeometry args={[2.35, 3.9]} />
                 </mesh>
                 <mesh position={[0.4, 4.8, 0]} material={mats.metalSteel} castShadow={castShad}>
                   <cylinderGeometry args={[0.07, 0.09, 9.0, 10]} />
                 </mesh>
-                <mesh position={[-0.35, 8.6, 0]} material={mats.crimsonRed}>
+                <mesh position={[-0.35, 8.6, 0]} material={mats.crimsonRed} castShadow={castShad}>
                   <boxGeometry args={[1.45, 0.92, 0.04]} />
                 </mesh>
                 <mesh position={[-0.35, 8.6, 0.03]} material={mats.goldMetal}>
@@ -592,7 +582,7 @@ function GdqpCompound({
 
 export function ZoneBEast({ quality, gamePhase, playerPosRef }: ZoneProps) {
   const mats = useMemo(() => getCampusMaterials(quality), [quality]);
-  const castShad = quality !== 'low';
+  const castShad = true;
 
   const southBuildings = useMemo(
     () => WALKABLE_BUILDINGS.filter((b) => ZONE_B_SOUTH_IDS.has(b.id)),

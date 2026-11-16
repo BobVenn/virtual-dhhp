@@ -15,7 +15,7 @@ import {
 } from '../../types/campus';
 import { playBallKick, playGoalWhistleAndCheer } from '../../utils/audio';
 
-function applyCanvasTex(tex: THREE.CanvasTexture, anisotropy = 4): THREE.CanvasTexture {
+function applyCanvasTex(tex: THREE.CanvasTexture, anisotropy = 8): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = anisotropy;
   tex.needsUpdate = true;

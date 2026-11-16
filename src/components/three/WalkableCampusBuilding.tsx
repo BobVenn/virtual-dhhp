@@ -41,11 +41,6 @@ interface WalkableCampusBuildingProps {
   playerPosRef: MutableRefObject<THREE.Vector3>;
 }
 
-const SHARED_GOLD_WALL = new THREE.MeshStandardMaterial({
-  color: '#e0bc66',
-  roughness: 0.78,
-  metalness: 0.02,
-});
 const SHARED_GDQP_DARK_GREEN = new THREE.MeshStandardMaterial({
   color: '#1b4d3e',
   roughness: 0.56,
@@ -194,7 +189,7 @@ export function WalkableCampusBuilding({
 
   const wallMat =
     def.style === 'gdqp_gold'
-      ? SHARED_GOLD_WALL
+      ? mats.stuccoGold
       : def.style === 'white_modern' || def.style === 'c5_foreign'
       ? mats.stuccoWhite
       : def.style === 'warm_terracotta'
@@ -214,7 +209,7 @@ export function WalkableCampusBuilding({
       : def.style === 'b_red_band'
       ? mats.crimsonRed
       : def.style === 'gdqp_gold'
-      ? SHARED_GOLD_WALL
+      ? mats.stuccoGold
       : def.style === 'warm_terracotta'
       ? mats.terracottaBand
       : mats.stuccoWhite;
@@ -829,7 +824,7 @@ export function WalkableCampusBuilding({
           <mesh
             key={`p-${cIdx}`}
             position={[cx, WORLD_PLINTH_H + colH / 2, halfD - 0.15]}
-            material={def.style === 'gdqp_gold' ? SHARED_GOLD_WALL : mats.stuccoWhite}
+            material={def.style === 'gdqp_gold' ? mats.stuccoGold : mats.stuccoWhite}
             castShadow={castShad}
           >
             <boxGeometry args={[0.32, colH, 0.3]} />
@@ -1103,7 +1098,7 @@ export function WalkableCampusBuilding({
             <mesh
               key={`port-p-${i}`}
               position={[px, WORLD_PLINTH_H + WORLD_FLOOR_H / 2, def.id === 'bld-b8' ? 0.22 : 0.65]}
-              material={def.style === 'gdqp_gold' ? SHARED_GOLD_WALL : mats.stuccoWhite}
+              material={def.style === 'gdqp_gold' ? mats.stuccoGold : mats.stuccoWhite}
               castShadow={castShad}
             >
               <boxGeometry args={[0.34, WORLD_FLOOR_H, 0.34]} />

@@ -41,7 +41,6 @@ import {
 } from '../../utils/canvasSprites';
 import { FoodDishMesh } from './FoodDishMesh';
 import { GroundVehicleMesh, HeadAccessoryMesh } from './PlayerWearables';
-import { isMobileGpuDevice } from '../../utils/mobile';
 import { getContactShadowTexture } from '../../utils/textures';
 
 interface StudentCharacterProps {
@@ -180,7 +179,7 @@ export function StudentCharacter({
   const { camera: threeCamera } = useThree();
 
   const shadowTex = useMemo(() => getContactShadowTexture(), []);
-  const castShad = settings.quality === 'ultra' && !isMobileGpuDevice();
+  const castShad = true;
 
   const localChatTexture = useMemo(() => {
     if (!localChatBubble) return null;

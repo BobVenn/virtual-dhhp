@@ -88,7 +88,7 @@ function createBanhDaCuaSignTexture(): THREE.CanvasTexture {
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = 6;
+  tex.anisotropy = 8;
   cachedBanhDaCuaSignTex = tex;
   return tex;
 }
@@ -101,7 +101,7 @@ export function BanhDaCuaStall({
   nearbyInteractableId,
 }: BanhDaCuaStallProps) {
   const isLow = quality === 'low';
-  const castShad = !isLow;
+  const castShad = true;
   const vendorRightArmRef = useRef<THREE.Group>(null);
   const vendorLeftArmRef = useRef<THREE.Group>(null);
   const potSteam1Ref = useRef<THREE.Mesh>(null);
