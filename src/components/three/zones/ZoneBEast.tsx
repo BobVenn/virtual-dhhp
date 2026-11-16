@@ -1,6 +1,10 @@
 import { MutableRefObject, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { WALKABLE_BUILDINGS } from '../../../data/inWorldBuildings';
+import {
+  WALKABLE_BUILDINGS,
+  WORLD_FLOOR_H,
+  WORLD_PLINTH_H,
+} from '../../../data/inWorldBuildings';
 import { GamePhase, QualityPreset } from '../../../types/campus';
 import { CampusMaterialPalette, getCampusMaterials } from '../../../utils/materials';
 import {
@@ -715,23 +719,23 @@ export function ZoneBEast({ quality, gamePhase, playerPosRef }: ZoneProps) {
 
             {/* Khối mái ngói đỏ nối liền các góc cong của B10 & ban công cong đầu cánh Đông (ảnh thực tế B10) */}
             <group name="b10-continuous-roof-joints">
-              <group position={[18.2, 0, 27.6]} rotation={[0, -0.39, 0]}>
+              <group position={[18.2, 0, 27.2]} rotation={[0, -0.39, 0]}>
                 <PitchedHippedRoof
-                  width={6.8}
-                  depth={6.8}
-                  height={1.68}
-                  yBase={14.64}
+                  width={7.8}
+                  depth={7.8}
+                  height={1.85}
+                  yBase={WORLD_PLINTH_H + WORLD_FLOOR_H * 4}
                   material={mats.roofRedTile}
                   trimMaterial={mats.stuccoWhite}
                   castShad={castShad}
                 />
               </group>
-              <group position={[22.4, 0, 35.8]} rotation={[0, -1.18, 0]}>
+              <group position={[22.7, 0, 35.8]} rotation={[0, -1.18, 0]}>
                 <PitchedHippedRoof
-                  width={6.8}
-                  depth={6.8}
-                  height={1.68}
-                  yBase={14.64}
+                  width={7.8}
+                  depth={7.8}
+                  height={1.85}
+                  yBase={WORLD_PLINTH_H + WORLD_FLOOR_H * 4}
                   material={mats.roofRedTile}
                   trimMaterial={mats.stuccoWhite}
                   castShad={castShad}
@@ -739,19 +743,22 @@ export function ZoneBEast({ quality, gamePhase, playerPosRef }: ZoneProps) {
               </group>
               {/* Ban công bán nguyệt & lam che cầu thang đầu Nam cánh Đông B10 */}
               {lod !== 'low' && (
-                <group position={[23.2, 0, 57.7]}>
-                  {[3.84, 7.44, 11.04].map((by, bi) => (
-                    <mesh
-                      key={`b10-balc-${bi}`}
-                      position={[0, by + 0.42, 0]}
-                      material={mats.stuccoCream}
-                      castShadow={castShad}
-                    >
-                      <cylinderGeometry args={[1.55, 1.55, 0.85, 14, 1, false, -Math.PI / 2, Math.PI]} />
-                    </mesh>
-                  ))}
+                <group position={[23.6, 0, 57.7]}>
+                  {[1, 2, 3].map((f, bi) => {
+                    const by = WORLD_PLINTH_H + f * WORLD_FLOOR_H;
+                    return (
+                      <mesh
+                        key={`b10-balc-${bi}`}
+                        position={[0, by + 0.42, 0]}
+                        material={mats.stuccoCream}
+                        castShadow={castShad}
+                      >
+                        <cylinderGeometry args={[1.55, 1.55, 0.85, 14, 1, false, -Math.PI / 2, Math.PI]} />
+                      </mesh>
+                    );
+                  })}
                   <mesh position={[0, 0.14, 0.35]} material={mats.concretePlinth} receiveShadow={castShad}>
-                    <boxGeometry args={[5.8, 0.28, 1.4]} />
+                    <boxGeometry args={[6.8, 0.28, 1.4]} />
                   </mesh>
                 </group>
               )}

@@ -26,6 +26,8 @@ export interface AcademicRoomPlan {
   podiumH: number;
   teacherX: number;
   teacherZ: number;
+  lecternX: number;
+  lecternZ: number;
   tvZ: number;
   tvW: number;
   tvH: number;
@@ -57,7 +59,7 @@ export function isAcademicClassroomRoom(
 }
 
 export function getAcademicRoomPlan(
-  def: WalkableBuildingDef,
+  _def: WalkableBuildingDef,
   layout: BuildingLayoutInfo,
   room: BuildingRoomPartition
 ): AcademicRoomPlan {
@@ -67,47 +69,65 @@ export function getAcademicRoomPlan(
   const frontWallX = room.minX + 0.14;
 
   // Raised tiled podium (bục giảng) along front (-X) wall
-  const podiumW = Math.min(1.08, Math.max(0.84, roomW * 0.21));
-  const podiumL = Math.max(2.5, roomD - 0.42);
+  const podiumW = Math.min(0.98, Math.max(0.76, roomW * 0.165));
+  const podiumL = Math.max(2.6, roomD - 0.38);
   const podiumCx = frontWallX + podiumW / 2;
   const podiumCz = roomMidZ;
   const podiumH = 0.15;
 
-  // Teacher desk & chair on the -Z side of the podium facing +X
-  const teacherX = podiumCx + 0.06;
-  const teacherZ = roomMidZ - Math.max(0.85, roomD * 0.3);
+  // Teacher desk & chair on the -Z side, lectern on the +Z side of the podium facing +X
+  const teacherX = podiumCx + 0.04;
+  const teacherZ = roomMidZ - Math.max(0.95, roomD * 0.29);
+  const lecternX = podiumCx + 0.12;
+  const lecternZ = roomMidZ + Math.max(0.76, roomD * 0.22);
 
   // Center black Smart TV flanked by two whiteboards on the -X front wall
   const tvZ = roomMidZ;
-  const tvW = Math.min(1.52, Math.max(1.05, roomD * 0.27));
-  const tvH = 0.84;
+  const tvW = Math.min(1.72, Math.max(1.12, roomD * 0.25));
+  const tvH = 0.96;
 
-  const sideAvail = Math.max(0.95, (roomD - 0.44 - tvW) / 2);
-  const wbW = Math.min(1.55, Math.max(0.84, sideAvail - 0.14));
-  const wbH = 0.92;
-  const wbOffsetZ = tvW / 2 + 0.1 + wbW / 2;
+  const sideAvail = Math.max(1.0, (roomD - 0.44 - tvW) / 2);
+  const wbW = Math.min(1.85, Math.max(0.92, sideAvail - 0.16));
+  const wbH = 1.02;
+  const wbOffsetZ = tvW / 2 + 0.12 + wbW / 2;
 
-  // 2 columns of light-oak desks & attached benches facing -X, divided by a center aisle
-  const studentStartX = frontWallX + podiumW + 0.72;
-  const studentEndX = room.maxX - 0.56;
-  const availX = Math.max(0.8, studentEndX - studentStartX);
-  const rowCount = availX >= 3.8 ? 4 : availX >= 2.65 ? 3 : availX >= 1.45 ? 2 : 1;
+  // 3 to 5 rows of light-oak desks & attached benches facing -X
+  const firstX = frontWallX + podiumW + 0.72;
+  const lastX = room.maxX - 0.48;
+  const availSpanX = Math.max(0.7, lastX - firstX);
+  const rowCount = Math.max(2, Math.min(5, Math.floor(availSpanX / 0.8) + 1));
 
   const rowXs: number[] = [];
   if (rowCount === 1) {
-    rowXs.push((studentStartX + studentEndX) / 2);
+    rowXs.push((firstX + lastX) / 2);
   } else {
-    const firstX = studentStartX + 0.24;
-    const lastX = studentEndX - 0.22;
     for (let r = 0; r < rowCount; r++) {
-      rowXs.push(firstX + ((lastX - firstX) * r) / (rowCount - 1));
+      rowXs.push(firstX + (availSpanX * r) / (rowCount - 1));
     }
   }
 
-  const colLen = Math.min(1.88, Math.max(1.05, (roomD - 1.48) / 2));
-  const centerAisle = Math.max(0.76, roomD - 0.52 - colLen * 2);
-  const colOffset = centerAisle / 2 + colLen / 2;
-  const colZs = [roomMidZ - colOffset, roomMidZ + colOffset];
+  // 3 columns along room depth (Z) when roomD >= 6.4m, else 2 wide columns
+  const colCount = roomD >= 6.4 ? 3 : 2;
+  const backPadZ = 0.4;
+  const frontDoorPadZ = 0.58;
+  const minAisleZ = 0.62;
+  const colZs: number[] = [];
+  let colLen = 1.4;
+
+  if (colCount === 3) {
+    colLen = Math.min(
+      1.98,
+      Math.max(1.22, (roomD - backPadZ - frontDoorPadZ - minAisleZ * 2) / 3)
+    );
+    const aisleZ = (roomD - backPadZ - frontDoorPadZ - colLen * 3) / 2;
+    const zStart = -layout.halfD + backPadZ + colLen / 2;
+    colZs.push(zStart, zStart + colLen + aisleZ, zStart + (colLen + aisleZ) * 2);
+  } else {
+    colLen = Math.min(2.05, Math.max(1.2, (roomD - backPadZ - frontDoorPadZ - minAisleZ) / 2));
+    const aisleZ = roomD - backPadZ - frontDoorPadZ - colLen * 2;
+    const zStart = -layout.halfD + backPadZ + colLen / 2;
+    colZs.push(zStart, zStart + colLen + aisleZ);
+  }
 
   const desks: ClassroomDeskUnit[] = [];
   for (let ri = 0; ri < rowXs.length; ri++) {
@@ -123,7 +143,7 @@ export function getAcademicRoomPlan(
   }
 
   const fanCentersX =
-    roomW >= 5.2
+    roomW >= 4.5
       ? [room.minX + roomW * 0.34, room.minX + roomW * 0.72]
       : [room.centerX];
 
@@ -140,6 +160,8 @@ export function getAcademicRoomPlan(
     podiumH,
     teacherX,
     teacherZ,
+    lecternX,
+    lecternZ,
     tvZ,
     tvW,
     tvH,

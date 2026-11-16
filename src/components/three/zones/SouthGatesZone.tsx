@@ -1,6 +1,10 @@
 import { MutableRefObject, useMemo } from 'react';
 import * as THREE from 'three';
-import { WALKABLE_BUILDINGS } from '../../../data/inWorldBuildings';
+import {
+  WALKABLE_BUILDINGS,
+  WORLD_FLOOR_H,
+  WORLD_PLINTH_H,
+} from '../../../data/inWorldBuildings';
 import { GamePhase, QualityPreset } from '../../../types/campus';
 import { getCampusMaterials } from '../../../utils/materials';
 import {
@@ -930,18 +934,18 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
               {[-2.95, 2.65].map((px, pi) => (
                 <mesh
                   key={`a8-pier-${pi}`}
-                  position={[px, 3.74, 5.85]}
+                  position={[px, (WORLD_PLINTH_H + WORLD_FLOOR_H * 2 + 0.04) / 2, 5.85]}
                   material={mats.stuccoWhite}
                   castShadow={castShad}
                 >
-                  <boxGeometry args={[0.58, 7.48, 0.62]} />
+                  <boxGeometry args={[0.58, WORLD_PLINTH_H + WORLD_FLOOR_H * 2 + 0.04, 0.62]} />
                 </mesh>
               ))}
               {/* Projecting white mid-level canopy soffit & top portal crown beam */}
-              <mesh position={[-0.15, 3.92, 5.86]} material={mats.stuccoWhite} castShadow={castShad}>
+              <mesh position={[-0.15, WORLD_PLINTH_H + WORLD_FLOOR_H + 0.08, 5.86]} material={mats.stuccoWhite} castShadow={castShad}>
                 <boxGeometry args={[6.18, 0.28, 0.96]} />
               </mesh>
-              <mesh position={[-0.15, 7.36, 5.86]} material={mats.stuccoWhite} castShadow={castShad}>
+              <mesh position={[-0.15, WORLD_PLINTH_H + WORLD_FLOOR_H * 2 - 0.08, 5.86]} material={mats.stuccoWhite} castShadow={castShad}>
                 <boxGeometry args={[6.22, 0.32, 0.96]} />
               </mesh>
               {/* Upper Floor-2 vertical white-silver architectural louver screen */}
@@ -949,29 +953,33 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
                 Array.from({ length: 15 }).map((_, li) => {
                   const lx = -2.45 + li * 0.33;
                   return (
-                    <mesh key={`a8-louv-${li}`} position={[lx, 5.64, 6.08]} material={mats.stuccoWhite}>
-                      <boxGeometry args={[0.1, 3.16, 0.18]} />
+                    <mesh
+                      key={`a8-louv-${li}`}
+                      position={[lx, WORLD_PLINTH_H + WORLD_FLOOR_H * 1.5, 6.08]}
+                      material={mats.stuccoWhite}
+                    >
+                      <boxGeometry args={[0.1, WORLD_FLOOR_H - 0.44, 0.18]} />
                     </mesh>
                   );
                 })}
               {/* Warm vertical teak wood-slat HPUni crest & gold-lettered feature wall (right bay x = -1.15 .. +2.15) */}
-              <group position={[0.5, 2.04, 5.44]}>
+              <group position={[0.5, WORLD_PLINTH_H + WORLD_FLOOR_H / 2 - 0.02, 5.44]}>
                 <mesh castShadow={castShad}>
-                  <boxGeometry args={[3.32, 3.58, 0.16]} />
+                  <boxGeometry args={[3.32, WORLD_FLOOR_H - 0.06, 0.16]} />
                   <meshStandardMaterial color="#6d3b1c" roughness={0.62} />
                 </mesh>
                 <mesh position={[0, 0, 0.09]}>
-                  <planeGeometry args={[3.26, 3.52]} />
+                  <planeGeometry args={[3.26, WORLD_FLOOR_H - 0.12]} />
                   <meshStandardMaterial map={a8WoodWallTex} roughness={0.48} metalness={0.08} />
                 </mesh>
               </group>
               {/* Dark-framed glass entrance doorframe on left side (x = -2.55, leaving open passage into A8) */}
-              <group position={[-2.1, 2.04, 5.42]}>
-                <mesh position={[-0.56, 1.56, 0]} material={mats.metalDark}>
+              <group position={[-2.1, WORLD_PLINTH_H + WORLD_FLOOR_H / 2 - 0.02, 5.42]}>
+                <mesh position={[-0.56, WORLD_FLOOR_H / 2 - 0.24, 0]} material={mats.metalDark}>
                   <boxGeometry args={[1.56, 0.44, 0.1]} />
                 </mesh>
                 <mesh position={[0.78, 0, 0]} material={mats.metalDark}>
-                  <boxGeometry args={[0.12, 3.56, 0.12]} />
+                  <boxGeometry args={[0.12, WORLD_FLOOR_H - 0.08, 0.12]} />
                 </mesh>
               </group>
               {/* Two raised white planter boxes with lush green bushes & red/orange/yellow blossoms */}
@@ -1005,10 +1013,10 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
               ))}
             </group>
 
-            {/* CHI TIẾT ĐẶC TRƯNG NHÀ A5: CỬA CUỐN MÀU KEM TẦNG 1 & DIỀM NGÓI ĐỎ GIỮA TẦNG (image_8aa3af7f & image_2364ae17) */}
+            {/* CHI TIẾT ĐẶC TRƯNG NHÀ A5: CỬA CUỐN MÀU KEM TẦNG 1 & DIỀM NGÓI ĐỎ GIỮA TẦNG */}
             {lod !== 'low' && (
               <group name="a5-facade-accents" position={[72.2, 0, 100.0]}>
-                <mesh position={[0, 3.88, 0]} material={mats.roofRedTile}>
+                <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + 0.04, 0]} material={mats.roofRedTile}>
                   <boxGeometry args={[8.5, 0.22, 9.7]} />
                 </mesh>
                 {[-1.8, 1.8].map((rx, ri) => (
@@ -1020,9 +1028,13 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
               </group>
             )}
 
-            {/* CHI TIẾT ĐẶC TRƯNG NHÀ A6: TRÁN TƯỜNG VÒM VIỀN ĐỎ GIỮA MÁI (image_cd20f65a) */}
+            {/* CHI TIẾT ĐẶC TRƯNG NHÀ A6: TRÁN TƯỜNG VÒM VIỀN ĐỎ GIỮA MÁI */}
             {lod !== 'low' && (
-              <group name="a6-arched-pediment" position={[70.12, 7.52, 84.4]} rotation={[0, -Math.PI / 2, 0]}>
+              <group
+                name="a6-arched-pediment"
+                position={[70.12, WORLD_PLINTH_H + WORLD_FLOOR_H * 2 + 0.08, 84.4]}
+                rotation={[0, -Math.PI / 2, 0]}
+              >
                 <mesh material={mats.crimsonRed} castShadow={castShad}>
                   <cylinderGeometry args={[2.35, 2.35, 0.22, 20, 1, false, 0, Math.PI]} />
                 </mesh>

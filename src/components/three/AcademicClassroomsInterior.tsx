@@ -176,7 +176,7 @@ export function AcademicClassroomsInterior({
       _dummy.updateMatrix();
       podiumTrimRef.current!.setMatrixAt(rI, _dummy.matrix);
 
-      // 2. Teacher Desk + Modesty Board + Legs (2 wood parts) + Chair + Monitor + TV Frame + 2 Speakers (6 black parts)
+      // 2. Teacher Desk + Modesty Board + Podium Lectern (4 wood parts) + Chair + Monitor + TV Frame + 2 Speakers (6 black parts)
       const pTop = floorY + plan.podiumH;
       _dummy.position.set(plan.teacherX, pTop + 0.72, plan.teacherZ);
       _dummy.rotation.set(0, 0, 0);
@@ -188,6 +188,19 @@ export function AcademicClassroomsInterior({
       _dummy.scale.set(0.04, 0.68, 0.96);
       _dummy.updateMatrix();
       teacherWoodRef.current!.setMatrixAt(tWoodIdx++, _dummy.matrix);
+
+      // Podium Lectern (Bục phát biểu) on +Z side of podium
+      _dummy.position.set(plan.lecternX, pTop + 0.52, plan.lecternZ);
+      _dummy.scale.set(0.42, 1.04, 0.5);
+      _dummy.updateMatrix();
+      teacherWoodRef.current!.setMatrixAt(tWoodIdx++, _dummy.matrix);
+
+      _dummy.position.set(plan.lecternX - 0.02, pTop + 1.06, plan.lecternZ);
+      _dummy.rotation.set(0, 0, -0.18);
+      _dummy.scale.set(0.48, 0.045, 0.56);
+      _dummy.updateMatrix();
+      teacherWoodRef.current!.setMatrixAt(tWoodIdx++, _dummy.matrix);
+      _dummy.rotation.set(0, 0, 0);
 
       // Teacher black chair seat + backrest
       _dummy.position.set(plan.teacherX - 0.36, pTop + 0.43, plan.teacherZ);
@@ -207,21 +220,21 @@ export function AcademicClassroomsInterior({
       blackPartsRef.current!.setMatrixAt(blkIdx++, _dummy.matrix);
 
       // Center Smart TV housing bezel on -X wall
-      _dummy.position.set(plan.frontWallX + 0.04, floorY + 1.72, plan.tvZ);
+      _dummy.position.set(plan.frontWallX + 0.04, floorY + 1.88, plan.tvZ);
       _dummy.scale.set(0.06, plan.tvH, plan.tvW);
       _dummy.updateMatrix();
       blackPartsRef.current!.setMatrixAt(blkIdx++, _dummy.matrix);
 
       // 2 Wall Speakers flanking front wall corners
       [plan.roomMidZ - plan.roomD * 0.42, plan.roomMidZ + plan.roomD * 0.42].forEach((sz) => {
-        _dummy.position.set(plan.frontWallX + 0.11, floorY + 2.38, sz);
+        _dummy.position.set(plan.frontWallX + 0.11, floorY + 2.66, sz);
         _dummy.scale.set(0.16, 0.26, 0.18);
         _dummy.updateMatrix();
         blackPartsRef.current!.setMatrixAt(blkIdx++, _dummy.matrix);
       });
 
       // Center Smart TV Screen plane facing +X
-      _dummy.position.set(plan.frontWallX + 0.075, floorY + 1.72, plan.tvZ);
+      _dummy.position.set(plan.frontWallX + 0.075, floorY + 1.88, plan.tvZ);
       _dummy.rotation.set(0, Math.PI / 2, 0);
       _dummy.scale.set(plan.tvW - 0.08, plan.tvH - 0.08, 1);
       _dummy.updateMatrix();
@@ -229,13 +242,13 @@ export function AcademicClassroomsInterior({
 
       // 3. Flanking Two Whiteboards (Frame + Dry-Erase Face)
       [plan.wbLeftZ, plan.wbRightZ].forEach((wz) => {
-        _dummy.position.set(plan.frontWallX + 0.025, floorY + 1.7, wz);
+        _dummy.position.set(plan.frontWallX + 0.025, floorY + 1.86, wz);
         _dummy.rotation.set(0, 0, 0);
         _dummy.scale.set(0.035, plan.wbH + 0.06, plan.wbW + 0.06);
         _dummy.updateMatrix();
         wbFrameRef.current!.setMatrixAt(wbIdx, _dummy.matrix);
 
-        _dummy.position.set(plan.frontWallX + 0.046, floorY + 1.7, wz);
+        _dummy.position.set(plan.frontWallX + 0.046, floorY + 1.86, wz);
         _dummy.rotation.set(0, Math.PI / 2, 0);
         _dummy.scale.set(plan.wbW, plan.wbH, 1);
         _dummy.updateMatrix();
@@ -365,10 +378,10 @@ export function AcademicClassroomsInterior({
         frustumCulled={false}
       />
 
-      {/* Teacher Desks */}
+      {/* Teacher Desks & Podium Lecterns */}
       <instancedMesh
         ref={teacherWoodRef}
-        args={[UNIT_BOX, MAT_TEACHER_WOOD, totalRooms * 2]}
+        args={[UNIT_BOX, MAT_TEACHER_WOOD, totalRooms * 4]}
         castShadow={castShad}
         frustumCulled={false}
       />

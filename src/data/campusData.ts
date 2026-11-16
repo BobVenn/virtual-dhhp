@@ -143,7 +143,7 @@ export const LANDMARKS: LandmarkData[] = [
     interactPosition: [-24.5, 0, 101.5],
     interactRadius: 8.5,
     spawnFocusPosition: [-22.5, 0, 101.5],
-    footprint: { x: -52, z: 96, width: 17, depth: 20, color: '#e2e8f0', shortLabel: 'C1–C2' },
+    footprint: { x: -53, z: 96, width: 19, depth: 21, color: '#e2e8f0', shortLabel: 'C1–C2' },
     summary:
       'Cụm Nhà C1–C2 nằm phía trong Cổng C với hai khối cánh ghép góc đặc trưng. Ngay khoảng sân phía Đông giữa Nhà C1–C2 và trục đại lộ Cổng Chính là bãi để xe sinh viên ngoài trời không mái che, có cây xanh bao quanh và trạm lấy vé xe thông minh (quẹt thẻ / barie kiểu AEON Mall) ngay lối vào sau Phòng Bảo vệ.',
     architectureNote:
@@ -170,11 +170,11 @@ export const LANDMARKS: LandmarkData[] = [
     departments: ['Khoa Công nghệ Thông tin (FIT)', 'Sân Thể thao Khu C'],
     zone: 'zone_c_west',
     category: 'Giảng đường Khu C',
-    position: [-59, 0, 54],
+    position: [-60, 0, 54],
     interactPosition: [-49.0, 0, 54],
     interactRadius: 8.5,
     spawnFocusPosition: [-47.8, 0, 54],
-    footprint: { x: -59, z: 54, width: 9.2, depth: 22, color: '#d4847a', shortLabel: 'C3' },
+    footprint: { x: -60, z: 54, width: 11.0, depth: 22, color: '#d4847a', shortLabel: 'C3' },
     summary:
       'Nhà C3 là tòa giảng đường 4 tầng gắn bó với sinh viên Khoa Công nghệ Thông tin (FIT), nối thông trực tiếp sang Nhà C1 bằng hành lang cột trắng dọc theo sân cỏ xanh rộng lớn phía trước.',
     architectureNote:
@@ -267,11 +267,11 @@ export const LANDMARKS: LandmarkData[] = [
     departments: ['Khoa Ngoại ngữ', 'Hệ thống phòng học 4 tầng Khu C'],
     zone: 'zone_c_west',
     category: 'Giảng đường Khu C',
-    position: [-59, 0, 7],
+    position: [-59.9, 0, 7],
     interactPosition: [-50.5, 0, 7],
     interactRadius: 8.5,
     spawnFocusPosition: [-49, 0, 7],
-    footprint: { x: -59, z: 7, width: 9.2, depth: 26.5, color: '#e2e8f0', shortLabel: 'C5 (4T)' },
+    footprint: { x: -59.9, z: 7, width: 11.0, depth: 26.5, color: '#e2e8f0', shortLabel: 'C5 (4T)' },
     summary:
       'Nhà C5 (Khoa Ngoại ngữ) là tòa giảng đường hiện đại 4 tầng chạy dọc phía Tây (giáp nhà xe đường Đại Hồng Môn), nổi bật với mặt tiền sơn trắng, lan can sắt đen, hệ giàn thép pergola màu đen trên mái bằng và khối sảnh kính xanh dương – khung đen cao 4 tầng ở chính giữa.',
     architectureNote:
@@ -298,11 +298,11 @@ export const LANDMARKS: LandmarkData[] = [
     departments: ['Khoa Điện - Cơ', 'Khoa Xây dựng', 'Khối phụ trợ C8, C9'],
     zone: 'zone_c_west',
     category: 'Giảng đường Khu C',
-    position: [-26.2, 0, 2],
-    interactPosition: [-20.5, 0, 2],
+    position: [-26.0, 0, 2],
+    interactPosition: [-20.0, 0, 2],
     interactRadius: 8.0,
-    spawnFocusPosition: [-19.5, 0, 2],
-    footprint: { x: -26.2, z: 2, width: 8.0, depth: 30, color: '#b8533e', shortLabel: 'C6' },
+    spawnFocusPosition: [-19.0, 0, 2],
+    footprint: { x: -26.0, z: 2, width: 8.6, depth: 31.6, color: '#b8533e', shortLabel: 'C6' },
     summary:
       'Nhà C6 chạy dọc theo trục đường chính ở phía Đông cụm C, nổi bật với phần sảnh bán nguyệt nhô ra mặt đường và hành lang cầu tầng 2 lát gạch nối thông sang cụm giảng đường 2 tầng C8, C9, Nhà C5 và Nhà C3.',
     architectureNote:
@@ -329,11 +329,11 @@ export const LANDMARKS: LandmarkData[] = [
     departments: ['Khoa Kinh tế & QTKD', 'Khoa Kế toán - Tài chính'],
     zone: 'zone_c_west',
     category: 'Giảng đường Khu C',
-    position: [-41, 0, -23],
+    position: [-41, 0, -23.9],
     interactPosition: [-41, 0, -15.5],
     interactRadius: 8.0,
     spawnFocusPosition: [-41, 0, -14.5],
-    footprint: { x: -41, z: -23, width: 27.5, depth: 8.5, color: '#b8533e', shortLabel: 'C7' },
+    footprint: { x: -41, z: -23.9, width: 28.5, depth: 10.4, color: '#b8533e', shortLabel: 'C7' },
     summary:
       'Nhà C7 nằm ở góc Tây Bắc cụm giảng đường Khu C với hình khối vát góc chữ L nối từ đầu Bắc Nhà C5 sang đầu Bắc Nhà C6, đối diện khu Bể bơi và Sân vận động.',
     architectureNote:
@@ -397,7 +397,7 @@ export const LANDMARKS: LandmarkData[] = [
     interactPosition: [5, 0, 104],
     interactRadius: 8.5,
     spawnFocusPosition: [5, 0, 106],
-    footprint: { x: 6, z: 92, width: 32, depth: 30, color: '#c25943', shortLabel: 'B3–B7' },
+    footprint: { x: 6, z: 92, width: 34, depth: 32, color: '#c25943', shortLabel: 'B3–B7' },
     summary:
       'Nằm ngay phía Đông trục đường chính sau Cổng Chính, cụm B3–B7 gồm: Nhà B5 4 tầng mặt tiền trắng hiện đại với vách kính trung tâm ở chính giữa sân, Nhà B4 cánh Tây, Nhà B3 cánh Đông và Nhà B7 ở phía Bắc.',
     architectureNote:
@@ -753,7 +753,7 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   { id: 'col-nhaxe-c1', type: 'box', minX: -72.9, maxX: -68.1, minZ: 85.5, maxZ: 104.5, minY: 0, maxY: 2.82 },
   { id: 'col-c3-fit', type: 'box', minX: -51.1, maxX: -49.9, minZ: 52.1, maxZ: 55.9, minY: 0, maxY: 1.75 },
   { id: 'col-nhaxe-c5', type: 'box', minX: -72.9, maxX: -68.1, minZ: -3.0, maxZ: 17.0, minY: 0, maxY: 2.82 },
-  { id: 'col-c6-bay', type: 'box', minX: -22.45, maxX: -19.6, minZ: 0.2, maxZ: 5.8, minY: 0, maxY: 11.1 },
+  { id: 'col-c6-bay', type: 'box', minX: -21.95, maxX: -19.1, minZ: 0.2, maxZ: 5.8, minY: 0, maxY: 17.5 },
   { id: 'col-c6-round', type: 'circle', x: -33.5, z: -9.5, radius: 2.1, minY: 0, maxY: 4.3 },
   { id: 'col-a-nhaxe-ne-bikes', type: 'box', minX: 71.8, maxX: 73.4, minZ: 63.6, maxZ: 70.8, minY: 0, maxY: 0.92 },
 
@@ -767,7 +767,7 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
       minZ: cz - 0.16,
       maxZ: cz + 0.16,
       minY: 0,
-      maxY: 4.05,
+      maxY: 4.66,
     }))
   ),
 

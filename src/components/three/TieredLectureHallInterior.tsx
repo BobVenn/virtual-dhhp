@@ -168,10 +168,10 @@ export function TieredLectureHallInterior({
         />
       </mesh>
       {/* Whiteboard beside the projection screen */}
-      <mesh position={[s.screenX + 0.03, 1.85, s.whiteboardZ]} material={MAT_STEEL_LEG}>
+      <mesh position={[s.screenX + 0.03, 2.06, s.whiteboardZ]} material={MAT_STEEL_LEG}>
         <boxGeometry args={[0.035, s.whiteboardH + 0.06, s.whiteboardW + 0.06]} />
       </mesh>
-      <mesh position={[s.screenX + 0.055, 1.85, s.whiteboardZ]} rotation={[0, Math.PI / 2, 0]}>
+      <mesh position={[s.screenX + 0.055, 2.06, s.whiteboardZ]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[s.whiteboardW, s.whiteboardH]} />
         <meshStandardMaterial map={wbTex} roughness={0.3} />
       </mesh>
@@ -201,18 +201,18 @@ export function TieredLectureHallInterior({
         )}
       </group>
 
-      {/* 5. 5 Stepped Concrete/Tiled Tiers & Continuous Tiered Desks/Benches (matching image_98cca1c4.png) */}
+      {/* 5. Stepped Concrete/Tiled Tiers & Continuous Tiered Desks/Benches */}
       {s.tiers.map((t) => {
         const tierW = t.maxX - t.minX;
         return (
           <group key={`tier-${t.tierIdx}`}>
             {/* Solid Tiled Tier Riser Block */}
             <mesh
-              position={[t.centerX, t.rise / 2, -0.65]}
+              position={[t.centerX, t.rise / 2, -0.78]}
               material={MAT_TILE_RISER}
               receiveShadow={castShad}
             >
-              <boxGeometry args={[tierW, t.rise, 6.8]} />
+              <boxGeometry args={[tierW, t.rise, 8.75]} />
             </mesh>
             {/* Light-Oak Desk Top */}
             <mesh
@@ -223,7 +223,7 @@ export function TieredLectureHallInterior({
             >
               <boxGeometry args={[0.42, 0.045, deskLen]} />
             </mesh>
-            {/* Front Oak Modesty Panel (matching photo image_98cca1c4.png) */}
+            {/* Front Oak Modesty Panel */}
             <mesh
               position={[t.deskX - 0.19, t.rise + 0.42, deskCz]}
               material={MAT_OAK_MODESTY}
@@ -252,7 +252,7 @@ export function TieredLectureHallInterior({
               <boxGeometry args={[0.032, 0.34, deskLen - 0.04]} />
             </mesh>
             {/* Steel Frame Legs along the long row */}
-            {[-2.15, -0.7, 0.7, 2.15].map((lzOff, li) => (
+            {[-2.85, -1.42, 0, 1.42, 2.85].map((lzOff, li) => (
               <mesh
                 key={`leg-${t.tierIdx}-${li}`}
                 position={[t.centerX + 0.02, t.rise + 0.21, deskCz + lzOff]}
@@ -281,9 +281,9 @@ export function TieredLectureHallInterior({
         );
       })}
 
-      {/* 7. 6 Ceiling Fans (2 columns x 3 rows) & Fluorescent Lights */}
-      {[-1.5, 0.85, 3.1].map((fx, fi) =>
-        [-2.35, -0.35].map((fz, ci) => {
+      {/* 7. Ceiling Fans & Fluorescent Lights */}
+      {[-2.0, 0.8, 3.4].map((fx, fi) =>
+        [-3.2, -0.8].map((fz, ci) => {
           const fanMat = (fi + ci) % 2 === 0 ? MAT_FAN_WHITE : MAT_FAN_MINT;
           return (
             <group key={`fan-${fi}-${ci}`} position={[fx, ceilY - 0.28, fz]}>
@@ -304,28 +304,28 @@ export function TieredLectureHallInterior({
           );
         })
       )}
-      {[-2.4, -0.3].map((lz, li) => (
+      {[-3.2, -0.7].map((lz, li) => (
         <mesh
           key={`light-${li}`}
           position={[0.8, ceilY - 0.03, lz]}
           material={MAT_TUBE_LIGHT}
         >
-          <boxGeometry args={[5.4, 0.05, 0.14]} />
+          <boxGeometry args={[6.4, 0.05, 0.14]} />
         </mesh>
       ))}
 
-      {/* 8. White Square-Pane Window Grid Mullions along -Z Exterior Wall (matching image_98cca1c4.png) */}
-      {[-3.0, -1.6, -0.2, 1.2, 2.6].map((wx, wi) => (
+      {/* 8. White Square-Pane Window Grid Mullions along -Z Exterior Wall */}
+      {[-3.6, -2.0, -0.4, 1.2, 2.8].map((wx, wi) => (
         <mesh
           key={`wm-${wi}`}
-          position={[wx, 1.72, -def.depth / 2 + 0.09]}
+          position={[wx, 2.02, -def.depth / 2 + 0.09]}
           material={MAT_MULLION_WHITE}
         >
-          <boxGeometry args={[0.08, 1.56, 0.08]} />
+          <boxGeometry args={[0.08, 1.88, 0.08]} />
         </mesh>
       ))}
       <mesh
-        position={[0, 1.98, -def.depth / 2 + 0.09]}
+        position={[0, 2.24, -def.depth / 2 + 0.09]}
         material={MAT_MULLION_WHITE}
       >
         <boxGeometry args={[def.width - 0.4, 0.1, 0.09]} />

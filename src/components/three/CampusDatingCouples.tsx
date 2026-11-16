@@ -1,6 +1,7 @@
 import { MutableRefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { WORLD_FLOOR_H, WORLD_PLINTH_H } from '../../data/inWorldBuildings';
 import { QualityPreset } from '../../types/campus';
 import {
   createChatBubbleTexture,
@@ -45,17 +46,19 @@ interface DatingCoupleSpec {
 // Verified exact world coordinates:
 // 1) GDQP&AN (bld-gdqp-gd) Tầng 2 Hành lang phía Nam (matching image_7754a27f.png)
 // 2) SVĐ Khán đài Nam — Hàng ghế trên cùng Bậc 6 (tierIdx=5, matching image_07e61761.png)
+const GDQP_F2_Y = WORLD_PLINTH_H + WORLD_FLOOR_H;
+
 const COUPLE_SPECS: DatingCoupleSpec[] = [
   {
     id: SECRET_COUPLE_GDQP_ID,
     label: 'Cặp đôi hẹn hò lén lút ở Hành lang Tầng 2 GDQP&AN',
     mode: 'standing',
-    boyPos: [68.5, 3.84, -18.5],
-    girlPos: [68.0, 3.84, -18.0],
+    boyPos: [68.5, GDQP_F2_Y, -18.5],
+    girlPos: [68.0, GDQP_F2_Y, -18.0],
     boyYaw: Math.atan2(68.0 - 68.5, -18.0 - -18.5),
     girlYaw: Math.atan2(68.5 - 68.0, -18.5 - -18.0),
-    bubbleAnchor: [68.25, 6.24, -18.25],
-    heartAnchor: [68.25, 5.66, -18.25],
+    bubbleAnchor: [68.25, GDQP_F2_Y + 2.4, -18.25],
+    heartAnchor: [68.25, GDQP_F2_Y + 1.82, -18.25],
     boyShirt: '#4d6b3c',
     boyPants: '#384e2b',
     girlShirt: '#557542',

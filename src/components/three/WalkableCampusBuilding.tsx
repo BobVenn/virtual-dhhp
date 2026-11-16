@@ -778,16 +778,16 @@ export function WalkableCampusBuilding({
                       />
                     </mesh>
 
-                    {/* 7 Steps on Flight 1 (Left lane going -Z) + 7 Steps on Flight 2 (Right lane going +Z) */}
-                    {Array.from({ length: 7 }).map((_, sIdx) => {
-                      const t = (sIdx + 0.5) / 7;
+                    {/* 8 Steps on Flight 1 (Left lane going -Z) + 8 Steps on Flight 2 (Right lane going +Z) */}
+                    {Array.from({ length: 8 }).map((_, sIdx) => {
+                      const t = (sIdx + 0.5) / 8;
                       const spanZ = Math.max(1.2, corridorZMin - stairTurnZ);
                       const stepZ1 = corridorZMin - t * spanZ;
                       const stepY1 = t * (WORLD_FLOOR_H / 2) - 0.09;
                       const stepZ2 = stairTurnZ + t * spanZ;
                       const stepY2 = WORLD_FLOOR_H / 2 + t * (WORLD_FLOOR_H / 2) - 0.09;
                       const laneW = stairW * 0.44;
-                      const stepD = spanZ / 6.5;
+                      const stepD = spanZ / 7.5;
 
                       return (
                         <group key={`step-${sIdx}`}>
@@ -985,16 +985,19 @@ export function WalkableCampusBuilding({
                 <boxGeometry args={[9.4, 0.24, 2.2]} />
               </mesh>
               {/* 2 Cột gạch đỏ đặc trưng hai bên cổng Đoàn Thanh niên (ảnh thực tế) */}
-              {[-4.85, 4.85].map((bx, bi) => (
-                <group key={`b8-brick-${bi}`} position={[bx, 0, 0.38]}>
-                  <mesh position={[0, 2.25, 0]} material={mats.brickRed} castShadow={castShad}>
-                    <boxGeometry args={[0.72, 4.5, 0.72]} />
-                  </mesh>
-                  <mesh position={[0, 4.58, 0]} material={mats.stuccoWhite} castShadow={castShad}>
-                    <boxGeometry args={[0.88, 0.22, 0.88]} />
-                  </mesh>
-                </group>
-              ))}
+              {[-4.85, 4.85].map((bx, bi) => {
+                const pierH = WORLD_PLINTH_H + WORLD_FLOOR_H + 0.66;
+                return (
+                  <group key={`b8-brick-${bi}`} position={[bx, 0, 0.38]}>
+                    <mesh position={[0, pierH / 2, 0]} material={mats.brickRed} castShadow={castShad}>
+                      <boxGeometry args={[0.72, pierH, 0.72]} />
+                    </mesh>
+                    <mesh position={[0, pierH + 0.08, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                      <boxGeometry args={[0.88, 0.22, 0.88]} />
+                    </mesh>
+                  </group>
+                );
+              })}
               {/* Dầm khẩu hiệu xanh dương "TUỔI TRẺ TRƯỜNG ĐHHP ĐOÀN KẾT - TIÊN PHONG..." */}
               <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H - 0.14, 0.2]} material={mats.stuccoWhite} castShadow={castShad}>
                 <boxGeometry args={[9.2, 0.68, 0.42]} />
@@ -1081,16 +1084,19 @@ export function WalkableCampusBuilding({
                 </>
               )}
               {def.id === 'bld-b9' &&
-                [-halfW + 0.45, halfW - 0.45].map((bx, bi) => (
-                  <group key={`b9-brick-${bi}`} position={[bx, 0, 0.35]}>
-                    <mesh position={[0, 2.0, 0]} material={mats.brickRed} castShadow={castShad}>
-                      <boxGeometry args={[0.62, 4.0, 0.62]} />
-                    </mesh>
-                    <mesh position={[0, 4.08, 0]} material={mats.stuccoWhite} castShadow={castShad}>
-                      <boxGeometry args={[0.76, 0.18, 0.76]} />
-                    </mesh>
-                  </group>
-                ))}
+                [-halfW + 0.45, halfW - 0.45].map((bx, bi) => {
+                  const pierH = WORLD_PLINTH_H + WORLD_FLOOR_H + 0.36;
+                  return (
+                    <group key={`b9-brick-${bi}`} position={[bx, 0, 0.35]}>
+                      <mesh position={[0, pierH / 2, 0]} material={mats.brickRed} castShadow={castShad}>
+                        <boxGeometry args={[0.62, pierH, 0.62]} />
+                      </mesh>
+                      <mesh position={[0, pierH + 0.08, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                        <boxGeometry args={[0.76, 0.18, 0.76]} />
+                      </mesh>
+                    </group>
+                  );
+                })}
             </group>
           )}
           {[-2.2, 2.2].map((px, i) => (

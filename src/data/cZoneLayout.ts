@@ -1,7 +1,7 @@
 import { CampusCollider } from '../types/campus';
 
-export const SKYBRIDGE_Y = 0.24 + 3.6; // WORLD_PLINTH_H + WORLD_FLOOR_H = 3.84m
-export const SKYBRIDGE_UNDERSIDE_Y = SKYBRIDGE_Y - 0.22; // 3.62m
+export const SKYBRIDGE_Y = 0.24 + 4.2; // WORLD_PLINTH_H + WORLD_FLOOR_H = 4.44m
+export const SKYBRIDGE_UNDERSIDE_Y = SKYBRIDGE_Y - 0.22; // 4.22m
 
 export function isLectureHallBuilding(defId: string): boolean {
   return defId === 'bld-c8' || defId === 'bld-c9' || defId === 'bld-b9';
@@ -26,36 +26,36 @@ export interface LectureHallTierSpec {
 }
 
 export const LECTURE_HALL_SPEC = {
-  podiumMinX: -4.05,
-  podiumMaxX: -2.55,
-  podiumMinZ: -3.95,
-  podiumMaxZ: 1.35,
+  podiumMinX: -4.62,
+  podiumMaxX: -3.05,
+  podiumMinZ: -5.05,
+  podiumMaxZ: 2.05,
   podiumHeight: 0.2,
-  teacherDeskX: -3.02,
-  teacherDeskZ: -2.55,
-  screenX: -4.05,
-  screenZ: -1.1,
-  screenY: 1.98,
-  screenW: 2.6,
-  screenH: 1.45,
-  whiteboardZ: -3.25,
-  whiteboardW: 1.45,
-  whiteboardH: 1.0,
-  projectorX: -0.75,
-  projectorZ: -1.1,
-  projectorY: 2.98,
-  stairAisleMinZ: 0.78,
-  stairAisleMaxZ: 1.75,
-  deskMinZ: -3.95,
-  deskMaxZ: 0.72,
-  seatZs: [-3.35, -2.05, -0.75, 0.35] as readonly number[],
-  tiersStartX: -1.55,
-  tiersEndX: 4.02,
-  tierCount: 5,
-  tierRiseStep: 0.16,
-  tiers: Array.from({ length: 5 }, (_, i): LectureHallTierSpec => {
-    const startX = -1.55;
-    const stepD = (4.02 - startX) / 5;
+  teacherDeskX: -3.55,
+  teacherDeskZ: -3.35,
+  screenX: -4.62,
+  screenZ: -1.35,
+  screenY: 2.24,
+  screenW: 2.8,
+  screenH: 1.56,
+  whiteboardZ: -3.85,
+  whiteboardW: 1.55,
+  whiteboardH: 1.06,
+  projectorX: -0.95,
+  projectorZ: -1.35,
+  projectorY: 3.48,
+  stairAisleMinZ: 1.48,
+  stairAisleMaxZ: 2.65,
+  deskMinZ: -5.05,
+  deskMaxZ: 1.38,
+  seatZs: [-4.3, -2.9, -1.5, -0.1, 0.92] as readonly number[],
+  tiersStartX: -1.95,
+  tiersEndX: 4.55,
+  tierCount: 6,
+  tierRiseStep: 0.15,
+  tiers: Array.from({ length: 6 }, (_, i): LectureHallTierSpec => {
+    const startX = -1.95;
+    const stepD = (4.55 - startX) / 6;
     const minX = startX + i * stepD;
     const maxX = minX + stepD;
     const centerX = (minX + maxX) / 2;
@@ -64,7 +64,7 @@ export const LECTURE_HALL_SPEC = {
       minX,
       maxX,
       centerX,
-      rise: 0.16 * (i + 1),
+      rise: 0.15 * (i + 1),
       deskX: centerX - 0.14,
       seatX: centerX + 0.24,
     };
@@ -238,9 +238,9 @@ export function getSkybridgeOverheadCeilingAt(
 export const C_ZONE_PARAPET_SEGMENTS = {
   // East-West skybridge (Z = 5.0..7.4)
   ewNorth: [
-    [-54.4, -51.4],
-    [-43.0, -40.6],
-    [-32.2, -30.0],
+    [-54.4, -52.0],
+    [-42.4, -41.2],
+    [-31.6, -30.1],
   ] as [number, number][],
   ewSouth: [
     [-54.4, C_ZONE_COURTYARD_STAIR.gapMinX],

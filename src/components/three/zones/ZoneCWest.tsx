@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import {
   LIBRARY_C4_CENTER,
   WALKABLE_BUILDINGS,
+  WORLD_FLOOR_H,
+  WORLD_PLINTH_H,
 } from '../../../data/inWorldBuildings';
 import { GamePhase, QualityPreset } from '../../../types/campus';
 import { getCampusMaterials } from '../../../utils/materials';
@@ -88,27 +90,27 @@ export function ZoneCWest({ quality, gamePhase, playerPosRef }: ZoneProps) {
               </mesh>
             </group>
 
-            {/* Hành lang cột trắng nối thông giữa Tòa C1 (z=81.75) và Tòa C3 (z=65.0) (per photo image_6a6f7f39.png) */}
+            {/* Hành lang cột trắng nối thông giữa Tòa C1 (z=81.5) và Tòa C3 (z=65.0) */}
             <group name="c1-c3-white-corridor" position={[-54.5, 0, 73.4]}>
               {/* Nền lát gạch nối thẳng giữa hành lang C3 và C1 (tránh chênh đường nhựa z=66.5) */}
               <mesh position={[0, 0.045, 1.9]} material={mats.pavingStone} receiveShadow={castShad}>
                 <boxGeometry args={[3.1, 0.09, 13.0]} />
               </mesh>
               {/* Mái bằng trắng liên hoàn nối liền mái hiên C1 và C3 */}
-              <mesh position={[0, 3.74, 0]} material={mats.stuccoWhite} castShadow={castShad} receiveShadow={castShad}>
+              <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H - 0.1, 0]} material={mats.stuccoWhite} castShadow={castShad} receiveShadow={castShad}>
                 <boxGeometry args={[3.45, 0.28, 17.0]} />
               </mesh>
-              <mesh position={[0, 3.96, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+              <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + 0.12, 0]} material={mats.stuccoWhite} castShadow={castShad}>
                 <boxGeometry args={[3.55, 0.16, 17.0]} />
               </mesh>
               {/* Hàng cột trắng đôi dọc hành lang (khoảng hở rộng tại z=65..69.2 cho đường ngang z=66.5 đi qua thoải mái) */}
               {[-8.2, -4.2, -0.2, 4.0, 8.1].map((cz, ci) => (
                 <group key={`c13-col-${ci}`} position={[0, 0, cz]}>
-                  <mesh position={[-1.35, 1.85, 0]} material={mats.stuccoWhite} castShadow={castShad}>
-                    <boxGeometry args={[0.28, 3.7, 0.28]} />
+                  <mesh position={[-1.35, (WORLD_PLINTH_H + WORLD_FLOOR_H - 0.14) / 2, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                    <boxGeometry args={[0.28, WORLD_PLINTH_H + WORLD_FLOOR_H - 0.14, 0.28]} />
                   </mesh>
-                  <mesh position={[1.35, 1.85, 0]} material={mats.stuccoWhite} castShadow={castShad}>
-                    <boxGeometry args={[0.28, 3.7, 0.28]} />
+                  <mesh position={[1.35, (WORLD_PLINTH_H + WORLD_FLOOR_H - 0.14) / 2, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                    <boxGeometry args={[0.28, WORLD_PLINTH_H + WORLD_FLOOR_H - 0.14, 0.28]} />
                   </mesh>
                 </group>
               ))}
@@ -192,14 +194,14 @@ export function ZoneCWest({ quality, gamePhase, playerPosRef }: ZoneProps) {
             </group>
 
             {/* C6 Semicircular East Bay & Gazebo */}
-            <group position={[-22.4, 0, 3.0]}>
-              <mesh position={[0, 5.2, 0]} material={mats.stuccoCream} castShadow={castShad}>
-                <cylinderGeometry args={[2.7, 2.8, 10.4, 16, 1, false, 0, Math.PI]} />
+            <group position={[-21.9, 0, 3.0]}>
+              <mesh position={[0, WORLD_FLOOR_H * 2, 0]} material={mats.stuccoCream} castShadow={castShad}>
+                <cylinderGeometry args={[2.7, 2.8, WORLD_FLOOR_H * 4, 16, 1, false, 0, Math.PI]} />
               </mesh>
-              <mesh position={[0, 10.75, 0]} material={mats.roofBurgundyTile} castShadow={castShad}>
+              <mesh position={[0, WORLD_FLOOR_H * 4 + 0.35, 0]} material={mats.roofBurgundyTile} castShadow={castShad}>
                 <cylinderGeometry args={[3.1, 3.1, 0.7, 16, 1, false, 0, Math.PI]} />
               </mesh>
-              <BuildingSign code="C6" position={[2.82, 6.6, 0]} rotationY={Math.PI / 2} />
+              <BuildingSign code="C6" position={[2.82, WORLD_FLOOR_H * 2 + 0.4, 0]} rotationY={Math.PI / 2} />
             </group>
 
             {/* Hệ thống hành lang cầu tầng 2 lát gạch nối thông C5 ↔ C9 ↔ C8 ↔ C6 và C3 ↔ C5 */}
