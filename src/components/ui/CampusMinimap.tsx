@@ -139,7 +139,8 @@ export function CampusMinimap({
           <rect x={14.5} y={106} width={4} height={142} fill="#525a65" />
           <rect x={7} y={217} width={9.5} height={20} fill="#64748b" />
           <rect x={13.5} y={237} width={6} height={3} fill="#2563eb" stroke="#facc15" strokeWidth={0.5} />
-          <rect x={7} y={202} width={152} height={4.2} fill="#525a65" />
+          <rect x={7} y={202} width={105} height={4.2} fill="#525a65" />
+          <rect x={110} y={187.5} width={50} height={4.0} fill="#525a65" />
           <rect x={64} y={195} width={43} height={13} fill="#5a6370" />
           <rect x={16} y={172} width={46} height={4.2} fill="#525a65" />
           <rect x={63} y={153} width={68} height={4.2} fill="#525a65" />
@@ -173,7 +174,58 @@ export function CampusMinimap({
           <circle cx={87} cy={138} r={5} fill="#d2cbc0" />
           <circle cx={87} cy={138} r={3.6} fill="#3f7334" />
           <rect x={71} y={103} width={32} height={16} fill="#64748b" />
-          <rect x={115.5} y={131} width={40} height={70} fill="#467c37" />
+          <rect x={115.5} y={131} width={40} height={56} fill="#467c37" />
+
+          {/* Khu A Asphalt Courtyard & Sub-Buildings A2, A3, A5, A6, A7, A8, A9, Nhà xe (matching site plan image_c14358db) */}
+          <g
+            className="cursor-pointer"
+            onClick={() => {
+              const lm = byId('khu_a');
+              if (lm) onFastTravelLandmark(lm);
+            }}
+            onMouseEnter={() => {
+              const lm = byId('khu_a');
+              if (lm) {
+                setHoveredTarget({
+                  label: 'Khu A (A1–A9)',
+                  hint: 'Click để tới Hội trường A1 & Khu A',
+                });
+              }
+            }}
+            onMouseLeave={() => setHoveredTarget(null)}
+          >
+            {/* Unified Khu A asphalt plaza */}
+            <rect x={113.4} y={191.2} width={44.8} height={54.5} fill="#64748b" stroke="#1e293b" strokeWidth={0.6} />
+            {/* Courtyard green planters flanking A1 & A3 */}
+            <rect x={125.6} y={216.7} width={2.1} height={11.6} fill="#3f7334" />
+            <rect x={143.4} y={216.7} width={2.1} height={11.6} fill="#3f7334" />
+            <rect x={121.6} y={214.5} width={2.0} height={15.6} fill="#3f7334" />
+            {/* A9 (North, red roof) */}
+            <rect x={127.4} y={191.6} width={19.6} height={6.4} rx={0.8} fill="#c25943" stroke="#0f172a" strokeWidth={0.55} />
+            <text x={137.2} y={196.1} textAnchor="middle" fontSize="4.2" fontWeight="700" fill="#ffffff">A9</text>
+            {/* A7 (4 floors, white/red roof) */}
+            <rect x={127.0} y={200.3} width={20.4} height={7.0} rx={0.8} fill="#f1f5f9" stroke="#0f172a" strokeWidth={0.55} />
+            <text x={137.2} y={205.2} textAnchor="middle" fontSize="4.4" fontWeight="700" fill="#0f172a">A7</text>
+            {/* A8 (West-North, Hiệu bộ wood-slat portal) */}
+            <rect x={113.8} y={192.6} width={11.6} height={10.8} rx={0.8} fill="#e2e8f0" stroke="#0f172a" strokeWidth={0.55} />
+            <text x={119.6} y={199.4} textAnchor="middle" fontSize="4.6" fontWeight="700" fill="#0f172a">A8</text>
+            {/* A3 (Long West wing) */}
+            <rect x={114.1} y={208.2} width={6.8} height={28.0} rx={0.8} fill="#f1f5f9" stroke="#0f172a" strokeWidth={0.55} />
+            <text x={117.5} y={223.6} textAnchor="middle" fontSize="4.4" fontWeight="700" fill="#0f172a">A3</text>
+            {/* A2 (South-West along Phan Đăng Lưu) */}
+            <rect x={116.2} y={238.3} width={14.0} height={6.4} rx={0.8} fill="#c25943" stroke="#0f172a" strokeWidth={0.55} />
+            <text x={123.2} y={242.8} textAnchor="middle" fontSize="4.4" fontWeight="700" fill="#ffffff">A2</text>
+            {/* A6 (Long East wing along Khúc Trì) */}
+            <rect x={150.2} y={205.6} width={6.8} height={21.6} rx={0.8} fill="#c25943" stroke="#0f172a" strokeWidth={0.55} />
+            <text x={153.6} y={217.8} textAnchor="middle" fontSize="4.4" fontWeight="700" fill="#ffffff">A6</text>
+            {/* A5 (South-East L-corner) */}
+            <rect x={148.2} y={227.4} width={8.0} height={9.2} rx={0.8} fill="#c25943" stroke="#0f172a" strokeWidth={0.55} />
+            <text x={152.2} y={233.3} textAnchor="middle" fontSize="4.4" fontWeight="700" fill="#ffffff">A5</text>
+            {/* Nhà xe Đông Bắc (red roof) & Nhà xe Đông Nam (blue roof) & Bảo vệ Cổng A */}
+            <rect x={149.6} y={194.1} width={7.2} height={10.2} rx={0.6} fill="#991b1b" stroke="#0f172a" strokeWidth={0.45} />
+            <rect x={151.8} y={237.1} width={6.0} height={8.2} rx={0.6} fill="#1d4ed8" stroke="#0f172a" strokeWidth={0.45} />
+            <rect x={138.2} y={235.8} width={4.0} height={4.0} rx={0.6} fill="#f8fafc" stroke="#991b1b" strokeWidth={0.5} />
+          </g>
 
           {/* GDQP Zone (Clickable Fast Travel) */}
           <g

@@ -3,7 +3,11 @@ import * as THREE from 'three';
 import { WALKABLE_BUILDINGS } from '../../../data/inWorldBuildings';
 import { GamePhase, QualityPreset } from '../../../types/campus';
 import { getCampusMaterials } from '../../../utils/materials';
-import { getSignTexture } from '../../../utils/textures';
+import {
+  getA8WoodWallTexture,
+  getSignTexture,
+} from '../../../utils/textures';
+import { AuditoriumA1Building } from '../AuditoriumA1Building';
 import { BuildingLOD } from '../BuildingLOD';
 import { BuildingSign } from '../BuildingSign';
 import { WalkableCampusBuilding } from '../WalkableCampusBuilding';
@@ -16,11 +20,10 @@ interface ZoneProps {
 
 const C1_C2_IDS = new Set(['bld-c1', 'bld-c2']);
 const KHU_A_IDS = new Set([
-  'bld-a1',
   'bld-a2',
   'bld-a3',
-  'bld-a4',
   'bld-a5',
+  'bld-a6',
   'bld-a7',
   'bld-a8',
   'bld-a9',
@@ -166,6 +169,7 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
     () => getSignTexture('TRẠM LẤY VÉ XE · VÀO / RA', '#1d4ed8', '#fef08a', 'QUẸT THẺ THÔNG MINH'),
     []
   );
+  const a8WoodWallTex = useMemo(() => getA8WoodWallTexture(), []);
 
   const c1c2Buildings = useMemo(
     () => WALKABLE_BUILDINGS.filter((b) => C1_C2_IDS.has(b.id)),
@@ -601,39 +605,112 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
         )}
       </BuildingLOD>
 
-      {/* 3. CỔNG A (x = +51, z = 114) */}
-      <group position={[51, 0, 114]}>
-        {[-4.8, -3.5, 3.5, 4.8].map((px, i) => (
-          <group key={i} position={[px, 0, 0]}>
-            <mesh position={[0, 1.75, 0]} material={mats.brickRed} castShadow={castShad}>
-              <boxGeometry args={[0.96, 3.5, 0.96]} />
+      {/* 3. CỔNG A (x = 65.5, z = 114) & PHÒNG BẢO VỆ TRẮNG MÁI ĐỎ + NHÀ XE MÁI XANH (theo ảnh image_2364ae17 & vệ tinh image_d1b7e544) */}
+      <group position={[65.5, 0, 114]}>
+        {/* Two crisp white gate pillars with crimson base trim */}
+        {[-4.2, 4.2].map((px, i) => (
+          <group key={`ga-pil-${i}`} position={[px, 0, 0]}>
+            <mesh position={[0, 1.72, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+              <boxGeometry args={[1.04, 3.44, 1.04]} />
             </mesh>
-            <mesh position={[0, 3.6, 0]} material={mats.stuccoWhite} castShadow={castShad}>
-              <boxGeometry args={[1.18, 0.22, 1.18]} />
+            <mesh position={[0, 0.28, 0]} material={mats.brickRed}>
+              <boxGeometry args={[1.1, 0.56, 1.1]} />
+            </mesh>
+            <mesh position={[0, 3.55, 0]} material={mats.roofRedTile} castShadow={castShad}>
+              <boxGeometry args={[1.26, 0.22, 1.26]} />
             </mesh>
           </group>
         ))}
-        <group position={[7.2, 0, -3.5]}>
-          <mesh position={[0, 1.35, 0]} material={mats.stuccoWhite} castShadow={castShad} receiveShadow={castShad}>
-            <boxGeometry args={[3.8, 2.7, 3.6]} />
+        {/* Retracted crimson metal gate leaves on sides + low black steel barrier wings */}
+        {[-3.45, 3.45].map((gx, gi) => (
+          <mesh key={`ga-leaf-${gi}`} position={[gx, 0.92, -0.35]} material={mats.crimsonRed} castShadow={castShad}>
+            <boxGeometry args={[1.35, 1.75, 0.1]} />
           </mesh>
-          <mesh position={[0, 3.25, 0]} rotation={[0, Math.PI / 4, 0]} material={mats.roofRedTile} castShadow={castShad}>
-            <coneGeometry args={[3.35, 1.35, 4]} />
-          </mesh>
-          <mesh position={[-2.1, 1.9, 0.6]} rotation={[0, 0, 0.3]} material={mats.royalBlue}>
-            <boxGeometry args={[1.3, 0.12, 2.6]} />
-          </mesh>
-        </group>
+        ))}
+        {[-5.6, 5.2].map((bx, bi) => (
+          <group key={`ga-bar-${bi}`} position={[bx, 0, -3.2]}>
+            <mesh position={[0, 0.72, 0]} material={mats.metalDark}>
+              <boxGeometry args={[2.8, 0.06, 0.06]} />
+            </mesh>
+            <mesh position={[0, 0.38, 0]} material={mats.metalDark}>
+              <boxGeometry args={[2.8, 0.04, 0.04]} />
+            </mesh>
+            {[-1.2, 0, 1.2].map((px, pi) => (
+              <mesh key={pi} position={[px, 0.4, 0]} material={mats.metalDark}>
+                <boxGeometry args={[0.06, 0.8, 0.06]} />
+              </mesh>
+            ))}
+          </group>
+        ))}
       </group>
 
-      {/* Nhà xe góc Đông Nam */}
-      <group position={[70, 0, 110.2]}>
-        <mesh position={[0, 1.5, 0]} material={mats.stuccoWhite} castShadow={castShad} receiveShadow={castShad}>
-          <boxGeometry args={[9.4, 3.0, 4.8]} />
+      {/* Phòng Bảo vệ Cổng A: Nhà vuông 1 tầng sơn trắng mái ngói đỏ 4 mái (x = 60.2, z = 105.8) */}
+      <group position={[60.2, 0, 105.8]}>
+        <mesh position={[0, 0.12, 0]} material={mats.concretePlinth} receiveShadow={castShad}>
+          <boxGeometry args={[4.4, 0.24, 4.4]} />
         </mesh>
-        <mesh position={[0, 3.15, 0]} material={mats.roofSlate} castShadow={castShad}>
-          <boxGeometry args={[10.0, 0.35, 5.4]} />
+        <mesh
+          position={[0, 1.54, 0]}
+          material={mats.stuccoWhite}
+          castShadow={castShad}
+          receiveShadow={castShad}
+        >
+          <boxGeometry args={[4.0, 2.62, 4.0]} />
         </mesh>
+        {/* Observation windows on South & East faces */}
+        <mesh position={[0, 1.66, 2.02]} material={mats.glassCurtain}>
+          <boxGeometry args={[2.1, 1.05, 0.06]} />
+        </mesh>
+        <mesh position={[2.02, 1.66, 0]} material={mats.glassCurtain}>
+          <boxGeometry args={[0.06, 1.05, 2.1]} />
+        </mesh>
+        <mesh
+          position={[0, 3.52, 0]}
+          rotation={[0, Math.PI / 4, 0]}
+          material={mats.roofRedTile}
+          castShadow={castShad}
+        >
+          <coneGeometry args={[3.45, 1.38, 4]} />
+        </mesh>
+        <BuildingSign code="BẢO VỆ" position={[2.05, 2.46, 0]} rotationY={Math.PI / 2} width={1.8} height={0.62} />
+      </group>
+
+      {/* Nhà xe Đông Nam mái tôn xanh dương + xe SUV trắng đỗ trước A5 (x = 74.8, z = 109.2 — đúng ảnh image_2364ae17 & image_8aa3af7f) */}
+      <group position={[74.8, 0, 109.2]}>
+        <mesh position={[0, 2.95, 0]} material={mats.roofCobaltBlue} castShadow={castShad}>
+          <boxGeometry args={[6.0, 0.2, 8.2]} />
+        </mesh>
+        {[-2.6, 2.6].map((px, xi) =>
+          [-3.6, 0, 3.6].map((pz, zi) => (
+            <mesh key={`se-pk-${xi}-${zi}`} position={[px, 1.48, pz]} material={mats.metalSteel}>
+              <cylinderGeometry args={[0.08, 0.08, 2.95, 8]} />
+            </mesh>
+          ))
+        )}
+        {/* White SUV parked under front bay of SE carport */}
+        <group position={[-0.35, 0, -1.6]} rotation={[0, -Math.PI / 2, 0]}>
+          <mesh position={[0, 0.56, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+            <boxGeometry args={[1.82, 0.68, 4.1]} />
+          </mesh>
+          <mesh position={[0, 1.1, -0.22]} material={mats.stuccoWhite} castShadow={castShad}>
+            <boxGeometry args={[1.58, 0.58, 2.45]} />
+          </mesh>
+          <mesh position={[0, 1.08, -0.22]} material={mats.glassCurtain}>
+            <boxGeometry args={[1.62, 0.42, 2.28]} />
+          </mesh>
+          {[-0.88, 0.88].map((wx) =>
+            [-1.32, 1.32].map((wz, wIdx) => (
+              <mesh
+                key={`suv-w-${wx}-${wIdx}`}
+                position={[wx, 0.3, wz]}
+                rotation={[0, 0, Math.PI / 2]}
+                material={mats.metalDark}
+              >
+                <cylinderGeometry args={[0.3, 0.3, 0.2, 10]} />
+              </mesh>
+            ))
+          )}
+        </group>
       </group>
 
       {/* 4. NHÀ C1 & C2 (WALKABLE OPEN-CORRIDOR) */}
@@ -749,15 +826,25 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
         )}
       </BuildingLOD>
 
-      {/* 5. CỤM KHU A: A1 (HIỆU BỘ) & A2–A9 (WALKABLE OPEN-CORRIDOR) */}
+      {/* 5. CỤM KHU A: HỘI TRƯỜNG 1 TẦNG A1 & CÁC DÃY A2, A3, A5, A6, A7, A8, A9 (ĐỒNG BỘ BẢN ĐỒ VỆ TINH & 11 ẢNH THỰC TẾ) */}
       <BuildingLOD
-        center={[54.5, 92]}
+        center={[55.5, 88]}
         quality={quality}
         gamePhase={gamePhase}
         playerPosRef={playerPosRef}
       >
         {(lod) => (
           <group name="khu-a-complex">
+            {/* Hội trường Lớn A1 — Chỉ 1 tầng cao bề thế ở trung tâm sân Khu A */}
+            <AuditoriumA1Building
+              mats={mats}
+              lod={lod}
+              castShad={castShad}
+              gamePhase={gamePhase}
+              playerPosRef={playerPosRef}
+            />
+
+            {/* Các tòa A2, A3, A5, A6, A7 (4 tầng), A8, A9 */}
             {khuABuildings.map((def) => (
               <WalkableCampusBuilding
                 key={def.id}
@@ -770,19 +857,225 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
               />
             ))}
 
-            {/* Nhà xe Đông Bắc Khu A */}
-            {lod !== 'low' && (
-              <group position={[70.5, 0, 73.5]}>
-                <mesh position={[0, 2.7, 0]} material={mats.roofSlate} castShadow={castShad}>
-                  <boxGeometry args={[8.4, 0.22, 4.8]} />
+            {/* MẶT TIỀN ĐẶC TRƯNG NHÀ A8: VÁCH GỖ LAM ĐỨNG LOGO & CHỮ VÀNG ĐH HẢI PHÒNG + BỒN HOA RỰC RỠ (ảnh cuối image_d4e92cb8 & image_b1fba5b6) */}
+            <group name="a8-bespoke-wood-portal" position={[39.6, 0, 66.0]}>
+              {/* 5 black granite front entrance steps (z = 5.4 .. 7.1) */}
+              {[0, 1, 2, 3].map((si) => {
+                const sh = (0.24 * (4 - si)) / 4;
+                const sd = 0.42 + si * 0.42;
+                return (
+                  <mesh key={`a8-st-${si}`} position={[-0.15, sh / 2, 5.4 + sd / 2]} receiveShadow={castShad}>
+                    <boxGeometry args={[5.6, sh, sd]} />
+                    <meshStandardMaterial color="#1f2937" roughness={0.65} />
+                  </mesh>
+                );
+              })}
+              {/* Flanking white portal piers (matching colliders [-3.25..-2.65] & [2.35..2.95]) */}
+              {[-2.95, 2.65].map((px, pi) => (
+                <mesh
+                  key={`a8-pier-${pi}`}
+                  position={[px, 3.74, 5.85]}
+                  material={mats.stuccoWhite}
+                  castShadow={castShad}
+                >
+                  <boxGeometry args={[0.58, 7.48, 0.62]} />
                 </mesh>
-                {[-3, 3].map((px, i) => (
-                  <mesh key={i} position={[px, 1.35, 0]} material={mats.metalDark}>
-                    <cylinderGeometry args={[0.1, 0.1, 2.7, 8]} />
+              ))}
+              {/* Projecting white mid-level canopy soffit & top portal crown beam */}
+              <mesh position={[-0.15, 3.92, 5.86]} material={mats.stuccoWhite} castShadow={castShad}>
+                <boxGeometry args={[6.18, 0.28, 0.96]} />
+              </mesh>
+              <mesh position={[-0.15, 7.36, 5.86]} material={mats.stuccoWhite} castShadow={castShad}>
+                <boxGeometry args={[6.22, 0.32, 0.96]} />
+              </mesh>
+              {/* Upper Floor-2 vertical white-silver architectural louver screen */}
+              {lod !== 'low' &&
+                Array.from({ length: 15 }).map((_, li) => {
+                  const lx = -2.45 + li * 0.33;
+                  return (
+                    <mesh key={`a8-louv-${li}`} position={[lx, 5.64, 6.08]} material={mats.stuccoWhite}>
+                      <boxGeometry args={[0.1, 3.16, 0.18]} />
+                    </mesh>
+                  );
+                })}
+              {/* Warm vertical teak wood-slat HPUni crest & gold-lettered feature wall (right bay x = -1.15 .. +2.15) */}
+              <group position={[0.5, 2.04, 5.44]}>
+                <mesh castShadow={castShad}>
+                  <boxGeometry args={[3.32, 3.58, 0.16]} />
+                  <meshStandardMaterial color="#6d3b1c" roughness={0.62} />
+                </mesh>
+                <mesh position={[0, 0, 0.09]}>
+                  <planeGeometry args={[3.26, 3.52]} />
+                  <meshStandardMaterial map={a8WoodWallTex} roughness={0.48} metalness={0.08} />
+                </mesh>
+              </group>
+              {/* Dark-framed glass entrance doorframe on left side (x = -2.55, leaving open passage into A8) */}
+              <group position={[-2.1, 2.04, 5.42]}>
+                <mesh position={[-0.56, 1.56, 0]} material={mats.metalDark}>
+                  <boxGeometry args={[1.56, 0.44, 0.1]} />
+                </mesh>
+                <mesh position={[0.78, 0, 0]} material={mats.metalDark}>
+                  <boxGeometry args={[0.12, 3.56, 0.12]} />
+                </mesh>
+              </group>
+              {/* Two raised white planter boxes with lush green bushes & red/orange/yellow blossoms */}
+              {[-4.32, 4.02].map((bx, bi) => (
+                <group key={`a8-planter-${bi}`} position={[bx, 0, 5.88]}>
+                  <mesh position={[0, 0.29, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                    <boxGeometry args={[2.1, 0.58, 0.92]} />
+                  </mesh>
+                  <mesh position={[0, 0.59, 0]}>
+                    <boxGeometry args={[1.92, 0.05, 0.74]} />
+                    <meshStandardMaterial color="#365314" roughness={0.94} />
+                  </mesh>
+                  {[-0.62, 0, 0.62].map((sx, si) => (
+                    <group key={`flw-${si}`} position={[sx, 0.82, 0]}>
+                      <mesh castShadow={castShad}>
+                        <sphereGeometry args={[0.38, 10, 8]} />
+                        <meshStandardMaterial color="#2c6e31" roughness={0.85} />
+                      </mesh>
+                      {lod !== 'low' && (
+                        <mesh position={[0.08, 0.24, 0.18]}>
+                          <sphereGeometry args={[0.12, 8, 6]} />
+                          <meshStandardMaterial
+                            color={si === 0 ? '#ef4444' : si === 1 ? '#facc15' : '#f97316'}
+                            roughness={0.6}
+                          />
+                        </mesh>
+                      )}
+                    </group>
+                  ))}
+                </group>
+              ))}
+            </group>
+
+            {/* CHI TIẾT ĐẶC TRƯNG NHÀ A5: CỬA CUỐN MÀU KEM TẦNG 1 & DIỀM NGÓI ĐỎ GIỮA TẦNG (image_8aa3af7f & image_2364ae17) */}
+            {lod !== 'low' && (
+              <group name="a5-facade-accents" position={[72.2, 0, 100.0]}>
+                <mesh position={[0, 3.88, 0]} material={mats.roofRedTile}>
+                  <boxGeometry args={[8.5, 0.22, 9.7]} />
+                </mesh>
+                {[-1.8, 1.8].map((rx, ri) => (
+                  <mesh key={`a5-roll-${ri}`} position={[rx, 1.42, 4.64]}>
+                    <boxGeometry args={[2.35, 2.36, 0.08]} />
+                    <meshStandardMaterial color="#d6cfc2" roughness={0.58} metalness={0.18} />
                   </mesh>
                 ))}
               </group>
             )}
+
+            {/* CHI TIẾT ĐẶC TRƯNG NHÀ A6: TRÁN TƯỜNG VÒM VIỀN ĐỎ GIỮA MÁI (image_cd20f65a) */}
+            {lod !== 'low' && (
+              <group name="a6-arched-pediment" position={[70.12, 7.52, 84.4]} rotation={[0, -Math.PI / 2, 0]}>
+                <mesh material={mats.crimsonRed} castShadow={castShad}>
+                  <cylinderGeometry args={[2.35, 2.35, 0.22, 20, 1, false, 0, Math.PI]} />
+                </mesh>
+                <mesh position={[0, -0.05, 0.03]} material={mats.stuccoCream}>
+                  <cylinderGeometry args={[1.95, 1.95, 0.24, 20, 1, false, 0, Math.PI]} />
+                </mesh>
+              </group>
+            )}
+
+            {/* NHÀ XE ĐÔNG BẮC KHU A MÁI ĐỎ (bắc A6, đông A7/A9 — đúng sơ đồ & vệ tinh image_d1b7e544) */}
+            <group position={[73.2, 0, 67.2]}>
+              <mesh position={[0, 2.85, 0]} material={mats.roofRedTile} castShadow={castShad}>
+                <boxGeometry args={[7.2, 0.24, 10.2]} />
+              </mesh>
+              {[-3.1, 3.1].map((px, xi) =>
+                [-4.4, 0, 4.4].map((pz, zi) => (
+                  <mesh key={`ne-pk-${xi}-${zi}`} position={[px, 1.42, pz]} material={mats.metalDark}>
+                    <cylinderGeometry args={[0.09, 0.09, 2.85, 8]} />
+                  </mesh>
+                ))
+              )}
+              {lod !== 'low' &&
+                [-3.2, -1.6, 0, 1.6, 3.2].map((bz, bi) => (
+                  <group key={`ne-bike-${bi}`} position={[-0.6, 0.03, bz]} rotation={[0, Math.PI / 2, 0]}>
+                    <mesh
+                      position={[0, 0.42, 0]}
+                      material={bi % 2 === 0 ? mats.royalBlue : mats.crimsonRed}
+                    >
+                      <boxGeometry args={[0.36, 0.42, 1.32]} />
+                    </mesh>
+                    <mesh position={[0, 0.2, 0.48]} rotation={[0, Math.PI / 2, 0]} material={mats.metalDark}>
+                      <cylinderGeometry args={[0.19, 0.19, 0.12, 8]} />
+                    </mesh>
+                    <mesh position={[0, 0.2, -0.48]} rotation={[0, Math.PI / 2, 0]} material={mats.metalDark}>
+                      <cylinderGeometry args={[0.19, 0.19, 0.12, 8]} />
+                    </mesh>
+                  </group>
+                ))}
+            </group>
+
+            {/* BỒN CÂY GẠCH ĐỎ QUANH HỘI TRƯỜNG A1 & DẢI TẬP THỂ DỤC NGOÀI TRỜI TRƯỚC NHÀ A3 (image_08603465, image_ec4a4022, image_cd20f65a) */}
+            <group name="khu-a-courtyard-planters">
+              {/* Two red-brick palm planters flanking West & East sides of Auditorium A1 */}
+              {[46.6, 64.4].map((px, pi) => (
+                <group key={`a1-side-planter-${pi}`} position={[px, 0, 90.5]}>
+                  <mesh position={[0, 0.14, 0]} material={mats.brickRed} receiveShadow={castShad}>
+                    <boxGeometry args={[2.1, 0.28, 11.6]} />
+                  </mesh>
+                  <mesh position={[0, 0.285, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                    <planeGeometry args={[1.82, 11.3]} />
+                    <meshStandardMaterial color="#3f7334" roughness={0.94} />
+                  </mesh>
+                  {[-4.2, 0, 4.2].map((pz, pzi) => (
+                    <group key={`palm-${pzi}`} position={[0, 0.28, pz]}>
+                      <mesh position={[0, 1.85, 0]} castShadow={castShad}>
+                        <cylinderGeometry args={[0.14, 0.2, 3.7, 8]} />
+                        <meshStandardMaterial color="#8b7e6a" roughness={0.86} />
+                      </mesh>
+                      <mesh position={[0, 3.85, 0]} castShadow={castShad}>
+                        <dodecahedronGeometry args={[1.05, 0]} />
+                        <meshStandardMaterial color="#2d6a32" roughness={0.84} />
+                      </mesh>
+                    </group>
+                  ))}
+                </group>
+              ))}
+
+              {/* Red-brick median planter in front of A3 with outdoor yellow/blue exercise machines (image_08603465 & image_ec4a4022) */}
+              <group position={[42.6, 0, 90.2]}>
+                <mesh position={[0, 0.13, 0]} material={mats.brickRed} receiveShadow={castShad}>
+                  <boxGeometry args={[2.0, 0.26, 15.6]} />
+                </mesh>
+                <mesh position={[0, 0.265, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                  <planeGeometry args={[1.74, 15.3]} />
+                  <meshStandardMaterial color="#467c39" roughness={0.94} />
+                </mesh>
+                {lod !== 'low' &&
+                  [-5.2, -1.6, 2.0, 5.4].map((fz, fi) => (
+                    <group key={`a3-fit-${fi}`} position={[0.1, 0.26, fz]}>
+                      <mesh position={[0, 0.55, 0]} material={mats.royalBlue}>
+                        <cylinderGeometry args={[0.06, 0.07, 1.1, 8]} />
+                      </mesh>
+                      <mesh position={[0, 1.05, 0]} material={mats.goldMetal}>
+                        <boxGeometry args={[0.48, 0.07, 0.58]} />
+                      </mesh>
+                      <mesh position={[0.18, 0.34, 0]} material={mats.goldMetal}>
+                        <cylinderGeometry args={[0.22, 0.22, 0.05, 10]} />
+                      </mesh>
+                    </group>
+                  ))}
+              </group>
+
+              {/* Red-brick planter island in front of A7 left wing (image_cd20f65a) */}
+              <group position={[50.8, 0, 78.6]}>
+                <mesh position={[0, 0.14, 0]} material={mats.brickRed} receiveShadow={castShad}>
+                  <boxGeometry args={[4.6, 0.28, 3.0]} />
+                </mesh>
+                <mesh position={[0, 0.285, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                  <planeGeometry args={[4.3, 2.7]} />
+                  <meshStandardMaterial color="#3f7334" roughness={0.94} />
+                </mesh>
+                {[-1.5, 1.5].map((sx, si) => (
+                  <mesh key={`a7-sh-${si}`} position={[sx, 1.15, 0]} castShadow={castShad}>
+                    <coneGeometry args={[0.72, 1.85, 10]} />
+                    <meshStandardMaterial color="#285e2e" roughness={0.86} />
+                  </mesh>
+                ))}
+              </group>
+            </group>
           </group>
         )}
       </BuildingLOD>

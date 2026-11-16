@@ -36,55 +36,60 @@ import {
 } from './stadium';
 
 export const WORLD_FLOOR_H = 3.6;
+export const AUDITORIUM_A1_HEIGHT = 5.5;
 export const WORLD_PLINTH_H = 0.24;
 export const WORLD_CORRIDOR_DEPTH = 2.4;
 export const WORLD_STAIR_WIDTH = 3.8;
+
+export function getBuildingTotalHeight(def: WalkableBuildingDef): number {
+  return def.id === 'bld-a1' ? AUDITORIUM_A1_HEIGHT : def.floors * WORLD_FLOOR_H;
+}
 
 export const LIBRARY_C4_CENTER: [number, number] = [-34, 31];
 export const LIBRARY_C4_RADIUS = 8.15;
 
 export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
-  // ================= KHU A (Đông Nam) =================
+  // ================= KHU A (Đông Nam — đồng bộ bản đồ vệ tinh & ảnh thực tế A1–A9) =================
   {
     id: 'bld-a1',
     code: 'A1',
-    name: 'Nhà A1 — Khu Hiệu bộ',
-    sublabel: 'KHU HIỆU BỘ',
-    center: [54.5, 93.5],
-    width: 18.0,
-    depth: 9.0,
-    floors: 4,
+    name: 'Hội trường A1 — Khu A',
+    sublabel: 'HỘI TRƯỜNG LỚN',
+    center: [55.5, 91.2],
+    width: 14.4,
+    depth: 19.2,
+    floors: 1,
     rotationY: 0,
     style: 'white_modern',
-    interiorType: 'admin',
+    interiorType: 'hall',
     roomPrefix: 'A1',
-    stairSide: 'center',
+    stairSide: 'none',
     roofType: 'hipped',
-    hasFrontPortico: true,
-    signSides: ['front', 'back'],
-    boardSubject: 'PHÒNG HỌP & HÀNH CHÍNH ĐHHP',
+    hasFrontPortico: false,
+    signSides: ['back'],
+    boardSubject: 'HỘI TRƯỜNG LỚN A1 · TRƯỜNG ĐẠI HỌC HẢI PHÒNG',
     boardLines: [
-      'Kế hoạch năm học 2026 – 2027 · Trường Đại học Hải Phòng',
-      '1. Đẩy mạnh chuyển đổi số trong đào tạo & quản trị đại học',
-      '2. Phát triển mô hình Campus thông minh tại 171 Phan Đăng Lưu',
-      '3. Tiếp đón sinh viên, đối tác tại sảnh Khu Hiệu bộ A1',
+      'Lịch sử & Sứ mạng Trường Đại học Hải Phòng (1959 – 2026)',
+      '1. Đào tạo nguồn nhân lực chất lượng cao vùng Duyên hải Bắc Bộ',
+      '2. Không gian Hội trường lớn A1 phục vụ lễ khai giảng, hội thảo & sinh viên',
+      '3. Đẩy mạnh chuyển đổi số tại khuôn viên 171 Phan Đăng Lưu',
     ],
   },
   {
     id: 'bld-a2',
     code: 'A2',
     name: 'Nhà A2 — Khu A',
-    center: [39.5, 108.0],
-    width: 7.6,
-    depth: 7.0,
+    center: [43.2, 109.5],
+    width: 14.0,
+    depth: 6.4,
     floors: 2,
-    rotationY: Math.PI / 2,
+    rotationY: Math.PI,
     style: 'cream_terracotta',
     interiorType: 'classroom',
     roomPrefix: 'A2',
     stairSide: 'right',
-    roofType: 'flat_slate',
-    signSides: ['front', 'back', 'left'],
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
     boardSubject: 'GIẢNG ĐƯỜNG A2 · KHOA LÝ LUẬN CHÍNH TRỊ',
     boardLines: [
       'Chuyên đề: Triết học Mác – Lênin & Kinh tế chính trị',
@@ -96,16 +101,17 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
     id: 'bld-a3',
     code: 'A3',
     name: 'Nhà A3 — Khu A',
-    center: [37.5, 92.5],
-    width: 16.5,
-    depth: 7.4,
-    floors: 3,
+    center: [37.5, 90.2],
+    width: 28.0,
+    depth: 6.8,
+    floors: 2,
     rotationY: Math.PI / 2,
-    style: 'cream_terracotta',
+    style: 'white_modern',
     interiorType: 'classroom',
     roomPrefix: 'A3',
     stairSide: 'right',
     roofType: 'hipped',
+    hasFrontPortico: true,
     signSides: ['front', 'back'],
     boardSubject: 'GIẢNG ĐƯỜNG A3 · KHOA TÂM LÝ – GIÁO DỤC',
     boardLines: [
@@ -115,34 +121,12 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
     ],
   },
   {
-    id: 'bld-a4',
-    code: 'A4',
-    name: 'Nhà A4 — Khu A',
-    center: [72.5, 86.0],
-    width: 14.5,
-    depth: 7.4,
-    floors: 3,
-    rotationY: -Math.PI / 2,
-    style: 'cream_terracotta',
-    interiorType: 'classroom',
-    roomPrefix: 'A4',
-    stairSide: 'right',
-    roofType: 'hipped',
-    signSides: ['front', 'back'],
-    boardSubject: 'GIẢNG ĐƯỜNG A4 · ĐÀO TẠO SAU ĐẠI HỌC',
-    boardLines: [
-      'Hội thảo Nghiên cứu Khoa học & Phương pháp Giảng dạy',
-      '• Quy trình thiết kế đề tài nghiên cứu ứng dụng',
-      '• Thảo luận nhóm chuyên môn tầng 1 – 3',
-    ],
-  },
-  {
     id: 'bld-a5',
     code: 'A5',
     name: 'Nhà A5 — Khu A',
-    center: [72.5, 102.0],
-    width: 8.6,
-    depth: 7.4,
+    center: [72.2, 100.0],
+    width: 9.2,
+    depth: 8.0,
     floors: 2,
     rotationY: -Math.PI / 2,
     style: 'cream_terracotta',
@@ -151,7 +135,7 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
     stairSide: 'right',
     roofType: 'hipped',
     signSides: ['front', 'left'],
-    boardSubject: 'GIẢNG ĐƯỜNG A5 · PHÒNG BỒI DƯỠNG NGHIỆP VỤ',
+    boardSubject: 'NHÀ A5 · PHÒNG BỒI DƯỠNG & HÀNH CHÍNH KHU A',
     boardLines: [
       'Chuyên đề Nghiệp vụ Sư phạm & Quản lý Giáo dục',
       '• Đổi mới kiểm tra đánh giá theo định hướng năng lực',
@@ -159,19 +143,42 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
     ],
   },
   {
+    id: 'bld-a6',
+    code: 'A6',
+    name: 'Nhà A6 — Khu A',
+    center: [73.6, 84.4],
+    width: 21.6,
+    depth: 6.8,
+    floors: 2,
+    rotationY: -Math.PI / 2,
+    style: 'cream_terracotta',
+    interiorType: 'classroom',
+    roomPrefix: 'A6',
+    stairSide: 'right',
+    roofType: 'hipped',
+    signSides: ['front', 'back'],
+    boardSubject: 'GIẢNG ĐƯỜNG A6 · ĐÀO TẠO SAU ĐẠI HỌC',
+    boardLines: [
+      'Hội thảo Nghiên cứu Khoa học & Phương pháp Giảng dạy',
+      '• Quy trình thiết kế đề tài nghiên cứu ứng dụng',
+      '• Thảo luận nhóm chuyên môn tầng 1 – 2',
+    ],
+  },
+  {
     id: 'bld-a7',
     code: 'A7',
-    name: 'Nhà A7 — Khu A',
-    center: [54.5, 81.5],
-    width: 14.0,
+    name: 'Nhà A7 — Khu A (4 tầng)',
+    center: [57.2, 71.8],
+    width: 20.4,
     depth: 7.0,
-    floors: 3,
+    floors: 4,
     rotationY: 0,
-    style: 'cream_terracotta',
+    style: 'white_modern',
     interiorType: 'classroom',
     roomPrefix: 'A7',
     stairSide: 'right',
     roofType: 'hipped',
+    hasFrontPortico: true,
     signSides: ['front', 'back'],
     boardSubject: 'GIẢNG ĐƯỜNG A7 · KHOA NGỮ VĂN & KHXH',
     boardLines: [
@@ -183,33 +190,34 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
   {
     id: 'bld-a8',
     code: 'A8',
-    name: 'Nhà A8 — Khu A',
-    center: [37.5, 75.5],
-    width: 8.4,
-    depth: 7.4,
-    floors: 3,
-    rotationY: Math.PI / 2,
-    style: 'cream_terracotta',
-    interiorType: 'classroom',
+    name: 'Nhà A8 — Khu Hiệu bộ & Hành chính Khu A',
+    sublabel: 'KHU HIỆU BỘ',
+    center: [39.6, 66.0],
+    width: 11.6,
+    depth: 10.8,
+    floors: 2,
+    rotationY: 0,
+    style: 'white_modern',
+    interiorType: 'admin',
     roomPrefix: 'A8',
     stairSide: 'right',
     roofType: 'hipped',
-    signSides: ['front', 'back', 'left'],
-    boardSubject: 'GIẢNG ĐƯỜNG A8 · KHOA CHÍNH TRỊ – LUẬT',
+    signSides: ['back', 'left'],
+    boardSubject: 'NHÀ A8 · HÀNH CHÍNH TỔNG HỢP & TIẾP ĐÓN ĐHHP',
     boardLines: [
-      'Pháp luật đại cương & Luật Hành chính Việt Nam',
-      '• Hiến pháp, quyền và nghĩa vụ cơ bản của công dân',
-      '• Phân tích tình huống pháp lý thực tế',
+      'Công tác Hành chính – Tổ chức & Hợp tác Đối ngoại ĐHHP',
+      '• Hỗ trợ thủ tục hành chính một cửa cho sinh viên',
+      '• Phòng họp chuyên đề & Kết nối doanh nghiệp Hải Phòng',
     ],
   },
   {
     id: 'bld-a9',
     code: 'A9',
     name: 'Nhà A9 — Khu A',
-    center: [54.5, 70.5],
-    width: 14.0,
-    depth: 7.0,
-    floors: 3,
+    center: [57.2, 62.8],
+    width: 19.6,
+    depth: 6.4,
+    floors: 2,
     rotationY: Math.PI,
     style: 'cream_terracotta',
     interiorType: 'classroom',
@@ -1080,17 +1088,17 @@ export interface BuildingLayoutInfo {
 }
 
 export const MODEL_CLASSROOM_A1 = {
-  podiumMinX: -8.82,
-  podiumMaxX: -7.22,
-  podiumMinZ: -3.55,
-  podiumMaxZ: 1.15,
-  podiumHeight: 0.18,
-  teacherDeskCenter: [-7.82, 0.18, 0.22] as [number, number, number],
-  teacherDeskSize: [0.68, 1.38] as [number, number],
-  rowXs: [-6.28, -5.18, -4.08, -2.98] as readonly number[],
-  colZs: [-2.65, 0.05] as readonly number[],
-  deskWidth: 0.56,
-  deskLength: 1.56,
+  podiumMinX: -5.5,
+  podiumMaxX: 5.5,
+  podiumMinZ: -9.35,
+  podiumMaxZ: -6.75,
+  podiumHeight: 0.34,
+  teacherDeskCenter: [3.2, 0.34, -7.55] as [number, number, number],
+  teacherDeskSize: [0.92, 0.68] as [number, number],
+  rowZs: [-4.2, -2.25, -0.3, 1.65] as readonly number[],
+  colXs: [-2.85, 2.85] as readonly number[],
+  deskWidth: 3.36,
+  deskDepth: 0.56,
 };
 
 export interface CanteenTableSpot {
@@ -1222,9 +1230,11 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
   const stairMidX = (stairMinX + stairMaxX) / 2;
   const stairTurnZ = Math.min(-halfD + 1.85, corridorZMin - 1.15);
 
-  // Partition room bays on the -Z wing (open hall for canteen, partitioned for classrooms/dorms)
+  // Partition room bays on the -Z wing (open hall for canteen/auditorium, partitioned for classrooms/dorms)
   const roomSpans: [number, number][] = [];
-  if (def.interiorType === 'canteen') {
+  if (def.id === 'bld-a1') {
+    roomSpans.push([-halfW, halfW]);
+  } else if (def.interiorType === 'canteen') {
     const availMaxX = hasStairs ? stairMinX : halfW;
     roomSpans.push([-halfW, availMaxX]);
   } else if (def.stairSide === 'center' && hasStairs) {
@@ -1283,14 +1293,30 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
         doorMaxX: doorCenter + 0.85,
       };
     }
+    if (def.id === 'bld-a1') {
+      return {
+        roomIdx,
+        minX,
+        maxX,
+        centerX: 0,
+        doorMinX: -1.15,
+        doorMaxX: 1.15,
+      };
+    }
+    if (def.id === 'bld-a8' && roomIdx === 0) {
+      // Align left glass entrance doorway right beside the A8 wood-slat HPUni feature wall
+      const doorCenter = -2.55;
+      return {
+        roomIdx,
+        minX,
+        maxX,
+        centerX: doorCenter,
+        doorMinX: doorCenter - 0.9,
+        doorMaxX: doorCenter + 0.9,
+      };
+    }
     const centerX = (minX + maxX) / 2;
-    const isA1SampleDoor = def.id === 'bld-a1' && roomIdx === 0;
-    const isA1OtherDoor = def.id === 'bld-a1' && roomIdx > 0;
-    const doorHalf = isA1SampleDoor
-      ? 1.32
-      : isA1OtherDoor
-      ? 1.26
-      : Math.min(0.88, Math.max(0.62, (maxX - minX) * 0.22));
+    const doorHalf = Math.min(0.88, Math.max(0.62, (maxX - minX) * 0.22));
     return {
       roomIdx,
       minX,
@@ -1301,7 +1327,7 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
     };
   });
 
-  const totalHeight = def.floors * WORLD_FLOOR_H;
+  const totalHeight = getBuildingTotalHeight(def);
   const topY = WORLD_PLINTH_H + totalHeight;
   const hasCenterGlassBay =
     def.stairSide === 'center' &&
@@ -1318,19 +1344,20 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
     minX: -halfW - 0.02,
     maxX: halfW + 0.02,
     minZ: -halfD,
-    maxZ: -halfD + 0.16,
+    maxZ: -halfD + 0.18,
     minY: 0,
     maxY: topY,
   });
 
   // Left & Right exterior gable walls
+  const sideMaxZ = def.id === 'bld-a1' ? halfD : corridorZMin + 0.08;
   floorColliders.push({
     id: `${def.id}-left`,
     type: 'box',
     minX: -halfW,
     maxX: -halfW + 0.18,
     minZ: -halfD,
-    maxZ: corridorZMin + 0.08,
+    maxZ: sideMaxZ,
     minY: 0,
     maxY: topY,
   });
@@ -1340,26 +1367,84 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
     minX: halfW - 0.18,
     maxX: halfW,
     minZ: -halfD,
-    maxZ: corridorZMin + 0.08,
+    maxZ: sideMaxZ,
     minY: 0,
     maxY: topY,
   });
 
-  // Front Colonnade Pillars along corridor edge (lz = halfD - 0.15)
-  const colCount = Math.max(3, Math.floor(def.width / 4.2) + 1);
-  for (let ci = 0; ci < colCount; ci++) {
-    const cx = -halfW + 0.22 + ((def.width - 0.44) * ci) / Math.max(1, colCount - 1);
-    const blockedBySkybridgeMouth = isInsideSkybridgeBalconyGap(def.id, cx, 0.35);
-    floorColliders.push({
-      id: `${def.id}-fcol-${ci}`,
-      type: 'box',
-      minX: cx - 0.16,
-      maxX: cx + 0.16,
-      minZ: halfD - 0.3,
-      maxZ: halfD,
-      minY: 0,
-      maxY: blockedBySkybridgeMouth ? WORLD_PLINTH_H + WORLD_FLOOR_H : topY,
+  if (def.id === 'bld-a1') {
+    // Bespoke 1-story Auditorium A1 front facade & portico colliders (matching image_2860d080.png)
+    // 1. Solid outer flanking front wing walls + square portico pilasters (leaving [-4.05..+4.05] open)
+    floorColliders.push(
+      {
+        id: 'bld-a1-fwing-l',
+        type: 'box',
+        minX: -halfW,
+        maxX: -4.05,
+        minZ: corridorZMin,
+        maxZ: halfD,
+        minY: 0,
+        maxY: topY,
+      },
+      {
+        id: 'bld-a1-fwing-r',
+        type: 'box',
+        minX: 4.05,
+        maxX: halfW,
+        minZ: corridorZMin,
+        maxZ: halfD,
+        minY: 0,
+        maxY: topY,
+      }
+    );
+    // 2. Two round white cylindrical portico columns inside the recessed lobby
+    [-1.45, 1.45].forEach((cx, ci) => {
+      floorColliders.push({
+        id: `bld-a1-round-col-${ci}`,
+        type: 'circle',
+        x: cx,
+        z: halfD - 0.48,
+        radius: 0.28,
+        minY: 0,
+        maxY: topY,
+      });
     });
+    // 3. Glass vestibule wall at lz = corridorZMin with 3 wide open double-doorways:
+    //    Left doorway [-3.45..-2.15], Center doorway [-1.02..+1.02], Right doorway [+2.15..+3.45]
+    [
+      [-4.05, -3.45],
+      [-2.15, -1.02],
+      [1.02, 2.15],
+      [3.45, 4.05],
+    ].forEach(([wx1, wx2], wi) => {
+      floorColliders.push({
+        id: `bld-a1-vest-${wi}`,
+        type: 'box',
+        minX: wx1,
+        maxX: wx2,
+        minZ: corridorZMin - 0.1,
+        maxZ: corridorZMin + 0.1,
+        minY: 0,
+        maxY: topY,
+      });
+    });
+  } else {
+    // Front Colonnade Pillars along corridor edge (lz = halfD - 0.15)
+    const colCount = Math.max(3, Math.floor(def.width / 4.2) + 1);
+    for (let ci = 0; ci < colCount; ci++) {
+      const cx = -halfW + 0.22 + ((def.width - 0.44) * ci) / Math.max(1, colCount - 1);
+      const blockedBySkybridgeMouth = isInsideSkybridgeBalconyGap(def.id, cx, 0.35);
+      floorColliders.push({
+        id: `${def.id}-fcol-${ci}`,
+        type: 'box',
+        minX: cx - 0.16,
+        maxX: cx + 0.16,
+        minZ: halfD - 0.3,
+        maxZ: halfD,
+        minY: 0,
+        maxY: blockedBySkybridgeMouth ? WORLD_PLINTH_H + WORLD_FLOOR_H : topY,
+      });
+    }
   }
 
   // Front Entrance Portico Columns ([±2.2, halfD + 1.80])
@@ -1499,44 +1584,46 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
   }
 
   // Classroom front corridor wall segments with open doorway gaps + side partition walls
-  rooms.forEach((r, idx) => {
-    if (r.doorMinX - r.minX > 0.2) {
-      floorColliders.push({
-        id: `${def.id}-cw-l-${idx}`,
-        type: 'box',
-        minX: r.minX,
-        maxX: r.doorMinX,
-        minZ: corridorZMin - 0.07,
-        maxZ: corridorZMin + 0.07,
-        minY: 0,
-        maxY: topY,
-      });
-    }
-    if (r.maxX - r.doorMaxX > 0.2) {
-      floorColliders.push({
-        id: `${def.id}-cw-r-${idx}`,
-        type: 'box',
-        minX: r.doorMaxX,
-        maxX: r.maxX,
-        minZ: corridorZMin - 0.07,
-        maxZ: corridorZMin + 0.07,
-        minY: 0,
-        maxY: topY,
-      });
-    }
-    if (idx > 0 && Math.abs(r.minX - rooms[idx - 1].maxX) < 0.05) {
-      floorColliders.push({
-        id: `${def.id}-part-${idx}`,
-        type: 'box',
-        minX: r.minX - 0.07,
-        maxX: r.minX + 0.07,
-        minZ: -halfD + 0.12,
-        maxZ: corridorZMin,
-        minY: 0,
-        maxY: topY,
-      });
-    }
-  });
+  if (def.id !== 'bld-a1') {
+    rooms.forEach((r, idx) => {
+      if (r.doorMinX - r.minX > 0.2) {
+        floorColliders.push({
+          id: `${def.id}-cw-l-${idx}`,
+          type: 'box',
+          minX: r.minX,
+          maxX: r.doorMinX,
+          minZ: corridorZMin - 0.07,
+          maxZ: corridorZMin + 0.07,
+          minY: 0,
+          maxY: topY,
+        });
+      }
+      if (r.maxX - r.doorMaxX > 0.2) {
+        floorColliders.push({
+          id: `${def.id}-cw-r-${idx}`,
+          type: 'box',
+          minX: r.doorMaxX,
+          maxX: r.maxX,
+          minZ: corridorZMin - 0.07,
+          maxZ: corridorZMin + 0.07,
+          minY: 0,
+          maxY: topY,
+        });
+      }
+      if (idx > 0 && Math.abs(r.minX - rooms[idx - 1].maxX) < 0.05) {
+        floorColliders.push({
+          id: `${def.id}-part-${idx}`,
+          type: 'box',
+          minX: r.minX - 0.07,
+          maxX: r.minX + 0.07,
+          minZ: -halfD + 0.12,
+          maxZ: corridorZMin,
+          minY: 0,
+          maxY: topY,
+        });
+      }
+    });
+  }
 
   // Stairwell side walls & center handrail separating Flight 1 (left) & Flight 2 (right)
   if (hasStairs) {
@@ -1598,28 +1685,64 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
     });
   }
 
+  if (def.id === 'bld-a8') {
+    // Bespoke A8 wood-slat HPUni logo wall & flanking portal piers (matching image_d4e92cb8.png)
+    floor1Colliders.push(
+      {
+        id: 'a8-wood-wall',
+        type: 'box',
+        minX: -1.15,
+        maxX: 2.15,
+        minZ: halfD - 0.18,
+        maxZ: halfD + 0.12,
+        minY: 0,
+        maxY: WORLD_PLINTH_H + WORLD_FLOOR_H,
+      },
+      {
+        id: 'a8-portal-pier-l',
+        type: 'box',
+        minX: -3.25,
+        maxX: -2.65,
+        minZ: halfD + 0.55,
+        maxZ: halfD + 1.15,
+        minY: 0,
+        maxY: WORLD_PLINTH_H + WORLD_FLOOR_H + 0.9,
+      },
+      {
+        id: 'a8-portal-pier-r',
+        type: 'box',
+        minX: 2.35,
+        maxX: 2.95,
+        minZ: halfD + 0.55,
+        maxZ: halfD + 1.15,
+        minY: 0,
+        maxY: WORLD_PLINTH_H + WORLD_FLOOR_H + 0.9,
+      }
+    );
+  }
+
   if (def.id === 'bld-a1') {
     const [tdx, , tdz] = MODEL_CLASSROOM_A1.teacherDeskCenter;
-    const [tdW, tdL] = MODEL_CLASSROOM_A1.teacherDeskSize;
+    const [tdW, tdD] = MODEL_CLASSROOM_A1.teacherDeskSize;
     floor1Colliders.push({
       id: 'a1-teacher-desk',
       type: 'box',
       minX: tdx - tdW / 2,
       maxX: tdx + tdW / 2,
-      minZ: tdz - tdL / 2,
-      maxZ: tdz + tdL / 2,
+      minZ: tdz - tdD / 2,
+      maxZ: tdz + tdD / 2,
       minY: 0,
-      maxY: WORLD_PLINTH_H + 1.6,
+      maxY: WORLD_PLINTH_H + 1.75,
     });
-    MODEL_CLASSROOM_A1.rowXs.forEach((rx, rIdx) => {
-      MODEL_CLASSROOM_A1.colZs.forEach((cz, cIdx) => {
+    MODEL_CLASSROOM_A1.rowZs.forEach((rz, rIdx) => {
+      MODEL_CLASSROOM_A1.colXs.forEach((cx, cIdx) => {
         floor1Colliders.push({
           id: `a1-desk-${rIdx}-${cIdx}`,
           type: 'box',
-          minX: rx - MODEL_CLASSROOM_A1.deskWidth / 2 - 0.08,
-          maxX: rx + MODEL_CLASSROOM_A1.deskWidth / 2 + 0.08,
-          minZ: cz - MODEL_CLASSROOM_A1.deskLength / 2,
-          maxZ: cz + MODEL_CLASSROOM_A1.deskLength / 2,
+          minX: cx - MODEL_CLASSROOM_A1.deskWidth / 2,
+          maxX: cx + MODEL_CLASSROOM_A1.deskWidth / 2,
+          minZ: rz - MODEL_CLASSROOM_A1.deskDepth / 2 - 0.08,
+          maxZ: rz + MODEL_CLASSROOM_A1.deskDepth / 2 + 0.08,
           minY: 0,
           maxY: WORLD_PLINTH_H + 1.6,
         });
@@ -1649,8 +1772,8 @@ export function getRoomLabelForDef(
   roomIdx: number
 ): string {
   const num = `${floorIdx + 1}0${roomIdx + 1}`;
-  if (def.id === 'bld-a1' && floorIdx === 0 && roomIdx === 0) {
-    return `${def.roomPrefix}.${num} · Phòng học mẫu`;
+  if (def.id === 'bld-a1') {
+    return 'Hội trường Lớn A1 · Khán phòng 1 tầng';
   }
   if (def.interiorType === 'admin') {
     const names = [
@@ -1769,7 +1892,7 @@ export function getWalkableBuildingMainRoofY(
 ): number | null {
   const halfW = def.width / 2;
   const halfD = def.depth / 2;
-  const roofBaseY = WORLD_PLINTH_H + def.floors * WORLD_FLOOR_H;
+  const roofBaseY = WORLD_PLINTH_H + getBuildingTotalHeight(def);
 
   if (def.hasRooftopCupola) {
     const cupolaYBase = roofBaseY + 2.15;
@@ -2006,7 +2129,10 @@ function getCampusFlyOverheadCeilingAt(wx: number, wz: number, prevY: number): n
 
       for (let k = 1; k <= def.floors; k++) {
         if (k < def.floors && inStairHole) continue;
-        const slabY = WORLD_PLINTH_H + k * WORLD_FLOOR_H - 0.14;
+        const slabY =
+          def.id === 'bld-a1'
+            ? WORLD_PLINTH_H + AUDITORIUM_A1_HEIGHT - 0.14
+            : WORLD_PLINTH_H + k * WORLD_FLOOR_H - 0.14;
         if (prevY + PLAYER_COLLISION_HEIGHT <= slabY + 0.12) {
           minCeil = Math.min(minCeil, slabY);
         }
@@ -2677,7 +2803,8 @@ export function resolveWorldBuildingMovement(
     const [nlx, nlz] = toLocal(targetX, targetZ, def.center[0], def.center[1], def.rotationY);
 
     const margin = playerRadius + 0.6;
-    const frontMargin = def.hasFrontPortico ? 2.85 : 1.05;
+    const frontMargin =
+      def.hasFrontPortico || def.id === 'bld-a1' || def.id === 'bld-a8' ? 2.85 : 1.05;
     const prevIn =
       Math.abs(plx) <= halfW + margin && plz >= -halfD - margin && plz <= halfD + frontMargin;
     const nextIn =
@@ -2699,7 +2826,7 @@ export function resolveWorldBuildingMovement(
     const layout = getBuildingLayout(matchedDef);
     const { halfW, halfD, corridorZMin, stairMinX, stairMaxX, stairMidX, stairTurnZ } =
       layout;
-    const roofBaseY = WORLD_PLINTH_H + matchedDef.floors * WORLD_FLOOR_H;
+    const roofBaseY = WORLD_PLINTH_H + getBuildingTotalHeight(matchedDef);
 
     // 2a. Rooftop Perching & Walking Mode (Main roof, Cupola, or Front Portico Canopy!)
     const onSkybridgeTransition =
@@ -2909,8 +3036,12 @@ export function resolveWorldBuildingMovement(
 
       const inStairNow =
         hasStairs && lx >= stairMinX && lx <= stairMaxX && lz < corridorZMin - 0.05;
+      const frontStepDepth =
+        matchedDef.id === 'bld-a1' ? 1.85 : matchedDef.id === 'bld-a8' ? 1.7 : 0.9;
       const onPlinthFootprint =
-        Math.abs(lx) <= halfW + 0.08 && lz >= -halfD - 0.05 && lz <= halfD + 0.9;
+        Math.abs(lx) <= halfW + 0.08 &&
+        lz >= -halfD - 0.05 &&
+        lz <= halfD + frontStepDepth;
 
       let surfaceY = 0;
       let floorIdx = floorEst;
@@ -2919,7 +3050,7 @@ export function resolveWorldBuildingMovement(
         surfaceY = 0;
       } else if (lz > halfD) {
         if (floorEst === 0) {
-          const stepT = Math.max(0, Math.min(1, (lz - halfD) / 0.9));
+          const stepT = Math.max(0, Math.min(1, (lz - halfD) / frontStepDepth));
           surfaceY = WORLD_PLINTH_H * (1 - stepT);
         } else {
           surfaceY = 0;
@@ -3023,7 +3154,10 @@ export function resolveWorldBuildingMovement(
             roomName = rMatch ? getRoomLabelForDef(matchedDef, floorIdx, rMatch.roomIdx) : 'Phòng học';
           }
         } else {
-          roomName = `Hành lang Tầng ${floorIdx + 1}`;
+          roomName =
+            matchedDef.id === 'bld-a1'
+              ? 'Sảnh đón Hội trường A1'
+              : `Hành lang Tầng ${floorIdx + 1}`;
         }
       }
 
@@ -3040,7 +3174,9 @@ export function resolveWorldBuildingMovement(
         surfaceY: finalSurfaceY,
         grounded,
         ceilingY: insideNow
-          ? WORLD_PLINTH_H + (ceilingFloorIdx + 1) * WORLD_FLOOR_H - 0.35
+          ? matchedDef.id === 'bld-a1'
+            ? WORLD_PLINTH_H + AUDITORIUM_A1_HEIGHT - 0.35
+            : WORLD_PLINTH_H + (ceilingFloorIdx + 1) * WORLD_FLOOR_H - 0.35
           : null,
         inClosedRoom: insideNow && (lz < corridorZMin || inStairNow),
         insideBuilding: insideNow,

@@ -211,12 +211,12 @@ export const HPU_QUIZZES_AND_LORE: HpuKnowledgeEntry[] = [
     sourceBadge: 'Sơ đồ Khu giảng đường',
     title: 'Hệ thống Khu A, B, C & GDQP-AN',
     historyFact:
-      'Từ Cổng chính Phan Đăng Lưu bước vào, bên phải là Khu Hiệu bộ A1–A9, chính giữa là cụm giảng đường Khu B (B3–B10), bên trái là cụm Công nghệ thông tin – Ngoại ngữ Khu C (C1–C9) và phía Bắc là Khu Thể thao – Ký túc xá.',
-    question: 'Khu Hiệu bộ — trung tâm điều hành của Trường Đại học Hải Phòng nằm ở tòa nhà nào?',
-    options: ['Nhà C4', 'Nhà B3', 'Nhà A1', 'Nhà G1'],
+      'Từ Cổng chính Phan Đăng Lưu bước vào, phía Đông Nam là cụm Khu A với Hội trường lớn A1 (1 tầng) ở trung tâm sân và Khu Hiệu bộ A8 cùng các dãy A2, A3, A5, A6, A7, A9; chính giữa là Khu B (B3–B10) và phía Tây là Khu C (C1–C9).',
+    question: 'Hội trường lớn 1 tầng nằm ở trung tâm sân trong Khu A mang ký hiệu tòa nhà nào?',
+    options: ['Nhà C4', 'Nhà B3', 'Hội trường A1', 'Nhà G1'],
     correctIndex: 2,
     explanation:
-      'Chính xác! Nhà A1 là tòa Hiệu bộ trung tâm với sảnh đón lớn, phòng họp và phòng học mẫu tại tầng 1.',
+      'Chính xác! Tòa A1 là Hội trường lớn 1 tầng bề thế nằm ngay trung tâm sân Khu A với mặt kính xanh và sảnh 2 cột tròn trắng.',
   },
   {
     id: 'hpu-food',
@@ -349,61 +349,61 @@ function buildCampusInteractables(): WorldInteractable[] {
       continue;
     }
 
-    // 2. NHÀ A1 TẦNG 1 PHÒNG HỌC MẪU
+    // 2. HỘI TRƯỜNG LỚN A1 (1 TẦNG)
     if (def.id === 'bld-a1') {
       const yF0 = WORLD_PLINTH_H;
 
-      // 2a. Bảng xanh Phòng học mẫu A1.101
+      // 2a. Bảng chuyên đề / lịch sử trên sân khấu Hội trường A1
       {
-        const [wx, wz] = toWorld(-8.12, -1.72, cx, cz, ry);
+        const [wx, wz] = toWorld(-3.65, -8.35, cx, cz, ry);
         items.push({
           id: 'bld-a1-chalkboard',
           kind: 'chalkboard',
-          title: 'Bảng xanh Phòng học mẫu A1.101',
+          title: 'Bảng chuyên đề Hội trường A1',
           promptLabel: 'Đọc câu đố & Lịch sử ĐH Hải Phòng',
           buildingId: 'bld-a1',
           floorIdx: 0,
           x: wx,
-          y: yF0,
+          y: yF0 + MODEL_CLASSROOM_A1.podiumHeight,
           z: wz,
           quizIndex: 0,
         });
       }
 
-      // 2b. Tivi / Màn chiếu Phòng học mẫu A1.101
+      // 2b. Màn hình LED / Tivi trung tâm Hội trường A1
       {
-        const [wx, wz] = toWorld(-8.05, 0.58, cx, cz, ry);
+        const [wx, wz] = toWorld(0.25, -8.35, cx, cz, ry);
         items.push({
           id: 'bld-a1-tv',
           kind: 'tv',
-          title: 'Tivi / Màn chiếu A1.101',
-          promptLabel: 'Bật/tắt & Chuyển kênh Tivi ĐHHP',
+          title: 'Màn hình LED Hội trường A1',
+          promptLabel: 'Bật/tắt & Chuyển kênh LED ĐHHP',
           buildingId: 'bld-a1',
           floorIdx: 0,
           x: wx,
-          y: yF0,
+          y: yF0 + MODEL_CLASSROOM_A1.podiumHeight,
           z: wz,
           tvId: 'bld-a1-tv',
         });
       }
 
-      // 2c. 4 dãy bàn ghế sinh viên Phòng học mẫu A1.101
-      MODEL_CLASSROOM_A1.rowXs.forEach((rx, rIdx) => {
-        MODEL_CLASSROOM_A1.colZs.forEach((colZ, cIdx) => {
-          [-0.36, 0.36].forEach((seatOff, sIdx) => {
-            const [wx, wz] = toWorld(rx + 0.25, colZ + seatOff, cx, cz, ry);
+      // 2c. 4 dãy ghế nệm đỏ Hội trường A1 (hướng mặt về sân khấu phía Bắc -Z -> seatYaw = PI + ry)
+      MODEL_CLASSROOM_A1.rowZs.forEach((rz, rIdx) => {
+        MODEL_CLASSROOM_A1.colXs.forEach((colX, cIdx) => {
+          [-1.08, 0, 1.08].forEach((seatOff, sIdx) => {
+            const [wx, wz] = toWorld(colX + seatOff, rz + 0.24, cx, cz, ry);
             items.push({
               id: `bld-a1-seat-${rIdx}-${cIdx}-${sIdx}`,
               kind: 'seat',
-              title: 'Ghế sinh viên Phòng học mẫu A1.101',
-              promptLabel: 'Ngồi xuống nghe giảng',
+              title: 'Ghế đại biểu / sinh viên Hội trường A1',
+              promptLabel: 'Ngồi vào hàng ghế Hội trường A1',
               buildingId: 'bld-a1',
               floorIdx: 0,
               x: wx,
               y: yF0,
               z: wz,
-              seatPos: [wx, yF0 + 0.43, wz],
-              seatYaw: -Math.PI / 2 + ry,
+              seatPos: [wx, yF0 + 0.44, wz],
+              seatYaw: Math.PI + ry,
             });
           });
         });

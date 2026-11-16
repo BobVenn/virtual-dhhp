@@ -91,15 +91,15 @@ export const CAMPUS_NPCS: CampusNpcDef[] = [
     role: 'Sinh viên Tình nguyện ĐHHP',
     majorYear: 'Sinh viên K21 · Quản trị Kinh doanh',
     isVolunteer: true,
-    locationLabel: 'Cổng A — Khu Hiệu bộ',
+    locationLabel: 'Cổng A — Hội trường A1 & Khu A',
     greeting:
-      'Xin chào! Mình là Thảo Vy, tình nguyện viên tại Cổng A. Ngay phía trước là Nhà Hiệu bộ A1 và cụm phòng ban Khu A. Bạn cần chỉ đường sang khu nào không?',
+      'Xin chào! Mình là Thảo Vy, tình nguyện viên trực Cổng A. Đi thẳng vào sân là Hội trường Lớn A1 (1 tầng), bên trong góc Tây Bắc là Nhà Hiệu bộ A8 vách gỗ chữ vàng cùng các dãy A2–A9 nhé!',
     shirtColor: '#0284c7',
     pantsColor: '#1e293b',
     hairColor: '#2c1d16',
     skinColor: '#f1c7a6',
     mode: 'stand',
-    standPos: [48.5, 113.0],
+    standPos: [62.6, 113.0],
     standYaw: -0.2,
   },
   {

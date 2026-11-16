@@ -53,11 +53,7 @@ export function isAcademicClassroomRoom(
   if (isTieredLectureHall(def.id, floorIdx)) {
     return false;
   }
-  // Keep A1.101 as the dedicated Model Classroom for Quest 4
-  if (def.id === 'bld-a1' && floorIdx === 0 && roomIdx === 0) {
-    return false;
-  }
-  return def.interiorType === 'classroom' || def.id === 'bld-a1';
+  return def.interiorType === 'classroom';
 }
 
 export function getAcademicRoomPlan(

@@ -32,10 +32,10 @@ export const ONBOARDING_QUESTS: QuestDefinition[] = [
   },
   {
     step: 4,
-    title: 'Nhiệm vụ 4 · Kịp giờ lên lớp',
+    title: 'Nhiệm vụ 4 · Kịp giờ khai giảng',
     shortDesc:
-      'Đến Phòng học mẫu tầng 1 Nhà A1 và bấm [E] ngồi vào một ghế sinh viên trống để hoàn thành ngày nhập học.',
-    locationHint: 'Nhà Hiệu bộ A1 · Tầng 1 · Phòng học mẫu A1.101 (Khu Đông)',
+      'Đến Hội trường Lớn A1 (tòa 1 tầng bề thế giữa sân Khu A) và bấm [E] ngồi vào một hàng ghế đại biểu/sinh viên để hoàn thành ngày nhập học.',
+    locationHint: 'Hội trường Lớn A1 (1 tầng) · Trung tâm Khu A (Cổng A)',
   },
 ];
 
@@ -79,7 +79,7 @@ export function getStaticNpcReply(
       return `Bạn đang ở Nhiệm vụ 3 (Thử thách Thư viện): Hãy vào tòa nhà tròn Thư viện C4 ở phía Tây đại lộ, bấm [E] vào quầy cô thủ thư hoặc kệ sách để vượt qua 3 câu hỏi trắc nghiệm vui về ĐH Hải Phòng nha!`;
     }
     if (questStep === 4) {
-      return `Chỉ còn Nhiệm vụ 4 (Kịp giờ lên lớp) thôi! Bạn đi sang Khu Đông (bên phải từ Cổng Chính) vào tầng 1 Nhà Hiệu bộ A1, mở cửa Phòng học mẫu A1.101 và bấm [E] ngồi vào một ghế sinh viên trống là hoàn thành ngày nhập học!`;
+      return `Chỉ còn Nhiệm vụ 4 thôi! Bạn đi sang Khu A phía Đông Nam (qua Cổng A hoặc rẽ phải từ đại lộ), bước lên bậc đá đen qua sảnh 2 cột tròn trắng vào Hội trường Lớn A1 (1 tầng) và bấm [E] ngồi vào một hàng ghế nệm đỏ nhé!`;
     }
     return `Chúc mừng tân sinh viên chính thức của HPUni! Bạn đã hoàn thành trọn vẹn cả 4 nhiệm vụ nhập học rồi. Cứ thoải mái dạo quanh khuôn viên, tập thể dục ngoài trời hoặc check-in chụp ảnh kỷ niệm nhé!`;
   }
@@ -100,8 +100,14 @@ export function getStaticNpcReply(
     return `Trường có 2 khu Căng-tin tiện lợi lắm:\n• Căng-tin B8: Từ Cổng Chính đi thẳng qua ngã tư đầu tiên rồi rẽ phải vào sân Khu B là tới.\n• Căng-tin Khu C: Nằm ở phía Tây gần Thư viện C4 và Nhà C3.\nỞ đó phục vụ Bánh mì pate Hải Phòng, Trà cúc, Cơm suất sinh viên và Nước mía. Bấm [E] trước quầy thu ngân để gọi món nhé!`;
   }
 
-  if (q.includes('a1') || q.includes('hiệu bộ') || q.includes('phòng học mẫu') || q.includes('lên lớp')) {
-    return `Nhà Hiệu bộ A1 nằm ở Khu A phía Đông Nam (ngay gần Cổng A và phía bên phải từ Cổng Chính). Bạn đi vào cửa chính tầng 1 Nhà A1 sẽ thấy Phòng học mẫu A1.101 với bục giảng, bảng xanh, Tivi và 4 dãy bàn ghế sinh viên — bấm [E] vào một chiếc ghế trống để vào tiết học ngay!`;
+  if (
+    q.includes('a1') ||
+    q.includes('a8') ||
+    q.includes('hội trường') ||
+    q.includes('hiệu bộ') ||
+    q.includes('lên lớp')
+  ) {
+    return `Hội trường Lớn A1 là tòa nhà 1 tầng bề thế nằm ngay trung tâm sân Khu A (gần Cổng A) với sảnh 2 cột tròn trắng và vách kính xanh ngọc — bên trong có sân khấu nhung đỏ, màn hình LED và 4 dãy ghế nệm đỏ để bấm [E] ngồi dự lễ. Ngay góc Tây Bắc sân Khu A là Nhà Hiệu bộ A8 nổi bật với vách gỗ gắn logo & chữ vàng ĐH Hải Phòng!`;
   }
 
   if (q.includes('gdqp') || q.includes('quốc phòng') || q.includes('an ninh')) {
@@ -128,7 +134,7 @@ export function getStaticNpcReply(
     q.includes('ktx') ||
     q.includes('ký túc xá')
   ) {
-    return `Sơ đồ các khu của Trường ĐH Hải Phòng (171 Phan Đăng Lưu):\n• Phía Đông Nam: Khu Hiệu bộ A1–A9 (Phòng học mẫu A1.101).\n• Trung tâm: Cụm giảng đường B3–B10, Căng-tin B8, Khu thể dục ngoài trời.\n• Phía Tây: Cụm CNTT & Ngoại ngữ C1–C7, Thư viện tròn C4, Nhà đa năng C5.\n• Phía Bắc: Sân vận động, Ký túc xá K1–K4 và Khu GDQP-AN (Đông Bắc).`;
+    return `Sơ đồ các khu của Trường ĐH Hải Phòng (171 Phan Đăng Lưu):\n• Phía Đông Nam (Khu A): Hội trường Lớn A1 (1 tầng), Nhà Hiệu bộ A8 chữ vàng và các dãy A2, A3, A5, A6, A7 (4 tầng), A9.\n• Trung tâm: Cụm giảng đường B3–B10, Căng-tin B8, Khu thể dục ngoài trời.\n• Phía Tây: Cụm CNTT & Ngoại ngữ C1–C7, Thư viện tròn C4, Nhà C5.\n• Phía Bắc: Sân vận động, Ký túc xá K1–K4 và Khu GDQP-AN (Đông Bắc).`;
   }
 
   const locNote = playerContext.interiorBuildingName

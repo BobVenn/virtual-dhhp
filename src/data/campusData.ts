@@ -37,31 +37,31 @@ export const LANDMARKS: LandmarkData[] = [
   {
     id: 'cong_a',
     code: 'Cổng A',
-    name: 'Cổng A — Khu Hiệu bộ (Khu A)',
+    name: 'Cổng A — Khu Hội trường A1 & Khu A',
     subtitle: 'Đường Phan Đăng Lưu · Cổng phía Đông',
-    departments: ['Khu Hiệu bộ (A1)', 'Các phòng, ban chức năng (A2–A9)'],
+    departments: ['Hội trường Lớn A1 (1 tầng)', 'Nhà Hiệu bộ A8', 'Các dãy A2, A3, A5, A6, A7, A9'],
     zone: 'south_gates',
     category: 'Cổng trường',
-    position: [51, 0, 114],
-    interactPosition: [51, 0, 114],
+    position: [65.5, 0, 114],
+    interactPosition: [65.5, 0, 114],
     interactRadius: 6.5,
-    spawnFocusPosition: [51, 0, 119.5],
-    footprint: { x: 51, z: 114, width: 10, depth: 3.5, color: '#dc2626', shortLabel: 'Cổng A' },
+    spawnFocusPosition: [65.5, 0, 119.5],
+    footprint: { x: 65.5, z: 114, width: 9.0, depth: 3.5, color: '#dc2626', shortLabel: 'Cổng A' },
     summary:
-      'Cổng A nằm ở phía Đông trên mặt đường Phan Đăng Lưu, là cổng dẫn thẳng vào cụm Khu A với Nhà A1 (Khu Hiệu bộ), A2, A3, A4, A5, A7, A8, A9 và nhà xe phía Đông.',
+      'Cổng A nằm ở phía Đông trên mặt đường Phan Đăng Lưu, mở thẳng vào khoảng sân nhựa rộng của cụm Khu A với Phòng bảo vệ mái đỏ bên trái lối vào, Nhà xe mái tôn xanh bên phải (sát Nhà A5) và Hội trường Lớn A1 ở trung tâm sân.',
     architectureNote:
-      'Gồm 4 trụ cổng xây gạch đỏ chóp trắng, cửa sắt xếp, nhà bảo vệ mái ngói đỏ bên phải, dãy nhà A2 bên trái và tầm nhìn thẳng vào mặt tiền 6 cột đỏ–trắng của Khu Hiệu bộ A1.',
-    photoUrl: '/assets/aistudio/image_e145f885.png',
-    photoCaption: 'Ảnh thực tế Cổng A Trường Đại học Hải Phòng nhìn từ mặt đường Phan Đăng Lưu.',
+      'Hai trụ cổng sơn trắng mũ ngói đỏ, cửa sắt đỏ mở rộng, vạch qua đường ngay trước cổng, bên trong là nhà bảo vệ vuông sơn trắng mái ngói đỏ 4 mái và nhà xe mái tôn xanh dương cạnh Nhà A5.',
+    photoUrl: '/assets/aistudio/image_2364ae17.png',
+    photoCaption: 'Ảnh thực tế lối vào Cổng A với nhà xe mái xanh bên cạnh A5 và nhà bảo vệ trắng mái đỏ.',
     needsRealPhoto: false,
-    photoStatusNote: 'Đã dựng theo ảnh thực tế Cổng A.',
+    photoStatusNote: 'Đã dựng đúng vị trí vệ tinh và ảnh thực tế Cổng A.',
     memories: [
       {
         id: 'ca-1',
         author: 'Nguyễn Minh Quân',
         classYear: 'Sinh viên K22',
         quote:
-          'Đi qua hàng trụ đỏ Cổng A nhìn thẳng vào mặt tiền Khu Hiệu bộ A1 rợp cờ hoa là khung cảnh rất trang trọng mỗi mùa tựu trường.',
+          'Đi qua Cổng A bước vào khoảng sân rộng rợp bóng cau vua trước Hội trường A1 luôn mang lại cảm giác trang trọng mỗi mùa lễ lớn.',
       },
     ],
   },
@@ -345,32 +345,36 @@ export const LANDMARKS: LandmarkData[] = [
   },
   {
     id: 'khu_a',
-    code: 'Khu A (A1–A9)',
-    name: 'Cụm Nhà A1 (Hiệu bộ) & A2–A9',
-    subtitle: 'Khu Hiệu bộ & Giảng đường phía Đông Nam (Cổng A)',
-    departments: ['Nhà A1 (Khu Hiệu bộ)', 'Các khối A2, A3, A4, A5, A7, A8, A9', 'Vườn cây Khu A'],
+    code: 'A1',
+    name: 'Hội trường Lớn A1 (1 tầng) & Cụm Khu A (A2–A9)',
+    subtitle: 'Hội trường 1 tầng A1, Hiệu bộ A8 & Giảng đường Khu A',
+    departments: [
+      'Hội trường Lớn A1 (1 tầng)',
+      'Nhà Hiệu bộ A8 (Vách gỗ logo ĐHHP)',
+      'Các dãy A2, A3, A5, A6, A7 (4 tầng), A9',
+    ],
     zone: 'south_gates',
-    category: 'Hiệu bộ & Khu A',
-    position: [54.5, 0, 93.5],
-    interactPosition: [54.5, 0, 102],
-    interactRadius: 8.5,
-    spawnFocusPosition: [54.5, 0, 105],
-    footprint: { x: 54.5, z: 91, width: 38, depth: 36, color: '#e5e7eb', shortLabel: 'A1–A9' },
+    category: 'Hội trường & Khu A',
+    position: [55.5, 0, 91.2],
+    interactPosition: [55.5, 0, 103.5],
+    interactRadius: 9.0,
+    spawnFocusPosition: [55.5, 0, 106.2],
+    footprint: { x: 55.5, z: 91.2, width: 14.4, depth: 19.2, color: '#e2e8f0', shortLabel: 'A1' },
     summary:
-      'Đi thẳng từ Cổng A vào là tổ hợp Khu A gồm tòa A1 (Khu Hiệu bộ) nằm ở trung tâm sân trong, bao quanh bởi các khối A2, A3 (phía Tây), A4, A5 (phía Đông giáp đường Khúc Trì) và cụm A7, A8, A9 cùng nhà xe ở phía Bắc trước khi ra khu Vườn cây.',
+      'Tổ hợp Khu A được bố trí chuẩn theo bản đồ vệ tinh và sơ đồ tổng mặt bằng: trung tâm sân là Hội trường Lớn A1 (chỉ 1 tầng cao bề thế), phía Nam giáp đường là A2, phía Tây là dãy A3 dài 2 tầng và Nhà A8, phía Đông giáp đường Khúc Trì là cụm A5–A6 và 2 nhà xe, phía Bắc là tòa A7 (4 tầng) và A9.',
     architectureNote:
-      'Tòa Hiệu bộ A1 cao 4 tầng sơn trắng hiện đại, hành lang mở và sảnh kính xanh dương đứng ở giữa, mái sảnh trắng nhô ra trước và mái ngói đỏ; các dãy A2–A9 bố trí rộng rãi với lối đi bộ thông thoáng.',
-    photoUrl: '/assets/aistudio/image_56eafdd7.png',
-    photoCaption: 'Ảnh flycam thực tế Khu Hiệu bộ A1 (bên phải), Cổng Chính và trục đường trồng cau cảnh.',
+      'Hội trường A1 cao 1 tầng bề thế với bậc đá hoa cương đen, sảnh 2 cột tròn trắng, mái kính treo, vách kính xanh ngọc vát chéo 2 bên và chữ nổi "TRƯỜNG ĐẠI HỌC HẢI PHÒNG" kèm logo tròn trên đỉnh. Nhà A8 nổi bật với mặt tiền vách gỗ lam đứng gắn logo tròn & chữ vàng kim ĐH Hải Phòng cùng hai bồn hoa rực rỡ.',
+    photoUrl: '/assets/aistudio/image_2860d080.png',
+    photoCaption: 'Ảnh thực tế Hội trường Lớn A1 (1 tầng) tại trung tâm Khu A Trường Đại học Hải Phòng.',
     needsRealPhoto: false,
-    photoStatusNote: 'Đã dựng đúng theo ảnh flycam Khu Hiệu bộ A1 & mặt tiền Phan Đăng Lưu.',
+    photoStatusNote: 'Đã dựng chuẩn 11 ảnh thực tế & vệ tinh Khu A (Hội trường 1 tầng A1, A2, A3, A5, A6, A7, A8, A9).',
     memories: [
       {
         id: 'ka-1',
         author: 'Hoàng Lan Anh',
         classYear: 'Giáo dục Tiểu học K21',
         quote:
-          'Khoảng sân quanh Nhà A1 với hàng cây xanh phía sau là khu vực yên tĩnh và trang nghiêm nhất phía Đông trường.',
+          'Mỗi dịp lễ 20/11 hay khai giảng, bậc thềm đá đen trước Hội trường lớn A1 và góc chữ vàng Nhà A8 luôn tấp nập sinh viên chụp ảnh kỷ niệm.',
       },
     ],
   },
@@ -595,7 +599,7 @@ export const TREE_PLACEMENTS: TreePlacement[] = [
   { id: 'st-1', x: -42, z: 112.2, scale: 1.1, variant: 'oak', zone: 'south_gates' },
   { id: 'st-2', x: -4, z: 112.2, scale: 1.12, variant: 'maple', zone: 'south_gates' },
   { id: 'st-3', x: 24, z: 112.2, scale: 1.08, variant: 'oak', zone: 'south_gates' },
-  { id: 'st-4', x: 60, z: 112.2, scale: 1.06, variant: 'oak', zone: 'south_gates' },
+  { id: 'st-4', x: 54.2, z: 112.2, scale: 1.06, variant: 'oak', zone: 'south_gates' },
   // Cây bóng mát vỉa hè đối diện Cổng B cạnh Quán Bánh Đa Cua
   { id: 'st-bdc-1', x: -26.2, z: 126.8, scale: 1.05, variant: 'oak', zone: 'south_gates' },
   { id: 'st-bdc-2', x: -5.8, z: 126.8, scale: 1.08, variant: 'maple', zone: 'south_gates' },
@@ -610,10 +614,10 @@ export const TREE_PLACEMENTS: TreePlacement[] = [
   { id: 'pk-7', x: -46.4, z: 82.0, scale: 1.1, variant: 'pine', zone: 'south_gates' },
   { id: 'pk-8', x: -41.5, z: 107.2, scale: 1.08, variant: 'oak', zone: 'south_gates' },
 
-  // Vườn Cây (Large East Orchard between Khu A & GDQP)
-  { id: 'vc-1', x: 42, z: 58, scale: 1.22, variant: 'oak', zone: 'zone_b_east' },
-  { id: 'vc-2', x: 54, z: 56, scale: 1.28, variant: 'maple', zone: 'zone_b_east' },
-  { id: 'vc-3', x: 66, z: 58, scale: 1.18, variant: 'oak', zone: 'zone_b_east' },
+  // Vườn Cây (Large East Orchard between Khu A & GDQP — clear of z = 57.6 road)
+  { id: 'vc-1', x: 42, z: 52.2, scale: 1.22, variant: 'oak', zone: 'zone_b_east' },
+  { id: 'vc-2', x: 54, z: 51.5, scale: 1.28, variant: 'maple', zone: 'zone_b_east' },
+  { id: 'vc-3', x: 66, z: 52.2, scale: 1.18, variant: 'oak', zone: 'zone_b_east' },
   { id: 'vc-4', x: 40, z: 44, scale: 1.25, variant: 'pine', zone: 'zone_b_east' },
   { id: 'vc-5', x: 53, z: 42, scale: 1.3, variant: 'oak', zone: 'zone_b_east' },
   { id: 'vc-6', x: 65, z: 44, scale: 1.2, variant: 'maple', zone: 'zone_b_east' },
@@ -641,9 +645,12 @@ export const TREE_PLACEMENTS: TreePlacement[] = [
   { id: 'vsn-3', x: -7, z: -8, scale: 1.14, variant: 'oak', zone: 'zone_b_east' },
   { id: 'vsn-4', x: 21, z: -8, scale: 1.1, variant: 'oak', zone: 'zone_b_east' },
 
-  // Khu A Courtyard Trees
-  { id: 'ka-t1', x: 44.5, z: 102.5, scale: 0.9, variant: 'pine', zone: 'south_gates' },
-  { id: 'ka-t2', x: 61.5, z: 102.5, scale: 0.9, variant: 'pine', zone: 'south_gates' },
+  // Khu A Courtyard Trees (matching satellite image_d1b7e544 & courtyard photos)
+  { id: 'ka-t1', x: 52.2, z: 78.8, scale: 1.14, variant: 'oak', zone: 'south_gates' },
+  { id: 'ka-t2', x: 43.4, z: 76.2, scale: 1.02, variant: 'maple', zone: 'south_gates' },
+  { id: 'ka-t3', x: 42.6, z: 86.5, scale: 0.96, variant: 'oak', zone: 'south_gates' },
+  { id: 'ka-t4', x: 42.6, z: 95.8, scale: 0.96, variant: 'oak', zone: 'south_gates' },
+  { id: 'ka-t5', x: 68.2, z: 82.0, scale: 0.98, variant: 'maple', zone: 'south_gates' },
 
   // Khu B (B3-B7 & B8-B10) Courtyard Trees — 2 cây giữa sân nằm đúng bồn gạch tròn trước B5
   { id: 'kb-f1', x: -1.2, z: 105.6, scale: 0.94, variant: 'oak', zone: 'zone_b_east' },
@@ -670,8 +677,8 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   // South Perimeter Fence along Đường Phan Đăng Lưu (z = 114)
   { id: 'fence-s-1', type: 'box', minX: -76, maxX: -67.8, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
   { id: 'fence-s-2', type: 'box', minX: -59.2, maxX: -29.8, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
-  { id: 'fence-s-3', type: 'box', minX: -7, maxX: 46, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
-  { id: 'fence-s-4', type: 'box', minX: 56, maxX: 82, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
+  { id: 'fence-s-3', type: 'box', minX: -7, maxX: 60.8, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
+  { id: 'fence-s-4', type: 'box', minX: 70.2, maxX: 82, minZ: 113.3, maxZ: 114.7, minY: 0, maxY: 2.0 },
 
   // Cổng C Pillars, Leaves, Guardhouse & Smart Ticket Booth (x = -63.5)
   { id: 'gate-c-l', type: 'box', minX: -68.1, maxX: -66.9, minZ: 113.2, maxZ: 114.8, minY: 0, maxY: 3.55 },
@@ -717,13 +724,19 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   { id: 'median-3', type: 'box', minX: -18.6, maxX: -17.4, minZ: 8.0, maxZ: 30.0, minY: 0, maxY: 0.32 },
   { id: 'median-4', type: 'box', minX: -18.6, maxX: -17.4, minZ: -20.0, maxZ: 2.0, minY: 0, maxY: 0.32 },
 
-  // Cổng A 4 Pillars, Guardhouse & Flanking Buildings (x = 51)
-  { id: 'gate-a-l', type: 'box', minX: 45.7, maxX: 46.7, minZ: 113.4, maxZ: 114.6, minY: 0, maxY: 3.75 },
-  { id: 'gate-a-in-l', type: 'box', minX: 47.0, maxX: 48.0, minZ: 113.4, maxZ: 114.6, minY: 0, maxY: 3.75 },
-  { id: 'gate-a-in-r', type: 'box', minX: 54.0, maxX: 55.0, minZ: 113.4, maxZ: 114.6, minY: 0, maxY: 3.75 },
-  { id: 'gate-a-r', type: 'box', minX: 55.3, maxX: 56.3, minZ: 113.4, maxZ: 114.6, minY: 0, maxY: 3.75 },
-  { id: 'gate-a-booth', type: 'box', minX: 56.2, maxX: 60.2, minZ: 108.6, maxZ: 112.4, minY: 0, maxY: 3.9 },
-  { id: 'gate-a-nhaxe', type: 'box', minX: 65.1, maxX: 74.9, minZ: 107.6, maxZ: 112.8, minY: 0, maxY: 3.35 },
+  // Cổng A Pillars (x = 65.5), Square White Guardhouse ([60.2, 105.8]), SE Carport SUV & Khu A Planters
+  { id: 'gate-a-l', type: 'box', minX: 60.7, maxX: 61.9, minZ: 113.4, maxZ: 114.6, minY: 0, maxY: 3.7 },
+  { id: 'gate-a-r', type: 'box', minX: 69.1, maxX: 70.3, minZ: 113.4, maxZ: 114.6, minY: 0, maxY: 3.7 },
+  { id: 'gate-a-booth', type: 'box', minX: 58.1, maxX: 62.3, minZ: 103.7, maxZ: 107.9, minY: 0, maxY: 3.9 },
+  { id: 'gate-a-nhaxe-suv', type: 'box', minX: 72.4, maxX: 76.5, minZ: 106.6, maxZ: 108.6, minY: 0, maxY: 1.45 },
+  { id: 'col-a1-topiary-l', type: 'circle', x: 50.35, z: 101.45, radius: 0.72, minY: 0, maxY: 2.6 },
+  { id: 'col-a1-topiary-r', type: 'circle', x: 60.65, z: 101.45, radius: 0.72, minY: 0, maxY: 2.6 },
+  { id: 'col-a1-planter-w', type: 'box', minX: 45.55, maxX: 47.65, minZ: 84.7, maxZ: 96.3, minY: 0, maxY: 0.3 },
+  { id: 'col-a1-planter-e', type: 'box', minX: 63.35, maxX: 65.45, minZ: 84.7, maxZ: 96.3, minY: 0, maxY: 0.3 },
+  { id: 'col-a3-planter', type: 'box', minX: 41.6, maxX: 43.6, minZ: 82.4, maxZ: 98.0, minY: 0, maxY: 0.3 },
+  { id: 'col-a7-planter', type: 'box', minX: 48.5, maxX: 53.1, minZ: 77.1, maxZ: 80.1, minY: 0, maxY: 0.3 },
+  { id: 'col-a8-planter-l', type: 'box', minX: 34.2, maxX: 36.35, minZ: 71.4, maxZ: 72.36, minY: 0, maxY: 0.78 },
+  { id: 'col-a8-planter-r', type: 'box', minX: 42.55, maxX: 44.7, minZ: 71.4, maxZ: 72.36, minY: 0, maxY: 0.78 },
 
   // Nhà xe ngoài trời & Biểu tượng sân
   { id: 'col-nhaxe-c1', type: 'box', minX: -72.9, maxX: -68.1, minZ: 85.5, maxZ: 104.5, minY: 0, maxY: 2.82 },
@@ -731,7 +744,7 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   { id: 'col-nhaxe-c5', type: 'box', minX: -72.9, maxX: -68.1, minZ: -3.0, maxZ: 17.0, minY: 0, maxY: 2.82 },
   { id: 'col-c6-bay', type: 'box', minX: -22.45, maxX: -19.6, minZ: 0.2, maxZ: 5.8, minY: 0, maxY: 11.1 },
   { id: 'col-c6-round', type: 'circle', x: -33.5, z: -9.5, radius: 2.1, minY: 0, maxY: 4.3 },
-  { id: 'col-a-nhaxe', type: 'box', minX: 66.2, maxX: 74.8, minZ: 71.1, maxZ: 75.9, minY: 0, maxY: 2.82 },
+  { id: 'col-a-nhaxe-ne-bikes', type: 'box', minX: 71.8, maxX: 73.4, minZ: 63.6, maxZ: 70.8, minY: 0, maxY: 0.92 },
 
   // Cột hành lang trắng nối C1 – C3 (mỗi cột 0.3x0.3 để đi bộ lọt giữa thoải mái)
   ...[65.2, 69.2, 73.2, 77.4, 81.5].flatMap((cz, ci) =>

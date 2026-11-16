@@ -1263,3 +1263,282 @@ export function getDoanTnSloganTexture(): THREE.CanvasTexture {
   singleTexCache.set(key, tex);
   return tex;
 }
+
+export function getHpUniCrestTexture(): THREE.CanvasTexture {
+  const key = 'hpu|crest-circle';
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const [canvas, ctx] = makeCanvas(512, 512);
+  const render = () => {
+    ctx.clearRect(0, 0, 512, 512);
+    const cx = 256;
+    const cy = 256;
+
+    // Outer white & royal-blue emblem rings
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 246, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#1e4f91';
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 236, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Outer ring band
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 228, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inner sky-blue disc
+    const innerGrad = ctx.createRadialGradient(cx, cy - 30, 20, cx, cy, 162);
+    innerGrad.addColorStop(0, '#38bdf8');
+    innerGrad.addColorStop(1, '#0369a1');
+    ctx.fillStyle = innerGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 158, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 158, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Stylized HPUni torch/book/sail monogram in gold & crimson
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(cx - 56, cy - 64, 28, 124);
+    ctx.fillRect(cx - 56, cy - 12, 84, 24);
+    ctx.beginPath();
+    ctx.arc(cx + 12, cy - 22, 44, -Math.PI / 2, Math.PI / 2);
+    ctx.lineWidth = 24;
+    ctx.strokeStyle = '#f97316';
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 26px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('1959', cx, cy + 108);
+
+    // Top & bottom curved ring captions
+    ctx.fillStyle = '#0f2c59';
+    ctx.font = '800 25px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', cx, 58, 340);
+    ctx.font = '800 22px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('HAI PHONG UNIVERSITY', cx, 456, 310);
+  };
+
+  render();
+  const tex = finalizeSignCanvasTexture(canvas, render);
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getA1CrownSignTexture(): THREE.CanvasTexture {
+  const key = 'a1|crown-fascia';
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const [canvas, ctx] = makeCanvas(2048, 256);
+  const render = () => {
+    const bg = ctx.createLinearGradient(0, 0, 0, 256);
+    bg.addColorStop(0, '#f8fafc');
+    bg.addColorStop(0.55, '#eef2f6');
+    bg.addColorStop(1, '#e2e8f0');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 2048, 256);
+
+    // Subtle architectural panel seams matching A1 cladding
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = 3;
+    for (let x = 256; x < 2048; x += 256) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 256);
+      ctx.stroke();
+    }
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 102px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+
+    // Extruded 3D drop-shadow effect for raised white-silver channel letters
+    ctx.fillStyle = 'rgba(51, 65, 85, 0.55)';
+    ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 1028, 142, 1880);
+    ctx.fillStyle = 'rgba(100, 116, 139, 0.45)';
+    ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 1026, 139, 1880);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 4;
+    ctx.strokeText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 1024, 134, 1880);
+    ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 1024, 134, 1880);
+  };
+
+  render();
+  const tex = finalizeSignCanvasTexture(canvas, render);
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getA8WoodWallTexture(): THREE.CanvasTexture {
+  const key = 'a8|wood-slat-wall';
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const [canvas, ctx] = makeCanvas(1024, 1024);
+  const render = () => {
+    // Rich warm vertical teak wood-slat background (per photo image_d4e92cb8.png)
+    ctx.fillStyle = '#7c4322';
+    ctx.fillRect(0, 0, 1024, 1024);
+
+    const slatCount = 64;
+    const slatW = 1024 / slatCount;
+    for (let i = 0; i < slatCount; i++) {
+      const x = i * slatW;
+      const tone = (i * 17) % 3 === 0 ? '#8c4e29' : (i * 17) % 3 === 1 ? '#784020' : '#834725';
+      ctx.fillStyle = tone;
+      ctx.fillRect(x, 0, slatW - 3, 1024);
+      ctx.fillStyle = '#4a2410';
+      ctx.fillRect(x + slatW - 3, 0, 3, 1024);
+      ctx.fillStyle = 'rgba(255, 220, 185, 0.08)';
+      ctx.fillRect(x + 1, 0, 2, 1024);
+    }
+
+    // Circular HPUni crest near upper center
+    const cx = 512;
+    const cy = 248;
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1e4f91';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 74, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(cx - 26, cy - 30, 14, 58);
+    ctx.fillRect(cx - 26, cy - 6, 40, 12);
+    ctx.beginPath();
+    ctx.arc(cx + 6, cy - 10, 20, -Math.PI / 2, Math.PI / 2);
+    ctx.lineWidth = 11;
+    ctx.strokeStyle = '#f97316';
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f2c59';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 13px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', cx, cy - 88, 165);
+    ctx.fillText('HAI PHONG UNIVERSITY', cx, cy + 88, 155);
+
+    // Gleaming metallic gold channel lettering across center of wood wall
+    const goldGrad = ctx.createLinearGradient(0, 415, 0, 560);
+    goldGrad.addColorStop(0, '#fef08a');
+    goldGrad.addColorStop(0.5, '#facc15');
+    goldGrad.addColorStop(1, '#ca8a04');
+
+    ctx.font = '800 50px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillStyle = 'rgba(28, 12, 4, 0.72)';
+    ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', cx + 3, 456, 940);
+    ctx.fillStyle = goldGrad;
+    ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', cx, 452, 940);
+
+    ctx.font = '700 33px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillStyle = 'rgba(28, 12, 4, 0.72)';
+    ctx.fillText('HAI PHONG UNIVERSITY', cx + 2, 520, 760);
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText('HAI PHONG UNIVERSITY', cx, 517, 760);
+  };
+
+  render();
+  const tex = finalizeSignCanvasTexture(canvas, render);
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
+export function getA1WelcomeStandeeTexture(): THREE.CanvasTexture {
+  const key = 'a1|welcome-standee';
+  const existing = singleTexCache.get(key);
+  if (existing) return existing;
+
+  const [canvas, ctx] = makeCanvas(1024, 640);
+  const render = () => {
+    const sky = ctx.createLinearGradient(0, 0, 1024, 640);
+    sky.addColorStop(0, '#e0f2fe');
+    sky.addColorStop(0.65, '#bae6fd');
+    sky.addColorStop(1, '#1d4ed8');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, 1024, 640);
+
+    // Decorative blue & gold wave ribbons at bottom
+    ctx.fillStyle = '#0c4a6e';
+    ctx.beginPath();
+    ctx.moveTo(0, 510);
+    ctx.quadraticCurveTo(360, 440, 1024, 540);
+    ctx.lineTo(1024, 640);
+    ctx.lineTo(0, 640);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(0, 506);
+    ctx.quadraticCurveTo(360, 436, 1024, 536);
+    ctx.stroke();
+
+    // Small crest at top
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.arc(512, 74, 38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = '800 30px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 512, 144, 920);
+
+    ctx.fillStyle = '#be123c';
+    ctx.font = '800 48px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('CHÀO MỪNG KỶ NIỆM', 512, 214, 920);
+
+    ctx.fillStyle = '#1e40af';
+    ctx.font = '800 38px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('NGÀY NHÀ GIÁO VIỆT NAM 20/11', 512, 282, 940);
+
+    // Stylized bouquet & books accent on bottom-left
+    ctx.fillStyle = '#e11d48';
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.arc(130 + (i % 3) * 34, 465 + Math.floor(i / 3) * 30, 18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fde047';
+    ctx.font = '700 28px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+    ctx.fillText('HỘI TRƯỜNG LỚN A1 · 171 PHAN ĐĂNG LƯU', 560, 582, 820);
+  };
+
+  render();
+  const tex = finalizeSignCanvasTexture(canvas, render);
+  singleTexCache.set(key, tex);
+  return tex;
+}
+
