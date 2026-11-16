@@ -4,6 +4,7 @@ const SPRITE_FONT = '"Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif';
 
 let fontsReadyResolved = false;
 const pendingSpriteRedraws: Array<() => void> = [];
+const emoteTextureCache = new Map<'wave' | 'celebrate' | 'heart', THREE.CanvasTexture>();
 
 if (typeof document !== 'undefined' && document.fonts?.ready) {
   document.fonts.ready.then(() => {
@@ -15,6 +16,28 @@ if (typeof document !== 'undefined' && document.fonts?.ready) {
   });
 }
 
+function createCpuCanvas(
+  logicalW: number,
+  logicalH: number,
+  scale = 0.55
+): [HTMLCanvasElement, CanvasRenderingContext2D | null, (fn: () => void) => void] {
+  const physW = Math.max(64, Math.round(logicalW * scale));
+  const physH = Math.max(32, Math.round(logicalH * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = physW;
+  canvas.height = physH;
+  const ctx =
+    canvas.getContext('2d', { willReadFrequently: true }) || canvas.getContext('2d');
+  const runScaled = (fn: () => void) => {
+    if (!ctx) return;
+    ctx.save();
+    ctx.setTransform(physW / logicalW, 0, 0, physH / logicalH, 0, 0);
+    fn();
+    ctx.restore();
+  };
+  return [canvas, ctx, runScaled];
+}
+
 function finalizeSpriteTexture(
   canvas: HTMLCanvasElement,
   redrawOnFontReady?: () => void
@@ -24,10 +47,10 @@ function finalizeSpriteTexture(
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
-  texture.anisotropy = 8;
+  texture.anisotropy = 4;
   texture.needsUpdate = true;
 
-  if (!fontsReadyResolved && redrawOnFontReady && pendingSpriteRedraws.length < 64) {
+  if (!fontsReadyResolved && redrawOnFontReady && pendingSpriteRedraws.length < 48) {
     pendingSpriteRedraws.push(() => {
       redrawOnFontReady();
       texture.needsUpdate = true;
@@ -62,59 +85,55 @@ export function createNameplateTexture(params: {
 }): THREE.CanvasTexture {
   const width = 1024;
   const height = 192;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  const [canvas, ctx, runScaled] = createCpuCanvas(width, height, 0.5);
 
-  const ctx = canvas.getContext('2d');
-  const render = () => {
-    if (!ctx) return;
-    ctx.clearRect(0, 0, width, height);
+  const render = () =>
+    runScaled(() => {
+      if (!ctx) return;
+      ctx.clearRect(0, 0, width, height);
 
-    const tagText = `[${params.facultyShort}]`;
-    const nameText = params.playerName.slice(0, 24);
+      const tagText = `[${params.facultyShort}]`;
+      const nameText = params.playerName.slice(0, 24);
 
-    ctx.font = `800 56px ${SPRITE_FONT}`;
-    const tagW = ctx.measureText(tagText).width;
-    ctx.font = `700 56px ${SPRITE_FONT}`;
-    const nameW = ctx.measureText(nameText).width;
+      ctx.font = `800 56px ${SPRITE_FONT}`;
+      const tagW = ctx.measureText(tagText).width;
+      ctx.font = `700 56px ${SPRITE_FONT}`;
+      const nameW = ctx.measureText(nameText).width;
 
-    const padX = 44;
-    const gap = 20;
-    const pillW = Math.min(width - 36, Math.max(360, tagW + gap + nameW + padX * 2));
-    const pillH = 114;
-    const pillX = (width - pillW) / 2;
-    const pillY = (height - pillH) / 2;
+      const padX = 44;
+      const gap = 20;
+      const pillW = Math.min(width - 36, Math.max(360, tagW + gap + nameW + padX * 2));
+      const pillH = 114;
+      const pillX = (width - pillW) / 2;
+      const pillY = (height - pillH) / 2;
 
-    // High-contrast dark slate pill
-    drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 32);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-    ctx.fill();
+      drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 32);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.fill();
 
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = params.accentColor || '#38bdf8';
-    ctx.stroke();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = params.accentColor || '#38bdf8';
+      ctx.stroke();
 
-    // Crisp text centered inside pill
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    const contentW = tagW + gap + nameW;
-    const startX = (width - Math.min(contentW, pillW - padX * 2)) / 2;
-    const midY = height / 2 + 2;
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      const contentW = tagW + gap + nameW;
+      const startX = (width - Math.min(contentW, pillW - padX * 2)) / 2;
+      const midY = height / 2 + 2;
 
-    ctx.font = `800 56px ${SPRITE_FONT}`;
-    ctx.strokeStyle = 'rgba(2, 6, 23, 0.85)';
-    ctx.lineWidth = 5;
-    ctx.strokeText(tagText, startX, midY);
-    ctx.fillStyle = '#fde047';
-    ctx.fillText(tagText, startX, midY);
+      ctx.font = `800 56px ${SPRITE_FONT}`;
+      ctx.strokeStyle = 'rgba(2, 6, 23, 0.85)';
+      ctx.lineWidth = 5;
+      ctx.strokeText(tagText, startX, midY);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(tagText, startX, midY);
 
-    ctx.font = `700 56px ${SPRITE_FONT}`;
-    const maxNameW = Math.max(120, pillW - padX * 2 - tagW - gap);
-    ctx.strokeText(nameText, startX + tagW + gap, midY, maxNameW);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(nameText, startX + tagW + gap, midY, maxNameW);
-  };
+      ctx.font = `700 56px ${SPRITE_FONT}`;
+      const maxNameW = Math.max(120, pillW - padX * 2 - tagW - gap);
+      ctx.strokeText(nameText, startX + tagW + gap, midY, maxNameW);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(nameText, startX + tagW + gap, midY, maxNameW);
+    });
 
   render();
   return finalizeSpriteTexture(canvas, render);
@@ -126,94 +145,87 @@ export function createChatBubbleTexture(
 ): THREE.CanvasTexture {
   const width = 1120;
   const height = 400;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  const [canvas, ctx, runScaled] = createCpuCanvas(width, height, 0.55);
 
-  const ctx = canvas.getContext('2d');
-  const render = () => {
-    if (!ctx) return;
-    ctx.clearRect(0, 0, width, height);
+  const render = () =>
+    runScaled(() => {
+      if (!ctx) return;
+      ctx.clearRect(0, 0, width, height);
 
-    ctx.font = `700 56px ${SPRITE_FONT}`;
-    const maxLineWidth = width - 168;
-    const words = text.trim().slice(0, 100).split(/\s+/);
-    const lines: string[] = [];
-    let currentLine = '';
+      ctx.font = `700 56px ${SPRITE_FONT}`;
+      const maxLineWidth = width - 168;
+      const words = text.trim().slice(0, 100).split(/\s+/);
+      const lines: string[] = [];
+      let currentLine = '';
 
-    for (const word of words) {
-      const test = currentLine ? `${currentLine} ${word}` : word;
-      if (ctx.measureText(test).width <= maxLineWidth) {
-        currentLine = test;
-      } else {
-        if (currentLine) lines.push(currentLine);
-        if (ctx.measureText(word).width > maxLineWidth) {
-          lines.push(word.slice(0, 22) + '…');
-          currentLine = '';
+      for (const word of words) {
+        const test = currentLine ? `${currentLine} ${word}` : word;
+        if (ctx.measureText(test).width <= maxLineWidth) {
+          currentLine = test;
         } else {
-          currentLine = word;
+          if (currentLine) lines.push(currentLine);
+          if (ctx.measureText(word).width > maxLineWidth) {
+            lines.push(word.slice(0, 22) + '…');
+            currentLine = '';
+          } else {
+            currentLine = word;
+          }
         }
+        if (lines.length >= 3) break;
       }
-      if (lines.length >= 3) break;
-    }
-    if (currentLine && lines.length < 3) {
-      lines.push(currentLine);
-    }
-    if (lines.length === 0) {
-      lines.push('...');
-    }
+      if (currentLine && lines.length < 3) {
+        lines.push(currentLine);
+      }
+      if (lines.length === 0) {
+        lines.push('...');
+      }
 
-    const lineHeight = 72;
-    const measuredW = Math.max(
-      220,
-      ...lines.map((l) => ctx.measureText(l).width)
-    );
-    const bubbleW = Math.min(width - 48, measuredW + 96);
-    const bubbleH = lines.length * lineHeight + 60;
-    const bubbleX = (width - bubbleW) / 2;
-    const bubbleY = height - 48 - bubbleH;
+      const lineHeight = 72;
+      const measuredW = Math.max(
+        220,
+        ...lines.map((l) => ctx.measureText(l).width)
+      );
+      const bubbleW = Math.min(width - 48, measuredW + 96);
+      const bubbleH = lines.length * lineHeight + 60;
+      const bubbleX = (width - bubbleW) / 2;
+      const bubbleY = height - 48 - bubbleH;
 
-    // Clean subtle drop shadow on bubble card
-    ctx.save();
-    ctx.shadowColor = 'rgba(15, 23, 42, 0.32)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 6;
-    drawRoundedRect(ctx, bubbleX, bubbleY, bubbleW, bubbleH, 42);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.restore();
+      ctx.save();
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.32)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 5;
+      drawRoundedRect(ctx, bubbleX, bubbleY, bubbleW, bubbleH, 42);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
 
-    // Crisp outer border
-    drawRoundedRect(ctx, bubbleX, bubbleY, bubbleW, bubbleH, 42);
-    ctx.lineWidth = 8;
-    ctx.strokeStyle = borderColor;
-    ctx.stroke();
+      drawRoundedRect(ctx, bubbleX, bubbleY, bubbleW, bubbleH, 42);
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = borderColor;
+      ctx.stroke();
 
-    // Speech pointer triangle at bottom center
-    ctx.beginPath();
-    ctx.moveTo(width / 2 - 28, bubbleY + bubbleH - 4);
-    ctx.lineTo(width / 2, bubbleY + bubbleH + 32);
-    ctx.lineTo(width / 2 + 28, bubbleY + bubbleH - 4);
-    ctx.closePath();
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = borderColor;
-    ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(width / 2 - 28, bubbleY + bubbleH - 4);
+      ctx.lineTo(width / 2, bubbleY + bubbleH + 32);
+      ctx.lineTo(width / 2 + 28, bubbleY + bubbleH - 4);
+      ctx.closePath();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = borderColor;
+      ctx.stroke();
 
-    // Cover top edge of triangle seam
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(width / 2 - 28, bubbleY + bubbleH - 12, 56, 14);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(width / 2 - 28, bubbleY + bubbleH - 12, 56, 14);
 
-    // Draw wrapped message lines with razor-sharp contrast
-    ctx.fillStyle = '#0f172a';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const textStartY = bubbleY + 30 + lineHeight / 2;
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, width / 2, textStartY + idx * lineHeight);
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const textStartY = bubbleY + 30 + lineHeight / 2;
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, width / 2, textStartY + idx * lineHeight);
+      });
     });
-  };
 
   render();
   return finalizeSpriteTexture(canvas, render);
@@ -222,13 +234,13 @@ export function createChatBubbleTexture(
 export function createEmoteBubbleTexture(
   emote: 'wave' | 'celebrate' | 'heart'
 ): THREE.CanvasTexture {
-  const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  const cached = emoteTextureCache.get(emote);
+  if (cached) return cached;
 
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
+  const size = 512;
+  const [canvas, ctx, runScaled] = createCpuCanvas(size, size, 0.5);
+  runScaled(() => {
+    if (!ctx) return;
     ctx.clearRect(0, 0, size, size);
 
     const cx = size / 2;
@@ -264,7 +276,9 @@ export function createEmoteBubbleTexture(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(glyph, cx, cy + 8);
-  }
+  });
 
-  return finalizeSpriteTexture(canvas);
+  const tex = finalizeSpriteTexture(canvas);
+  emoteTextureCache.set(emote, tex);
+  return tex;
 }

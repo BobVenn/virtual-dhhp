@@ -1,6 +1,9 @@
 import { MutableRefObject, useMemo } from 'react';
 import * as THREE from 'three';
-import { WALKABLE_BUILDINGS } from '../../../data/inWorldBuildings';
+import {
+  LIBRARY_C4_CENTER,
+  WALKABLE_BUILDINGS,
+} from '../../../data/inWorldBuildings';
 import { GamePhase, QualityPreset } from '../../../types/campus';
 import { getCampusMaterials } from '../../../utils/materials';
 import { getSignTexture } from '../../../utils/textures';
@@ -137,9 +140,9 @@ export function ZoneCWest({ quality, gamePhase, playerPosRef }: ZoneProps) {
         )}
       </BuildingLOD>
 
-      {/* 2. THƯ VIỆN NHÀ C4 (3 TẦNG, CỬA ĐÔNG MỞ, 2 PHÒNG LAB TẦNG 1 + TẦNG ĐỌC 2,3 + PHÒNG QUẢN LÝ) */}
+      {/* 2. THƯ VIỆN NHÀ C4 MỞ RỘNG (3 TẦNG CAO RỘNG, DÃY GHẾ NGẮM CẢNH TẦNG 2-3 & CẦU THANG RỘNG MƯỢT) */}
       <BuildingLOD
-        center={[-34, 31]}
+        center={LIBRARY_C4_CENTER}
         quality={quality}
         gamePhase={gamePhase}
         playerPosRef={playerPosRef}

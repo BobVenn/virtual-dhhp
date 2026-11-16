@@ -22,12 +22,17 @@ interface BanhDaCuaStallProps {
   nearbyInteractableId: string | null;
 }
 
+let cachedBanhDaCuaSignTex: THREE.CanvasTexture | null = null;
+
 function createBanhDaCuaSignTexture(): THREE.CanvasTexture {
+  if (cachedBanhDaCuaSignTex) return cachedBanhDaCuaSignTex;
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 320;
-  const ctx = canvas.getContext('2d');
+  canvas.width = 768;
+  canvas.height = 240;
+  const ctx =
+    canvas.getContext('2d', { willReadFrequently: true }) || canvas.getContext('2d');
   if (ctx) {
+    ctx.scale(0.75, 0.75);
     const grad = ctx.createLinearGradient(0, 0, 1024, 320);
     grad.addColorStop(0, '#0ea5e9');
     grad.addColorStop(0.6, '#38bdf8');
@@ -83,7 +88,8 @@ function createBanhDaCuaSignTexture(): THREE.CanvasTexture {
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = 8;
+  tex.anisotropy = 6;
+  cachedBanhDaCuaSignTex = tex;
   return tex;
 }
 
@@ -103,11 +109,6 @@ export function BanhDaCuaStall({
   const markerRef = useRef<THREE.Mesh>(null);
 
   const signTex = useMemo(() => createBanhDaCuaSignTexture(), []);
-  useEffect(() => {
-    return () => {
-      signTex.dispose();
-    };
-  }, [signTex]);
 
   const mats = useMemo(
     () => ({

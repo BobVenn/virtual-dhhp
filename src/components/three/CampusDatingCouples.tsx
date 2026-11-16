@@ -437,12 +437,15 @@ function DatingCoupleActor({
 
   const [lineIdx, setLineIdx] = useState(0);
   const [isSurprised, setIsSurprised] = useState(false);
+  const [isNearBubbleRange, setIsNearBubbleRange] = useState(false);
   const surprisedRef = useRef(false);
+  const nearBubbleRef = useRef(false);
   const discoveredFiredRef = useRef(false);
   const frameThrottleRef = useRef(0);
 
-  // Pre-cache all speech bubble CanvasTextures once — zero runtime allocations!
+  // Lazy-allocate speech bubble CanvasTextures only when player walks near this couple
   const bubbleTextures = useMemo(() => {
+    if (!isNearBubbleRange) return null;
     const lineTexs = spec.lines.map((l) =>
       createChatBubbleTexture(l.text, '#ec4899')
     );
@@ -451,9 +454,10 @@ function DatingCoupleActor({
       '#e11d48'
     );
     return { lineTexs, surpriseTex };
-  }, [spec.lines, spec.surpriseLine.text]);
+  }, [isNearBubbleRange, spec.lines, spec.surpriseLine.text]);
 
   useEffect(() => {
+    if (!bubbleTextures) return;
     return () => {
       bubbleTextures.lineTexs.forEach((t) => t.dispose());
       bubbleTextures.surpriseTex.dispose();
@@ -461,18 +465,21 @@ function DatingCoupleActor({
   }, [bubbleTextures]);
 
   useEffect(() => {
+    if (!isNearBubbleRange) return;
     const timer = window.setInterval(() => {
       setLineIdx((prev) => (prev + 1) % spec.lines.length);
     }, 4500);
     return () => window.clearInterval(timer);
-  }, [spec.lines.length]);
+  }, [isNearBubbleRange, spec.lines.length]);
 
   const activeSpeaker = isSurprised
     ? spec.surpriseLine.speaker
     : spec.lines[lineIdx]?.speaker ?? 'boy';
-  const activeTexture = isSurprised
-    ? bubbleTextures.surpriseTex
-    : bubbleTextures.lineTexs[lineIdx] ?? bubbleTextures.lineTexs[0];
+  const activeTexture = bubbleTextures
+    ? isSurprised
+      ? bubbleTextures.surpriseTex
+      : bubbleTextures.lineTexs[lineIdx] ?? bubbleTextures.lineTexs[0]
+    : null;
 
   useFrame(({ clock }, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -491,6 +498,11 @@ function DatingCoupleActor({
     // Throttled proximity check (~10Hz) so React state updates only on boundary cross
     frameThrottleRef.current = (frameThrottleRef.current + 1) % 6;
     if (frameThrottleRef.current === 0) {
+      const withinBubbleLoad = dist3D < spec.maxVisibleDist + 6;
+      if (withinBubbleLoad !== nearBubbleRef.current) {
+        nearBubbleRef.current = withinBubbleLoad;
+        setIsNearBubbleRange(withinBubbleLoad);
+      }
       const nearNow = dist3D < spec.surpriseDist && Math.abs(dy) < 2.2;
       if (nearNow !== surprisedRef.current) {
         surprisedRef.current = nearNow;
@@ -502,7 +514,7 @@ function DatingCoupleActor({
       }
     }
 
-    const visibleBubble = dist3D < spec.maxVisibleDist;
+    const visibleBubble = dist3D < spec.maxVisibleDist && Boolean(activeTexture);
     if (bubbleSpriteRef.current) {
       bubbleSpriteRef.current.visible = visibleBubble;
       if (visibleBubble) {
@@ -627,19 +639,21 @@ function DatingCoupleActor({
         />
       </sprite>
 
-      {/* Overhead rose-pink speech bubble visible from afar to spark curiosity */}
-      <sprite
-        ref={bubbleSpriteRef}
-        position={spec.bubbleAnchor}
-        scale={[2.65, 0.95, 1]}
-      >
-        <spriteMaterial
-          map={activeTexture}
-          transparent
-          depthWrite={false}
-          toneMapped={false}
-        />
-      </sprite>
+      {/* Overhead rose-pink speech bubble lazy-rendered when near */}
+      {activeTexture && (
+        <sprite
+          ref={bubbleSpriteRef}
+          position={spec.bubbleAnchor}
+          scale={[2.65, 0.95, 1]}
+        >
+          <spriteMaterial
+            map={activeTexture}
+            transparent
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </sprite>
+      )}
     </group>
   );
 }
@@ -675,7 +689,6 @@ export function CampusDatingCouples({
       shared.skinMat.dispose();
       shared.hairMat.dispose();
       shared.tieMat.dispose();
-      shared.heartTex.dispose();
     };
   }, [shared]);
 

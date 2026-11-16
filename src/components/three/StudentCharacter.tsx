@@ -197,12 +197,6 @@ export function StudentCharacter({
   }, [localEmote]);
 
   useEffect(() => {
-    return () => {
-      localEmoteTexture?.dispose();
-    };
-  }, [localEmoteTexture]);
-
-  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;

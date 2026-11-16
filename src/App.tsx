@@ -7,6 +7,11 @@ import {
   RewardsModalTab,
 } from './components/ui/CampusRewardsModal';
 import { CanteenMenuModal, StallServingMode } from './components/ui/CanteenMenuModal';
+import {
+  CapturedPhotoData,
+  CapturedPhotoModal,
+  triggerBlobDownload,
+} from './components/ui/CapturedPhotoModal';
 import { CommunityChat } from './components/ui/CommunityChat';
 import { GameHUD } from './components/ui/GameHUD';
 import { GuestbookModal } from './components/ui/GuestbookModal';
@@ -299,6 +304,9 @@ export default function App() {
   // Photo Check-in Mode State
   const [photoMode, setPhotoMode] = useState(false);
   const [photoFlash, setPhotoFlash] = useState(false);
+  const [capturedPhoto, setCapturedPhoto] = useState<CapturedPhotoData | null>(
+    null
+  );
 
   // Clean HUD / Kho Tiện Ích Visibility State
   const [hudHidden, setHudHidden] = useState(false);
@@ -1008,12 +1016,20 @@ export default function App() {
     const dataUrl = captureScreenshotRef.current?.();
     if (dataUrl) {
       const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-      const link = document.createElement('a');
-      link.href = dataUrl;
-      link.download = `hpuni-checkin-${stamp}.png`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      const filename = `hpuni-checkin-${stamp}.png`;
+
+      if (showTouchControls || inAppWebView) {
+        // Mobile browsers & Messenger/Zalo WebViews block silent <a download> on data URLs:
+        // open the preview & native Save/Share sheet so users can save directly to Camera Roll!
+        setCapturedPhoto({ dataUrl, filename });
+      } else {
+        const downloaded = triggerBlobDownload(dataUrl, filename);
+        if (downloaded) {
+          showNotice('Đã chụp & tải ảnh PNG lưu niệm về máy!', 'info');
+        } else {
+          setCapturedPhoto({ dataUrl, filename });
+        }
+      }
     }
 
     if (photoRestoreTimerRef.current !== null) {
@@ -1023,7 +1039,13 @@ export default function App() {
       setPhotoFlash(false);
       photoRestoreTimerRef.current = null;
     }, 220);
-  }, [gamePhase, settings.soundEnabled]);
+  }, [
+    gamePhase,
+    inAppWebView,
+    settings.soundEnabled,
+    showNotice,
+    showTouchControls,
+  ]);
 
   const handleTriggerEmote = useCallback(
     (emote: EmoteType) => {
@@ -2829,6 +2851,17 @@ export default function App() {
           onClose={() => {
             playUiClick(settings.soundEnabled);
             setRefMapOpen(false);
+          }}
+        />
+      )}
+
+      {capturedPhoto && (
+        <CapturedPhotoModal
+          photo={capturedPhoto}
+          isInAppBrowser={inAppWebView}
+          onClose={() => {
+            playUiClick(settings.soundEnabled);
+            setCapturedPhoto(null);
           }}
         />
       )}

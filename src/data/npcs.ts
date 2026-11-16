@@ -127,13 +127,13 @@ export const CAMPUS_NPCS: CampusNpcDef[] = [
     isVolunteer: true,
     locationLabel: 'Thư viện Trung tâm C4',
     greeting:
-      'Chào bạn! Mình là Khánh Linh, trực hỗ trợ trước cửa Thư viện C4. Thư viện có 3 tầng: tầng 1 có 2 phòng Lab, tầng 2–3 là tầng đọc và phòng cán bộ phụ trách. Bạn cần hỏi thêm gì cứ chat với mình nha!',
+      'Chào bạn! Mình là Khánh Linh, trực hỗ trợ trước cửa Thư viện C4 mới nâng cấp rộng thoáng. Tầng 1 có quầy Thủ thư, 2 phòng Lab và phòng phụ trách lớn; cầu thang đôi rộng đi lên tầng 2–3 có cả dãy ghế sát kính ngồi đọc sách ngắm toàn cảnh sân trường đó!',
     shirtColor: '#0284c7',
     pantsColor: '#1e293b',
     hairColor: '#261a14',
     skinColor: '#f0c8a8',
     mode: 'stand',
-    standPos: [-24.4, 32.8],
+    standPos: [-24.1, 31.0],
     standYaw: Math.PI / 2,
   },
   {
@@ -144,13 +144,13 @@ export const CAMPUS_NPCS: CampusNpcDef[] = [
     isVolunteer: false,
     locationLabel: 'Cửa Thư viện C4',
     greeting:
-      'Phòng Lab ở tầng 1 Thư viện C4 máy chạy mượt lắm, còn lên tầng 2 và tầng 3 ngồi đọc sách cực yên tĩnh luôn!',
+      'Thư viện C4 giờ mở rộng thoáng cực kỳ! Bạn nhớ lên tầng 2 hoặc tầng 3 thử ngồi dãy ghế sát vách kính vừa đọc sách vừa ngắm sân trường nhé!',
     shirtColor: '#0f766e',
     pantsColor: '#1e293b',
     hairColor: '#1c1612',
     skinColor: '#e9ba97',
     mode: 'stand',
-    standPos: [-24.6, 28.8],
+    standPos: [-24.1, 25.4],
     standYaw: Math.PI / 2 - 0.3,
   },
 

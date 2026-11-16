@@ -573,7 +573,7 @@ export function WalkableCampusBuilding({
                   <mesh position={[r.centerX, 2.48 + (wallH - 2.48) / 2, corridorZMin]} material={wallMat}>
                     <boxGeometry args={[doorW + 0.12, wallH - 2.48, 0.14]} />
                   </mesh>
-                  {showDetailed && isAdminOfficeBuilding(def) && (
+                  {showFurniture && isAdminOfficeBuilding(def) && (
                     <BuildingSign
                       code={`${def.roomPrefix}.${fIdx + 1}0${rIdx + 1}`}
                       sublabel={getAdminDoorSignShort(def.id, fIdx, rIdx)}

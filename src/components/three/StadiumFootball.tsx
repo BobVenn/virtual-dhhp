@@ -49,7 +49,8 @@ function createSoccerBallTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = (canvas.getContext('2d', { willReadFrequently: true }) ||
+    canvas.getContext('2d'))!;
 
   // Clean stitched white leather base
   ctx.fillStyle = '#f8fafc';
@@ -124,7 +125,8 @@ function createGoalNetTexture(tint: 'red' | 'blue'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 128;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = (canvas.getContext('2d', { willReadFrequently: true }) ||
+    canvas.getContext('2d'))!;
   ctx.clearRect(0, 0, 128, 128);
 
   ctx.strokeStyle =
@@ -154,7 +156,8 @@ function createGoalHeaderTexture(label: string, color: string): THREE.CanvasText
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 96;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = (canvas.getContext('2d', { willReadFrequently: true }) ||
+    canvas.getContext('2d'))!;
 
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, 512, 96);
@@ -179,7 +182,8 @@ function drawScoreboardCanvas(
   lastTouchName: string,
   lastGoal: FootballGoalEvent | null
 ) {
-  const ctx = canvas.getContext('2d');
+  const ctx =
+    canvas.getContext('2d', { willReadFrequently: true }) || canvas.getContext('2d');
   if (!ctx) return;
   const w = canvas.width;
   const h = canvas.height;

@@ -2,8 +2,12 @@ import { HeldItemType, WorldInteractable } from '../types/campus';
 import {
   getBuildingLayout,
   getCanteenInteriorMetrics,
+  getLibraryC4ShelfSlots,
+  getLibraryC4WindowSeats,
   LIBRARY_C4_CENTER,
-  LIBRARY_C4_RADIUS,
+  LIBRARY_C4_FLOOR_H,
+  LIBRARY_C4_MANAGER_ROOM,
+  LIBRARY_C4_READING_TABLES,
   MODEL_CLASSROOM_A1,
   WALKABLE_BUILDINGS,
   WORLD_CORRIDOR_DEPTH,
@@ -595,37 +599,28 @@ function buildCampusInteractables(): WorldInteractable[] {
     }
   }
 
-  // 4. THƯ VIỆN TRÒN C4: Kệ sách vòng cung & Ghế đọc bàn trung tâm
+  // 4. THƯ VIỆN TRÒN C4 MỞ RỘNG: Kệ sách vòng cung, Quầy Thủ thư, Bàn đọc lớn & Dãy Ghế Đọc Sách Ngắm Cảnh Tầng 2–3
   const [libCx, libCz] = LIBRARY_C4_CENTER;
-  const shelfPromptR = LIBRARY_C4_RADIUS - 1.48; // ~6.67m walkable approach ring
-  const shelfTotal = 18;
-  for (let fIdx = 0; fIdx < 3; fIdx++) {
-    const yF = WORLD_PLINTH_H + fIdx * WORLD_FLOOR_H;
-    for (let i = 0; i < shelfTotal; i++) {
-      const ang = (i / shelfTotal) * Math.PI * 2;
-      const rx = Math.sin(ang) * (LIBRARY_C4_RADIUS - 0.82);
-      const rz = Math.cos(ang) * (LIBRARY_C4_RADIUS - 0.82);
-
-      if (fIdx === 0 && rx > 5.0 && Math.abs(rz) < 2.8) continue;
-      if (rx < -2.3 && rz > 0.6 && rz < 5.9) continue;
-      if (rx < -1.8 && rz > -5.4 && rz < 1.5) continue;
-
-      const px = libCx + Math.sin(ang) * shelfPromptR;
-      const pz = libCz + Math.cos(ang) * shelfPromptR;
-      items.push({
-        id: `c4-f${fIdx}-shelf-${i}`,
-        kind: 'bookshelf',
-        title: `Kệ sách Thư viện C4 (Tầng ${fIdx + 1})`,
-        promptLabel: 'Đọc sách · Lịch sử & Câu đố ĐHHP',
-        buildingId: 'bld-c4',
-        floorIdx: fIdx,
-        x: px,
-        y: yF,
-        z: pz,
-        quizIndex: (i + fIdx * 2) % HPU_QUIZZES_AND_LORE.length,
-      });
-    }
-  }
+  const c4Shelves = getLibraryC4ShelfSlots();
+  c4Shelves.forEach((slot, si) => {
+    const sinA = Math.sin(slot.yaw);
+    const cosA = Math.cos(slot.yaw);
+    // Walkable approach point 0.65m inward from the shelf front
+    const px = libCx + slot.x - sinA * 0.65;
+    const pz = libCz + slot.z - cosA * 0.65;
+    items.push({
+      id: `c4-f${slot.floorIdx}-shelf-${slot.slotIdx}`,
+      kind: 'bookshelf',
+      title: `Kệ sách Thư viện C4 (Tầng ${slot.floorIdx + 1})`,
+      promptLabel: 'Đọc sách · Lịch sử & Câu đố ĐHHP',
+      buildingId: 'bld-c4',
+      floorIdx: slot.floorIdx,
+      x: px,
+      y: slot.y,
+      z: pz,
+      quizIndex: (si + slot.floorIdx * 2) % HPU_QUIZZES_AND_LORE.length,
+    });
+  });
 
   // 4b. Cô Thủ thư tại Quầy Information Desk Tầng 1 Thư viện C4
   items.push({
@@ -635,22 +630,37 @@ function buildCampusInteractables(): WorldInteractable[] {
     promptLabel: 'Trò chuyện & Mở Thử thách Thư viện',
     buildingId: 'bld-c4',
     floorIdx: 0,
-    x: libCx + 3.85,
+    x: libCx + 4.95,
     y: WORLD_PLINTH_H,
     z: libCz,
     quizIndex: 0,
   });
 
-  // Reading room chairs around central tables (Floors 2 & 3)
-  const readingTables = [
-    { x: 0.1, z: 0.0, length: 2.3, width: 1.12, rotY: Math.PI / 2 },
-    { x: 3.8, z: 0.0, length: 2.3, width: 1.12, rotY: Math.PI / 2 },
-    { x: 2.5, z: -4.2, length: 2.1, width: 1.06, rotY: 0 },
-    { x: 2.5, z: 4.2, length: 2.1, width: 1.06, rotY: 0 },
-  ];
+  // 4c. Ghế phòng Phụ trách & Đọc nhóm rộng rãi (Tầng 1, 2, 3)
+  const mgr = LIBRARY_C4_MANAGER_ROOM;
+  [0, 1, 2].forEach((fIdx) => {
+    const yF = WORLD_PLINTH_H + fIdx * LIBRARY_C4_FLOOR_H;
+    const sx = libCx + mgr.cx - 0.12;
+    const sz = libCz + mgr.cz + 0.38;
+    items.push({
+      id: `c4-f${fIdx}-mgr-seat`,
+      kind: 'seat',
+      title: `Phòng Phụ trách & Đọc nhóm (Tầng ${fIdx + 1} C4)`,
+      promptLabel: 'Ngồi trao đổi & đọc tài liệu chuyên đề',
+      buildingId: 'bld-c4',
+      floorIdx: fIdx,
+      x: sx,
+      y: yF,
+      z: sz,
+      seatPos: [sx, yF + 0.45, sz],
+      seatYaw: -Math.PI / 2,
+    });
+  });
+
+  // 4d. Bàn đọc trung tâm rộng rãi trên Tầng 2 & Tầng 3 (6 bàn × 4 ghế / tầng)
   [1, 2].forEach((fIdx) => {
-    const yF = WORLD_PLINTH_H + fIdx * WORLD_FLOOR_H;
-    readingTables.forEach((tbl, ti) => {
+    const yF = WORLD_PLINTH_H + fIdx * LIBRARY_C4_FLOOR_H;
+    LIBRARY_C4_READING_TABLES.forEach((tbl, ti) => {
       const cosR = Math.cos(tbl.rotY);
       const sinR = Math.sin(tbl.rotY);
       let cIdx = 0;
@@ -674,6 +684,26 @@ function buildCampusInteractables(): WorldInteractable[] {
           });
         });
       });
+    });
+  });
+
+  // 4e. Dãy ghế đọc sách & ngắm cảnh sân trường sát vách kính cong Tầng 2 & Tầng 3 (quay mặt hướng ra ngoài kính!)
+  const windowSeats = getLibraryC4WindowSeats();
+  windowSeats.forEach((ws) => {
+    const wx = libCx + ws.seatX;
+    const wz = libCz + ws.seatZ;
+    items.push({
+      id: `c4-f${ws.floorIdx}-winseat-${ws.seatIdx}`,
+      kind: 'seat',
+      title: `Ghế Đọc sách & Ngắm cảnh (Tầng ${ws.floorIdx + 1} C4)`,
+      promptLabel: 'Ngồi đọc sách & ngắm toàn cảnh sân trường',
+      buildingId: 'bld-c4',
+      floorIdx: ws.floorIdx,
+      x: wx,
+      y: ws.yFloor,
+      z: wz,
+      seatPos: [wx, ws.yFloor + 0.46, wz],
+      seatYaw: ws.ang,
     });
   });
 

@@ -50,8 +50,127 @@ export function getBuildingTotalHeight(def: WalkableBuildingDef): number {
   return def.id === 'bld-a1' ? AUDITORIUM_A1_HEIGHT : def.floors * WORLD_FLOOR_H;
 }
 
-export const LIBRARY_C4_CENTER: [number, number] = [-34, 31];
-export const LIBRARY_C4_RADIUS = 8.15;
+export const LIBRARY_C4_CENTER: [number, number] = [-36.5, 28.2];
+export const LIBRARY_C4_RADIUS = 10.6;
+export const LIBRARY_C4_FLOOR_H = 4.5;
+
+export const LIBRARY_C4_STAIR = {
+  minX: -7.8,
+  maxX: -3.2,
+  midX: -5.5,
+  minZ: -5.9,
+  turnZ: -3.9,
+  maxZ: 1.3,
+} as const;
+
+export const LIBRARY_C4_COLUMNS: readonly [number, number][] = [
+  [2.4, -3.6],
+  [2.4, 3.6],
+  [-1.8, -4.4],
+  [-1.8, 4.4],
+];
+
+export const LIBRARY_C4_MANAGER_ROOM = {
+  cx: -5.3,
+  cz: 4.8,
+  width: 4.0,
+  depth: 4.0,
+  wallH: 3.7,
+  doorHalfZ: 1.1,
+} as const;
+
+export interface LibraryC4ReadingTableDef {
+  x: number;
+  z: number;
+  length: number;
+  width: number;
+  rotY: number;
+}
+
+export const LIBRARY_C4_READING_TABLES: readonly LibraryC4ReadingTableDef[] = [
+  { x: 0.3, z: -1.8, length: 2.3, width: 1.12, rotY: 0 },
+  { x: 0.3, z: 1.8, length: 2.3, width: 1.12, rotY: 0 },
+  { x: 4.8, z: -2.0, length: 2.3, width: 1.12, rotY: 0 },
+  { x: 4.8, z: 2.0, length: 2.3, width: 1.12, rotY: 0 },
+  { x: 3.4, z: -6.2, length: 2.2, width: 1.08, rotY: 0 },
+  { x: 3.4, z: 6.2, length: 2.2, width: 1.08, rotY: 0 },
+];
+
+export interface LibraryC4WindowSeatSpec {
+  floorIdx: number;
+  seatIdx: number;
+  ang: number;
+  counterX: number;
+  counterZ: number;
+  seatX: number;
+  seatZ: number;
+  yFloor: number;
+}
+
+export const LIBRARY_C4_WINDOW_SEAT_DEGS: readonly number[] = [
+  -54, -42, -30, -18, -6, 6, 18, 30, 42, 54,
+];
+
+export function getLibraryC4WindowSeats(): LibraryC4WindowSeatSpec[] {
+  const out: LibraryC4WindowSeatSpec[] = [];
+  const counterR = LIBRARY_C4_RADIUS - 0.56;
+  const seatR = LIBRARY_C4_RADIUS - 1.2;
+  [1, 2].forEach((floorIdx) => {
+    const yFloor = WORLD_PLINTH_H + floorIdx * LIBRARY_C4_FLOOR_H;
+    LIBRARY_C4_WINDOW_SEAT_DEGS.forEach((deg, seatIdx) => {
+      const ang = Math.PI / 2 + (deg * Math.PI) / 180;
+      const sinA = Math.sin(ang);
+      const cosA = Math.cos(ang);
+      out.push({
+        floorIdx,
+        seatIdx,
+        ang,
+        counterX: sinA * counterR,
+        counterZ: cosA * counterR,
+        seatX: sinA * seatR,
+        seatZ: cosA * seatR,
+        yFloor,
+      });
+    });
+  });
+  return out;
+}
+
+export interface LibraryC4ShelfSlotSpec {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  floorIdx: number;
+  slotIdx: number;
+}
+
+export function getLibraryC4ShelfSlots(): LibraryC4ShelfSlotSpec[] {
+  const slots: LibraryC4ShelfSlotSpec[] = [];
+  const shelfR = LIBRARY_C4_RADIUS - 0.86;
+  const totalPerFloor = 22;
+
+  for (let fIdx = 0; fIdx < 3; fIdx++) {
+    const yF = WORLD_PLINTH_H + fIdx * LIBRARY_C4_FLOOR_H;
+    for (let i = 0; i < totalPerFloor; i++) {
+      const ang = (i / totalPerFloor) * Math.PI * 2;
+      const rx = Math.sin(ang) * shelfR;
+      const rz = Math.cos(ang) * shelfR;
+
+      // Skip Ground Floor East Doorway (+X, z near 0)
+      if (fIdx === 0 && rx > 7.2 && Math.abs(rz) < 3.0) continue;
+      // On Floors 2 & 3, keep the entire East / NE / SE glass wall clear for Panoramic Sightseeing & Reading Lounge!
+      if (fIdx > 0 && ang >= Math.PI * 0.16 && ang <= Math.PI * 0.84) continue;
+      // Skip Manager / Group Study Room on West-South quadrant
+      if (rx < -2.5 && rz > 2.0 && rz < 7.6) continue;
+      // Skip Grand Switchback Stairwell bay on West-North quadrant
+      if (rx < -2.4 && rz > -6.7 && rz < 2.0) continue;
+
+      slots.push({ x: rx, y: yF, z: rz, yaw: ang, floorIdx: fIdx, slotIdx: i });
+    }
+  }
+  return slots;
+}
 
 export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
   // ================= KHU A (Đông Nam — đồng bộ bản đồ vệ tinh & ảnh thực tế A1–A9) =================
@@ -1995,13 +2114,14 @@ export function getLibraryC4RoofY(
   const cx = LIBRARY_C4_CENTER[0];
   const cz = LIBRARY_C4_CENTER[1];
   const R = LIBRARY_C4_RADIUS;
+  const roofBaseY = WORLD_PLINTH_H + 3 * LIBRARY_C4_FLOOR_H; // 13.74m
   const dCup = Math.hypot(wx - (cx - 1.2), wz - (cz - 1.0));
-  if (prevY >= 14.2 && dCup <= 3.25) {
-    return 14.515 + 1.65 * Math.max(0, 1 - dCup / 3.2);
+  if (prevY >= roofBaseY + 3.45 && dCup <= 3.35) {
+    return roofBaseY + 3.78 + 1.7 * Math.max(0, 1 - dCup / 3.3);
   }
   const dMain = Math.hypot(wx - cx, wz - cz);
-  if (prevY >= 10.65 && dMain <= R + 0.9) {
-    return 11.015 + 2.15 * Math.max(0, 1 - dMain / (R + 0.85));
+  if (prevY >= roofBaseY - 0.42 && dMain <= R + 1.0) {
+    return roofBaseY + 0.02 + 2.45 * Math.max(0, 1 - dMain / (R + 0.95));
   }
   return null;
 }
@@ -2091,8 +2211,14 @@ function getCampusFlySupportSurfaceAt(wx: number, wz: number, prevY: number): nu
   const c4z = LIBRARY_C4_CENTER[1];
   if (Math.hypot(wx - c4x, wz - c4z) <= LIBRARY_C4_RADIUS - 0.1) {
     for (let f = 0; f < 3; f++) {
-      const sy = WORLD_PLINTH_H + f * WORLD_FLOOR_H;
-      if (f > 0 && wx >= c4x - 5.2 && wx <= c4x - 2.4 && wz >= c4z - 3.7 && wz <= c4z + 1.05) {
+      const sy = WORLD_PLINTH_H + f * LIBRARY_C4_FLOOR_H;
+      if (
+        f > 0 &&
+        wx >= c4x + LIBRARY_C4_STAIR.minX &&
+        wx <= c4x + LIBRARY_C4_STAIR.maxX &&
+        wz >= c4z + LIBRARY_C4_STAIR.minZ &&
+        wz <= c4z + LIBRARY_C4_STAIR.maxZ
+      ) {
         continue;
       }
       if (prevY >= sy - 0.35 && sy > bestY) {
@@ -2145,12 +2271,15 @@ function getCampusFlyOverheadCeilingAt(wx: number, wz: number, prevY: number): n
   const c4x = LIBRARY_C4_CENTER[0];
   const c4z = LIBRARY_C4_CENTER[1];
   const dC4 = Math.hypot(wx - c4x, wz - c4z);
-  if (dC4 <= LIBRARY_C4_RADIUS + 0.85) {
+  if (dC4 <= LIBRARY_C4_RADIUS + 0.95) {
     const inStairHole =
-      wx >= c4x - 5.2 && wx <= c4x - 2.4 && wz >= c4z - 3.7 && wz <= c4z + 1.05;
+      wx >= c4x + LIBRARY_C4_STAIR.minX &&
+      wx <= c4x + LIBRARY_C4_STAIR.maxX &&
+      wz >= c4z + LIBRARY_C4_STAIR.minZ &&
+      wz <= c4z + LIBRARY_C4_STAIR.maxZ;
     for (let k = 1; k <= 3; k++) {
       if (k < 3 && (inStairHole || dC4 > LIBRARY_C4_RADIUS)) continue;
-      const slabY = WORLD_PLINTH_H + k * WORLD_FLOOR_H - 0.12;
+      const slabY = WORLD_PLINTH_H + k * LIBRARY_C4_FLOOR_H - 0.14;
       if (prevY + PLAYER_COLLISION_HEIGHT <= slabY + 0.12) {
         minCeil = Math.min(minCeil, slabY);
       }
@@ -2197,6 +2326,74 @@ function getCampusFlyOverheadCeilingAt(wx: number, wz: number, prevY: number): n
 
 const c4FloorCollidersCache = new Map<number, CampusCollider[]>();
 
+function getLibraryC4StairStructureColliders(prevY: number): CampusCollider[] {
+  const cx = LIBRARY_C4_CENTER[0];
+  const cz = LIBRARY_C4_CENTER[1];
+  const st = LIBRARY_C4_STAIR;
+  const cols: CampusCollider[] = [
+    // Outer West, North, East stairwell safety guardrails
+    {
+      id: 'c4-st-rail-w',
+      type: 'box',
+      minX: cx + st.minX - 0.16,
+      maxX: cx + st.minX - 0.02,
+      minZ: cz + st.minZ - 0.08,
+      maxZ: cz + st.maxZ + 0.04,
+    },
+    {
+      id: 'c4-st-rail-n',
+      type: 'box',
+      minX: cx + st.minX - 0.16,
+      maxX: cx + st.maxX + 0.16,
+      minZ: cz + st.minZ - 0.16,
+      maxZ: cz + st.minZ - 0.02,
+    },
+    {
+      id: 'c4-st-rail-e',
+      type: 'box',
+      minX: cx + st.maxX + 0.02,
+      maxX: cx + st.maxX + 0.16,
+      minZ: cz + st.minZ - 0.08,
+      maxZ: cz + st.maxZ + 0.04,
+    },
+    // Center balustrade dividing West UP lane and East DOWN/UP lane (stops at turnZ so U-turn landing is wide open!)
+    {
+      id: 'c4-st-rail-mid',
+      type: 'box',
+      minX: cx + st.midX - 0.11,
+      maxX: cx + st.midX + 0.11,
+      minZ: cz + st.turnZ + 0.04,
+      maxZ: cz + st.maxZ + 0.05,
+    },
+  ];
+
+  // On Ground Floor (prevY < 1.5m), close East under-stair underside so player enters cleanly via wide West UP lane
+  if (prevY < WORLD_PLINTH_H + 1.25) {
+    cols.push({
+      id: 'c4-st-f0-understair-close',
+      type: 'box',
+      minX: cx + st.midX - 0.05,
+      maxX: cx + st.maxX + 0.12,
+      minZ: cz + st.maxZ - 0.08,
+      maxZ: cz + st.maxZ + 0.08,
+    });
+  }
+
+  // On Floor 3 (prevY > 8.0m), close West drop-off mouth so player never walks into the open shaft and exits cleanly via wide East DOWN lane
+  if (prevY > WORLD_PLINTH_H + 2 * LIBRARY_C4_FLOOR_H - 1.25) {
+    cols.push({
+      id: 'c4-st-f2-void-guard',
+      type: 'box',
+      minX: cx + st.minX - 0.12,
+      maxX: cx + st.midX + 0.05,
+      minZ: cz + st.maxZ - 0.08,
+      maxZ: cz + st.maxZ + 0.08,
+    });
+  }
+
+  return cols;
+}
+
 function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
   const cached = c4FloorCollidersCache.get(floorIdx);
   if (cached) return cached;
@@ -2207,100 +2404,110 @@ function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
   const cols: CampusCollider[] = [];
 
   // 1. Interior white structural columns (all floors)
-  [
-    [1.8, -2.5],
-    [1.8, 2.5],
-    [-1.8, -3.5],
-    [-1.8, 3.5],
-  ].forEach(([px, pz], idx) => {
+  LIBRARY_C4_COLUMNS.forEach(([px, pz], idx) => {
     cols.push({
       id: `c4-f${floorIdx}-col-${idx}`,
       type: 'circle',
       x: cx + px,
       z: cz + pz,
-      radius: 0.24,
+      radius: 0.28,
     });
   });
 
-  // 2. Manager Office partition walls & desk on West-South bay (all floors)
+  // 2. Spacious Manager / Quiet Study Room (4.0m x 4.0m) on West-South bay with wide 2.2m East doorway
+  const mgr = LIBRARY_C4_MANAGER_ROOM;
+  const mgrMinX = cx + mgr.cx - mgr.width / 2;
+  const mgrMaxX = cx + mgr.cx + mgr.width / 2;
+  const mgrMinZ = cz + mgr.cz - mgr.depth / 2;
+  const mgrMaxZ = cz + mgr.cz + mgr.depth / 2;
   cols.push(
     {
       id: `c4-f${floorIdx}-mgr-w`,
       type: 'box',
-      minX: cx - 5.2 - 1.41,
-      maxX: cx - 5.2 - 1.27,
-      minZ: cz + 2.8 - 1.3,
-      maxZ: cz + 2.8 + 1.3,
+      minX: mgrMinX - 0.08,
+      maxX: mgrMinX + 0.08,
+      minZ: mgrMinZ,
+      maxZ: mgrMaxZ,
     },
     {
       id: `c4-f${floorIdx}-mgr-n`,
       type: 'box',
-      minX: cx - 5.2 - 1.35,
-      maxX: cx - 5.2 + 1.35,
-      minZ: cz + 2.8 - 1.3,
-      maxZ: cz + 2.8 - 1.16,
+      minX: mgrMinX,
+      maxX: mgrMaxX,
+      minZ: mgrMinZ - 0.08,
+      maxZ: mgrMinZ + 0.08,
     },
     {
       id: `c4-f${floorIdx}-mgr-s`,
       type: 'box',
-      minX: cx - 5.2 - 1.35,
-      maxX: cx - 5.2 + 1.35,
-      minZ: cz + 2.8 + 1.16,
-      maxZ: cz + 2.8 + 1.3,
+      minX: mgrMinX,
+      maxX: mgrMaxX,
+      minZ: mgrMaxZ - 0.08,
+      maxZ: mgrMaxZ + 0.08,
+    },
+    {
+      id: `c4-f${floorIdx}-mgr-e-n`,
+      type: 'box',
+      minX: mgrMaxX - 0.08,
+      maxX: mgrMaxX + 0.08,
+      minZ: mgrMinZ,
+      maxZ: cz + mgr.cz - mgr.doorHalfZ,
+    },
+    {
+      id: `c4-f${floorIdx}-mgr-e-s`,
+      type: 'box',
+      minX: mgrMaxX - 0.08,
+      maxX: mgrMaxX + 0.08,
+      minZ: cz + mgr.cz + mgr.doorHalfZ,
+      maxZ: mgrMaxZ,
     },
     {
       id: `c4-f${floorIdx}-mgr-desk`,
       type: 'box',
-      minX: cx - 5.4 - 0.425,
-      maxX: cx - 5.4 + 0.425,
-      minZ: cz + 2.8 - 0.675,
-      maxZ: cz + 2.8 + 0.675,
+      minX: cx + mgr.cx - 0.9 - 0.44,
+      maxX: cx + mgr.cx - 0.9 + 0.44,
+      minZ: cz + mgr.cz - 0.88,
+      maxZ: cz + mgr.cz + 0.88,
     }
   );
 
-  // 3. Curved perimeter bookshelves (smooth circular chain)
-  const shelfR = R - 0.82;
-  for (let i = 0; i < 16; i++) {
-    const ang = (i / 16) * Math.PI * 2;
-    const rx = Math.sin(ang) * shelfR;
-    const rz = Math.cos(ang) * shelfR;
-
-    if (floorIdx === 0 && rx > 5.0 && Math.abs(rz) < 2.8) continue;
-    if (rx < -2.3 && rz > 0.6 && rz < 5.9) continue;
-    if (rx < -1.8 && rz > -5.4 && rz < 1.5) continue;
-
-    const cosY = Math.cos(ang);
-    const sinY = Math.sin(ang);
-    [-0.5, 0, 0.5].forEach((offset, oi) => {
+  // 3. Curved perimeter bookshelves (matching getLibraryC4ShelfSlots)
+  const shelfSlots = getLibraryC4ShelfSlots().filter((s) => s.floorIdx === floorIdx);
+  shelfSlots.forEach((slot, si) => {
+    const cosY = Math.cos(slot.yaw);
+    const sinY = Math.sin(slot.yaw);
+    [-0.54, 0, 0.54].forEach((offset, oi) => {
       cols.push({
-        id: `c4-f${floorIdx}-sh-${i}-${oi}`,
+        id: `c4-f${floorIdx}-sh-${si}-${oi}`,
         type: 'circle',
-        x: cx + rx + cosY * offset,
-        z: cz + rz - sinY * offset,
-        radius: 0.21,
+        x: cx + slot.x + cosY * offset,
+        z: cz + slot.z - sinY * offset,
+        radius: 0.22,
       });
     });
-  }
+  });
 
   if (floorIdx === 0) {
+    // Wide 3.5m East double glass entrance jambs
     cols.push(
-      { id: 'c4-door-jamb-n', type: 'circle', x: cx + R - 0.15, z: cz - 1.68, radius: 0.24 },
-      { id: 'c4-door-jamb-s', type: 'circle', x: cx + R - 0.15, z: cz + 1.68, radius: 0.24 },
-      { id: 'c4-door-leaf-n', type: 'circle', x: cx + R - 0.58, z: cz - 1.62, radius: 0.18 },
-      { id: 'c4-door-leaf-s', type: 'circle', x: cx + R - 0.58, z: cz + 1.62, radius: 0.18 }
+      { id: 'c4-door-jamb-n', type: 'circle', x: cx + R - 0.15, z: cz - 1.98, radius: 0.24 },
+      { id: 'c4-door-jamb-s', type: 'circle', x: cx + R - 0.15, z: cz + 1.98, radius: 0.24 },
+      { id: 'c4-door-leaf-n', type: 'circle', x: cx + R - 0.62, z: cz - 1.92, radius: 0.18 },
+      { id: 'c4-door-leaf-s', type: 'circle', x: cx + R - 0.62, z: cz + 1.92, radius: 0.18 }
     );
 
-    [-4.3, 4.3].forEach((lz, labIdx) => {
-      [-1.6, 0.8].forEach((dx, di) => {
-        const deskCx = cx + 0.4 + dx;
+    // Enlarged Computer Lab 1 (North) & Lab 2 (South) desks
+    [-5.6, 5.6].forEach((lz, labIdx) => {
+      [-2.2, 0.2, 2.6].forEach((dx, di) => {
+        const deskCx = cx + 1.6 + dx;
         const deskCz = cz + lz;
         cols.push({
           id: `c4-lab-${labIdx}-${di}`,
           type: 'box',
-          minX: deskCx - 0.825,
-          maxX: deskCx + 0.825,
-          minZ: deskCz - 0.36,
-          maxZ: deskCz + 0.36,
+          minX: deskCx - 0.84,
+          maxX: deskCx + 0.84,
+          minZ: deskCz - 0.38,
+          maxZ: deskCz + 0.38,
         });
       });
     });
@@ -2308,45 +2515,37 @@ function getLibraryC4FloorColliders(floorIdx: number): CampusCollider[] {
     cols.push({
       id: 'c4-librarian',
       type: 'circle',
-      x: cx + 0.85,
+      x: cx + 1.75,
       z: cz,
-      radius: 0.32,
+      radius: 0.34,
     });
   } else {
-    cols.push(
-      {
-        id: `c4-f${floorIdx}-rtbl-0`,
+    // 6 spacious central reading tables
+    LIBRARY_C4_READING_TABLES.forEach((tbl, ti) => {
+      const halfX = tbl.rotY === 0 ? tbl.length / 2 : tbl.width / 2;
+      const halfZ = tbl.rotY === 0 ? tbl.width / 2 : tbl.length / 2;
+      cols.push({
+        id: `c4-f${floorIdx}-rtbl-${ti}`,
         type: 'box',
-        minX: cx + 0.1 - 0.74,
-        maxX: cx + 0.1 + 0.74,
-        minZ: cz - 1.15,
-        maxZ: cz + 1.15,
-      },
-      {
-        id: `c4-f${floorIdx}-rtbl-1`,
-        type: 'box',
-        minX: cx + 3.8 - 0.74,
-        maxX: cx + 3.8 + 0.74,
-        minZ: cz - 1.15,
-        maxZ: cz + 1.15,
-      },
-      {
-        id: `c4-f${floorIdx}-rtbl-2`,
-        type: 'box',
-        minX: cx + 2.5 - 1.05,
-        maxX: cx + 2.5 + 1.05,
-        minZ: cz - 4.2 - 0.72,
-        maxZ: cz - 4.2 + 0.72,
-      },
-      {
-        id: `c4-f${floorIdx}-rtbl-3`,
-        type: 'box',
-        minX: cx + 2.5 - 1.05,
-        maxX: cx + 2.5 + 1.05,
-        minZ: cz + 4.2 - 0.72,
-        maxZ: cz + 4.2 + 0.72,
-      }
-    );
+        minX: cx + tbl.x - halfX * 0.92,
+        maxX: cx + tbl.x + halfX * 0.92,
+        minZ: cz + tbl.z - halfZ * 0.92,
+        maxZ: cz + tbl.z + halfZ * 0.92,
+      });
+    });
+
+    // Curved oak panoramic window reading counter along East glass wall (leaves seatR = R - 1.2m clear to walk & sit!)
+    const counterR = R - 0.48;
+    for (let deg = -58; deg <= 58; deg += 8) {
+      const ang = Math.PI / 2 + (deg * Math.PI) / 180;
+      cols.push({
+        id: `c4-f${floorIdx}-wbar-${deg}`,
+        type: 'circle',
+        x: cx + Math.sin(ang) * counterR,
+        z: cz + Math.cos(ang) * counterR,
+        radius: 0.22,
+      });
+    }
   }
 
   c4FloorCollidersCache.set(floorIdx, cols);
@@ -2359,13 +2558,13 @@ const C4_CUPOLA_COLLIDER: CampusCollider[] = [
     type: 'circle',
     x: LIBRARY_C4_CENTER[0] - 1.2,
     z: LIBRARY_C4_CENTER[1] - 1.0,
-    radius: 2.68,
-    minY: 11.4,
-    maxY: 14.55,
+    radius: 2.75,
+    minY: 14.1,
+    maxY: 17.6,
   },
 ];
 
-// Resolves Thư viện C4 (curved 3-story library centered at [-34, 31], East glass doorway >= 2.8m, plus cone roof!)
+// Resolves Thư viện C4 (spacious 21.2m-diameter 3-story curved glass library, 4.5m floor height, wide smooth staircase & panoramic reading lounges)
 function resolveLibraryC4Movement(
   prevX: number,
   prevY: number,
@@ -2374,20 +2573,21 @@ function resolveLibraryC4Movement(
   nextY: number,
   targetZ: number,
   playerRadius: number,
-  activeStairRef: { current: { buildingId: string | null; flight: number } }
+  _activeStairRef: { current: { buildingId: string | null; flight: number } }
 ): WorldMoveResult | null {
   const cx = LIBRARY_C4_CENTER[0];
   const cz = LIBRARY_C4_CENTER[1];
   const prevDist = Math.hypot(prevX - cx, prevZ - cz);
   const nextDist = Math.hypot(targetX - cx, targetZ - cz);
   const maxR = LIBRARY_C4_RADIUS;
+  const roofBaseY = WORLD_PLINTH_H + 3 * LIBRARY_C4_FLOOR_H; // 13.74m
 
-  if (prevDist > maxR + 1.6 && nextDist > maxR + 1.0) {
+  if (prevDist > maxR + 1.8 && nextDist > maxR + 1.2) {
     return null;
   }
 
   // Rooftop Cone & Cupola Mode
-  if (prevY >= 10.65) {
+  if (prevY >= roofBaseY - 0.42) {
     const resolvedRoof = resolvePlayerCollision(
       targetX,
       targetZ,
@@ -2434,10 +2634,12 @@ function resolveLibraryC4Movement(
     return null;
   }
 
-  // Real physical East doorway gap (z in [cz - 1.42, cz + 1.42] -> 2.84m wide) on Ground Floor
-  const inDoorGapNext = Math.abs(targetZ - cz) <= 1.42 && targetX > cx + 5.2 && prevY < 2.6;
-  const inDoorGapPrev = Math.abs(prevZ - cz) <= 1.42 && prevX > cx + 5.2 && prevY < 2.6;
-  const wasInside = prevDist <= maxR - 0.02 || (inDoorGapPrev && prevDist <= maxR + 0.45);
+  // Real physical East doorway gap (z in [cz - 1.72, cz + 1.72] -> 3.44m wide) on Ground Floor
+  const inDoorGapNext =
+    Math.abs(targetZ - cz) <= 1.72 && targetX > cx + maxR - 3.2 && prevY < 3.1;
+  const inDoorGapPrev =
+    Math.abs(prevZ - cz) <= 1.72 && prevX > cx + maxR - 3.2 && prevY < 3.1;
+  const wasInside = prevDist <= maxR - 0.02 || (inDoorGapPrev && prevDist <= maxR + 0.55);
   const canEnter = wasInside || inDoorGapNext;
 
   if (!canEnter) {
@@ -2462,16 +2664,33 @@ function resolveLibraryC4Movement(
   const maxFloor = 2; // 3 floors (0, 1, 2)
   const floorEst = Math.max(
     0,
-    Math.min(maxFloor, Math.floor((prevY - WORLD_PLINTH_H + 0.45) / WORLD_FLOOR_H))
+    Math.min(maxFloor, Math.round((prevY - WORLD_PLINTH_H) / LIBRARY_C4_FLOOR_H))
   );
 
-  // Resolve interior furniture, columns, manager walls, shelves & door jambs with sub-stepping
-  const floorCols = getLibraryC4FloorColliders(floorEst);
+  const st = LIBRARY_C4_STAIR;
+  const stairXMin = cx + st.minX;
+  const stairXMax = cx + st.maxX;
+  const stairMidX = cx + st.midX;
+  const stairZMin = cz + st.minZ;
+  const stairZTurn = cz + st.turnZ;
+  const stairZMax = cz + st.maxZ;
+
+  const wasInStairShaft =
+    prevX >= stairXMin - 0.05 &&
+    prevX <= stairXMax + 0.05 &&
+    prevZ >= stairZMin - 0.05 &&
+    prevZ <= stairZMax - 0.08;
+
+  // Resolve stairwell guardrails + center balustrade + floor furniture (skip floor furniture when already mid-stair!)
+  const activeCols = wasInStairShaft
+    ? getLibraryC4StairStructureColliders(prevY)
+    : [...getLibraryC4StairStructureColliders(prevY), ...getLibraryC4FloorColliders(floorEst)];
+
   const resolved = resolvePlayerCollision(
     targetX,
     targetZ,
     playerRadius,
-    floorCols,
+    activeCols,
     {
       minX: cx - maxR - 3,
       maxX: cx + maxR + 3,
@@ -2485,12 +2704,12 @@ function resolveLibraryC4Movement(
   let x = resolved.x;
   let z = resolved.z;
 
-  // Ground Floor Information Desk semicircular counter collision ([cx + 1.4, cz], R = 2.1 on East arc)
-  if (floorEst === 0 && x > cx + 1.05) {
-    const deskCx = cx + 1.4;
+  // Ground Floor Information Desk semicircular counter collision ([cx + 2.4, cz], R = 2.2 on East arc)
+  if (!wasInStairShaft && floorEst === 0 && x > cx + 2.0) {
+    const deskCx = cx + 2.4;
     const deskCz = cz;
     const dDesk = Math.hypot(x - deskCx, z - deskCz);
-    const minDeskR = 2.1 + playerRadius * 0.85;
+    const minDeskR = 2.2 + playerRadius * 0.85;
     if (dDesk < minDeskR && dDesk > 0.001) {
       x = deskCx + ((x - deskCx) / dDesk) * minDeskR;
       z = deskCz + ((z - deskCz) / dDesk) * minDeskR;
@@ -2499,7 +2718,7 @@ function resolveLibraryC4Movement(
 
   // Segmented circular perimeter wall: NEVER clamp inside East doorway corridor on Ground Floor
   const inEastDoorwayCorridor =
-    floorEst === 0 && Math.abs(z - cz) <= 1.42 && x >= cx + maxR - 2.4;
+    floorEst === 0 && Math.abs(z - cz) <= 1.72 && x >= cx + maxR - 2.8;
   const dist = Math.hypot(x - cx, z - cz);
 
   if (!inEastDoorwayCorridor) {
@@ -2518,100 +2737,76 @@ function resolveLibraryC4Movement(
     }
   }
 
-  // Interior switchback stairwell box in WalkableLibraryC4: local center [-3.8, -1.0]
-  const stairXMin = cx - 5.2;
-  const stairXMax = cx - 2.4;
-  const stairMidX = cx - 3.8;
-  const stairZMin = cz - 3.7;
-  const stairZTurn = cz - 2.5;
-  const stairZMax = cz + 1.05;
-
-  const prevInStair =
-    prevX >= stairXMin && prevX <= stairXMax && prevZ >= stairZMin && prevZ <= stairZMax;
-  const enteringStair =
-    !prevInStair && x >= stairXMin && x <= stairXMax && z >= stairZMin && z <= stairZMax;
-
-  if (enteringStair) {
-    if (x < stairMidX && floorEst < maxFloor) {
-      activeStairRef.current = { buildingId: 'bld-c4', flight: floorEst };
-    } else if (x >= stairMidX && floorEst > 0) {
-      activeStairRef.current = { buildingId: 'bld-c4', flight: floorEst - 1 };
-    }
-  }
-
-  if (prevInStair || enteringStair) {
-    x = Math.max(stairXMin + playerRadius * 0.65, Math.min(stairXMax - playerRadius * 0.65, x));
-    z = Math.max(stairZMin + playerRadius * 0.65, z);
-  }
-
-  let surfaceY = WORLD_PLINTH_H + floorEst * WORLD_FLOOR_H;
-  let floorIdx = floorEst;
+  // Stateless, height-matched continuous switchback staircase solver (0% jitter, works seamlessly UP & DOWN!)
   const onStairArea =
-    x >= stairXMin && x <= stairXMax && z >= stairZMin && z <= stairZMax;
+    x >= stairXMin - 0.06 &&
+    x <= stairXMax + 0.06 &&
+    z >= stairZMin - 0.06 &&
+    z <= stairZMax;
+
+  let surfaceY = WORLD_PLINTH_H + floorEst * LIBRARY_C4_FLOOR_H;
+  let floorIdx = floorEst;
+  let c4CeilingFloorIdx = floorEst;
 
   if (onStairArea) {
-    const k =
-      activeStairRef.current.buildingId === 'bld-c4'
-        ? Math.max(0, Math.min(maxFloor - 1, activeStairRef.current.flight))
-        : Math.min(maxFloor - 1, floorEst);
-    const baseY = WORLD_PLINTH_H + k * WORLD_FLOOR_H;
-    const halfH = WORLD_FLOOR_H / 2;
+    const halfH = LIBRARY_C4_FLOOR_H / 2;
+    const rampLen = stairZMax - stairZTurn; // 5.2m gentle slope
+    const computeFlightY = (flightK: number): number => {
+      const baseY = WORLD_PLINTH_H + flightK * LIBRARY_C4_FLOOR_H;
+      if (z <= stairZTurn) {
+        return baseY + halfH;
+      }
+      const t = Math.max(0, Math.min(1, (stairZMax - z) / rampLen));
+      return x < stairMidX ? baseY + t * halfH : baseY + halfH + (1 - t) * halfH;
+    };
 
-    if (z <= stairZTurn) {
-      surfaceY = baseY + halfH;
-    } else {
-      const t = Math.max(0, Math.min(1, (stairZMax - z) / (stairZMax - stairZTurn)));
-      surfaceY = x < stairMidX ? baseY + t * halfH : baseY + halfH + (1 - t) * halfH;
-    }
+    const yFlight0 = computeFlightY(0);
+    const yFlight1 = computeFlightY(1);
+    const chosenFlight =
+      Math.abs(yFlight1 - prevY) < Math.abs(yFlight0 - prevY) ? 1 : 0;
+    surfaceY = chosenFlight === 1 ? yFlight1 : yFlight0;
     floorIdx = Math.max(
       0,
-      Math.min(maxFloor, Math.round((surfaceY - WORLD_PLINTH_H) / WORLD_FLOOR_H))
+      Math.min(maxFloor, Math.round((surfaceY - WORLD_PLINTH_H) / LIBRARY_C4_FLOOR_H))
     );
-  } else if (prevInStair) {
-    const k =
-      activeStairRef.current.buildingId === 'bld-c4'
-        ? Math.max(0, Math.min(maxFloor - 1, activeStairRef.current.flight))
-        : floorEst;
-    floorIdx = prevX >= stairMidX ? Math.min(maxFloor, k + 1) : k;
-    surfaceY = WORLD_PLINTH_H + floorIdx * WORLD_FLOOR_H;
-  } else if (x > cx + maxR - 0.1) {
+    c4CeilingFloorIdx = Math.min(maxFloor, chosenFlight + 1);
+  } else if (floorEst === 0 && x > cx + maxR - 0.1) {
     const outDist = Math.max(0, x - (cx + maxR - 0.1));
-    surfaceY = WORLD_PLINTH_H * Math.max(0, 1 - outDist / 1.0);
+    surfaceY = WORLD_PLINTH_H * Math.max(0, 1 - outDist / 1.15);
   }
 
   let y = nextY;
   let grounded = false;
-  if (y <= surfaceY + 0.045) {
+  if (y <= surfaceY + 0.055) {
     y = surfaceY;
     grounded = true;
   }
 
-  const stillInside = Math.hypot(x - cx, z - cz) <= maxR + 0.12;
+  const stillInside = Math.hypot(x - cx, z - cz) <= maxR + 0.14;
+  const mgr = LIBRARY_C4_MANAGER_ROOM;
+  const inManagerRoom =
+    x >= cx + mgr.cx - mgr.width / 2 &&
+    x <= cx + mgr.cx + mgr.width / 2 &&
+    z >= cz + mgr.cz - mgr.depth / 2 &&
+    z <= cz + mgr.cz + mgr.depth / 2;
+
   let roomName: string | null = 'Sảnh đọc Thư viện C4';
   if (onStairArea) {
-    roomName = 'Cầu thang bộ C4';
+    roomName = 'Cầu thang bộ rộng Thư viện C4';
   } else if (floorIdx === 0) {
-    if (z < cz - 1.5) roomName = '101-C4 · Phòng Lab Đa phương tiện 1';
-    else if (z > cz + 1.8) roomName = '102-C4 · Phòng Lab Đa phương tiện 2';
-    else if (x < cx - 3.6 && z > cz + 1.2) roomName = '103-C4 · Phòng Người Phụ trách Tầng 1';
-    else roomName = 'Sảnh Information Desk C4';
+    if (inManagerRoom) roomName = '103-C4 · Phòng Phụ trách & Nghiệp vụ Tầng 1';
+    else if (z < cz - 2.2) roomName = '101-C4 · Phòng Lab Đa phương tiện 1';
+    else if (z > cz + 2.2) roomName = '102-C4 · Phòng Lab Đa phương tiện 2';
+    else roomName = 'Sảnh lớn & Quầy Information Desk C4';
   } else if (floorIdx === 1) {
-    roomName =
-      x < cx - 3.6 && z > cz + 1.2
-        ? '203-C4 · Phòng Người Phụ trách Tầng 2'
-        : '201-C4 · Phòng Để sách & Đọc Tầng 2';
+    if (inManagerRoom) roomName = '203-C4 · Phòng Đọc nhóm & Phụ trách Tầng 2';
+    else if (x > cx + 6.8) roomName = '202-C4 · Góc Đọc sách & Ngắm cảnh Tầng 2';
+    else roomName = '201-C4 · Không gian Đọc mở Tầng 2';
   } else {
-    roomName =
-      x < cx - 3.6 && z > cz + 1.2
-        ? '303-C4 · Phòng Người Phụ trách Tầng 3'
-        : '301-C4 · Kho Sách & Đọc Tầng 3';
+    if (inManagerRoom) roomName = '303-C4 · Phòng Nghiên cứu & Phụ trách Tầng 3';
+    else if (x > cx + 6.8) roomName = '302-C4 · Góc Đọc sách & Ngắm cảnh Tầng 3';
+    else roomName = '301-C4 · Kho Học liệu & Phòng Đọc Tầng 3';
   }
-
-  const stairFlightIdx =
-    activeStairRef.current.buildingId === 'bld-c4'
-      ? Math.max(0, Math.min(maxFloor - 1, activeStairRef.current.flight))
-      : Math.min(maxFloor - 1, floorEst);
-  const c4CeilingFloorIdx = onStairArea ? Math.min(maxFloor, stairFlightIdx + 1) : floorIdx;
 
   return {
     x,
@@ -2619,7 +2814,9 @@ function resolveLibraryC4Movement(
     z,
     surfaceY,
     grounded,
-    ceilingY: stillInside ? WORLD_PLINTH_H + (c4CeilingFloorIdx + 1) * WORLD_FLOOR_H - 0.35 : null,
+    ceilingY: stillInside
+      ? WORLD_PLINTH_H + (c4CeilingFloorIdx + 1) * LIBRARY_C4_FLOOR_H - 0.35
+      : null,
     inClosedRoom: stillInside,
     insideBuilding: stillInside,
     location: stillInside
@@ -2630,7 +2827,7 @@ function resolveLibraryC4Movement(
           floors: 3,
           floor: floorIdx + 1,
           roomName,
-          nearExit: floorIdx === 0 && x > cx + maxR - 2.5,
+          nearExit: floorIdx === 0 && x > cx + maxR - 2.8,
         }
       : EMPTY_LOCATION,
   };
@@ -2686,8 +2883,10 @@ function enforceOtherBuildingsAndStaticColliders(
     const cx = LIBRARY_C4_CENTER[0];
     const cz = LIBRARY_C4_CENTER[1];
     const dist = Math.hypot(rx - cx, rz - cz);
-    if (prevY < 11.04) {
-      const inDoorGap = Math.abs(rz - cz) <= 1.38 && rx > cx + 5.2 && prevY < 2.4;
+    const roofBaseY = WORLD_PLINTH_H + 3 * LIBRARY_C4_FLOOR_H;
+    if (prevY < roofBaseY) {
+      const inDoorGap =
+        Math.abs(rz - cz) <= 1.72 && rx > cx + LIBRARY_C4_RADIUS - 3.2 && prevY < 3.1;
       if (!inDoorGap && dist < LIBRARY_C4_RADIUS + playerRadius && dist > 0.001) {
         const push = LIBRARY_C4_RADIUS + playerRadius;
         rx = cx + ((rx - cx) / dist) * push;
@@ -3539,6 +3738,7 @@ export function clampCameraLineOfSight(
   // 2. Check Library C4 perimeter wall & intermediate slabs
   const c4x = LIBRARY_C4_CENTER[0];
   const c4z = LIBRARY_C4_CENTER[1];
+  const c4TopY = WORLD_PLINTH_H + 3 * LIBRARY_C4_FLOOR_H + 0.15;
   if (Math.hypot(originX - c4x, originZ - c4z) <= LIBRARY_C4_RADIUS + segLen + 2) {
     const steps = 10;
     const origInsideC4 = Math.hypot(originX - c4x, originZ - c4z) <= LIBRARY_C4_RADIUS - 0.1;
@@ -3548,10 +3748,15 @@ export function clampCameraLineOfSight(
       const sx = originX + wdx * t;
       const sy = originY + wdy * t;
       const sz = originZ + wdz * t;
-      if (sy < 11.2) {
+      if (sy < c4TopY) {
         const sd = Math.hypot(sx - c4x, sz - c4z);
-        const inDoor = Math.abs(sz - c4z) <= 1.38 && sx > c4x + 5.2 && sy < 2.6;
-        if (!inDoor && ((origInsideC4 && sd >= LIBRARY_C4_RADIUS - 0.05) || (!origInsideC4 && sd <= LIBRARY_C4_RADIUS + 0.05))) {
+        const inDoor =
+          Math.abs(sz - c4z) <= 1.68 && sx > c4x + LIBRARY_C4_RADIUS - 3.2 && sy < 3.1;
+        if (
+          !inDoor &&
+          ((origInsideC4 && sd >= LIBRARY_C4_RADIUS - 0.05) ||
+            (!origInsideC4 && sd <= LIBRARY_C4_RADIUS + 0.05))
+        ) {
           bestT = Math.min(bestT, Math.max(0.15, t - 1 / steps));
           break;
         }

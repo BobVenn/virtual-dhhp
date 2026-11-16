@@ -14,7 +14,8 @@ export function getTvChannelTexture(channel: number, locationBadge = 'ĐH HẢI 
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 128;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = (canvas.getContext('2d', { willReadFrequently: true }) ||
+    canvas.getContext('2d'))!;
 
   if (ch === 0) {
     // TV Off / Standby screen

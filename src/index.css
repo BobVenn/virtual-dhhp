@@ -25,6 +25,14 @@ body,
   -webkit-touch-callout: none;
 }
 
+.allow-image-save,
+.allow-image-save img {
+  touch-action: auto;
+  -webkit-user-select: auto;
+  user-select: auto;
+  -webkit-touch-callout: default;
+}
+
 .font-display {
   font-family: var(--font-display);
 }

@@ -253,7 +253,7 @@ export function ReferenceMapModal({
                         y={fy}
                         width={lm.footprint.width}
                         height={lm.footprint.depth}
-                        rx={1.5}
+                        rx={lm.id === 'thu_vien_c4' ? lm.footprint.width / 2 : 1.5}
                         fill={isVisited ? '#14b8a6' : lm.footprint.color}
                         stroke="#0f172a"
                         strokeWidth={0.8}

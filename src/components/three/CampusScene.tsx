@@ -91,41 +91,21 @@ interface CampusSceneProps {
   onDiscoverCouple?: (coupleId: string, label: string) => void;
 }
 
-interface WebGLProbeResult {
-  supported: boolean;
-  isSoftwareGl: boolean;
+function isWebGLApiAvailable(): boolean {
+  if (typeof window === 'undefined') return true;
+  return Boolean(window.WebGLRenderingContext || window.WebGL2RenderingContext);
 }
 
-let cachedProbe: WebGLProbeResult | null = null;
-
-function probeWebGL(forceReprobe = false): WebGLProbeResult {
-  if (cachedProbe && !forceReprobe) return cachedProbe;
+function detectSoftwareRendererFromGl(
+  glContext: WebGLRenderingContext | WebGL2RenderingContext
+): boolean {
   try {
-    const canvas = document.createElement('canvas');
-    const opts: WebGLContextAttributes = {
-      failIfMajorPerformanceCaveat: false,
-      powerPreference: 'default',
-    };
-    const gl =
-      (canvas.getContext('webgl2', opts) as WebGL2RenderingContext | null) ||
-      (canvas.getContext('webgl', opts) as WebGLRenderingContext | null);
-    if (!gl) {
-      cachedProbe = { supported: false, isSoftwareGl: true };
-      return cachedProbe;
-    }
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) ?? '');
-    // IMPORTANT: Do NOT call WEBGL_lose_context.loseContext() here — Chromium counts
-    // loseContext() toward the per-page context-loss limit and blocks new WebGL contexts.
-    cachedProbe = {
-      supported: true,
-      isSoftwareGl: /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu),
-    };
-    return cachedProbe;
+    const ext = glContext.getExtension('WEBGL_debug_renderer_info');
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : glContext.RENDERER;
+    const gpu = String(glContext.getParameter(param) ?? '');
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
   } catch {
-    cachedProbe = { supported: false, isSoftwareGl: true };
-    return cachedProbe;
+    return false;
   }
 }
 
@@ -201,7 +181,7 @@ function SunLightRig({
   const { scene } = useThree();
 
   const shadowMapSize =
-    quality === 'ultra' && !isSoftwareGl ? 2048 : 1024;
+    quality === 'ultra' && !isSoftwareGl ? 1536 : 1024;
 
   useEffect(() => {
     scene.add(targetObj);
@@ -344,17 +324,17 @@ function AdaptivePixelRatio({
     const rawDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     if (isWebView) {
       return quality === 'low'
-        ? Math.min(rawDpr, 1.15)
-        : Math.min(rawDpr, 1.35);
+        ? Math.min(rawDpr, 1.1)
+        : Math.min(rawDpr, 1.25);
     }
     if (isMobileDevice) {
       return quality === 'low'
-        ? Math.min(rawDpr, 1.25)
-        : Math.min(rawDpr, 1.65);
+        ? Math.min(rawDpr, 1.2)
+        : Math.min(rawDpr, 1.45);
     }
-    if (quality === 'low') return Math.min(rawDpr, 1.35);
-    if (quality === 'high') return Math.min(rawDpr, 1.75);
-    return Math.min(rawDpr, 2.0);
+    if (quality === 'low') return Math.min(rawDpr, 1.25);
+    if (quality === 'high') return Math.min(rawDpr, 1.5);
+    return Math.min(rawDpr, 1.65);
   }, [isMobileDevice, isSoftwareGl, isWebView, quality]);
 
   useEffect(() => {
@@ -481,14 +461,27 @@ export function CampusScene({
     ceilingY: null,
     inClosedRoom: false,
   });
-  const [probe, setProbe] = useState<WebGLProbeResult>(() => probeWebGL());
-  const [contextLost, setContextLost] = useState(false);
+  const [webglSupported] = useState<boolean>(() => isWebGLApiAvailable());
+  const [isSoftwareGl, setIsSoftwareGl] = useState(false);
+  const [restoringContext, setRestoringContext] = useState(false);
+  const [fatalContextFailure, setFatalContextFailure] = useState(false);
   const [safeMode, setSafeMode] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
+  const autoHealCountRef = useRef(0);
+  const restoreWatchdogRef = useRef<number | null>(null);
+  const canvasCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (restoreWatchdogRef.current !== null) {
+        window.clearTimeout(restoreWatchdogRef.current);
+      }
+      canvasCleanupRef.current?.();
+    };
+  }, []);
 
   const isMobileDevice = useMemo(() => isMobileGpuDevice(), []);
   const isWebView = useMemo(() => isInAppWebView(), []);
-  const isSoftwareGl = probe.isSoftwareGl;
   const effectiveQuality: QualityPreset = safeMode ? 'low' : settings.quality;
   const enableShadows =
     !isMobileDevice &&
@@ -500,19 +493,19 @@ export function CampusScene({
     typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
   const dpr: [number, number] = isWebView
     ? effectiveQuality === 'low'
-      ? [0.8, Math.min(rawDeviceDpr, 1.15)]
-      : [0.9, Math.min(rawDeviceDpr, 1.35)]
+      ? [0.8, Math.min(rawDeviceDpr, 1.1)]
+      : [0.9, Math.min(rawDeviceDpr, 1.25)]
     : isSoftwareGl || safeMode
     ? [1, 1]
     : isMobileDevice
     ? effectiveQuality === 'low'
-      ? [0.95, Math.min(rawDeviceDpr, 1.25)]
-      : [1, Math.min(rawDeviceDpr, 1.65)]
+      ? [0.95, Math.min(rawDeviceDpr, 1.2)]
+      : [1, Math.min(rawDeviceDpr, 1.45)]
     : effectiveQuality === 'low'
-    ? [1, Math.min(rawDeviceDpr, 1.35)]
+    ? [1, Math.min(rawDeviceDpr, 1.25)]
     : effectiveQuality === 'high'
-    ? [1, Math.min(rawDeviceDpr, 1.75)]
-    : [1, Math.min(rawDeviceDpr, 2.0)];
+    ? [1, Math.min(rawDeviceDpr, 1.5)]
+    : [1, Math.min(rawDeviceDpr, 1.65)];
   const fogRange: [number, number] = isWebView
     ? [165, 280]
     : isMobileDevice
@@ -525,14 +518,29 @@ export function CampusScene({
   const useLightSky = safeMode;
 
   const handleRetryWebGL = (useSafeMode: boolean) => {
+    if (restoreWatchdogRef.current !== null) {
+      window.clearTimeout(restoreWatchdogRef.current);
+      restoreWatchdogRef.current = null;
+    }
+    autoHealCountRef.current = 0;
     setSafeMode(useSafeMode);
-    const nextProbe = probeWebGL(true);
-    setProbe(nextProbe);
-    setContextLost(!nextProbe.supported);
+    setRestoringContext(false);
+    setFatalContextFailure(false);
     setRetryCount((c) => c + 1);
   };
 
-  if (contextLost || !probe.supported) {
+  const handleBoundaryWebGLError = () => {
+    if (autoHealCountRef.current < 2) {
+      autoHealCountRef.current += 1;
+      setSafeMode(true);
+      setRestoringContext(false);
+      setRetryCount((c) => c + 1);
+      return;
+    }
+    setFatalContextFailure(true);
+  };
+
+  if (fatalContextFailure || !webglSupported) {
     return (
       <div className="w-full h-full flex flex-col items-center justify-center bg-[#d7e6f2] text-slate-900 p-8 text-center">
         <h2 className="font-display text-2xl font-semibold mb-2">
@@ -562,9 +570,16 @@ export function CampusScene({
 
   return (
     <div className="w-full h-full relative">
+      {restoringContext && (
+        <div className="pointer-events-none absolute inset-x-0 top-16 z-30 flex justify-center px-4">
+          <div className="px-4 py-2 rounded-xl bg-slate-950/85 text-sky-100 border border-sky-400/50 shadow-lg text-xs font-medium backdrop-blur-sm">
+            Đang tự động khôi phục khung hình 3D...
+          </div>
+        </div>
+      )}
       <WebGLErrorBoundary
         resetKey={retryCount}
-        onWebGLError={() => setContextLost(true)}
+        onWebGLError={handleBoundaryWebGLError}
       >
         <Canvas
           key={`campus-canvas-${retryCount}-${safeMode ? 'safe' : 'std'}`}
@@ -577,7 +592,13 @@ export function CampusScene({
             position: [0, 48, 128],
           }}
           gl={{
-            antialias: !isSoftwareGl && !safeMode && !isWebView,
+            // Skip 4x MSAA backbuffer on high-DPI Retina/scaled displays or low/safe mode to save ~160MB VRAM
+            antialias:
+              !isSoftwareGl &&
+              !safeMode &&
+              !isWebView &&
+              effectiveQuality !== 'low' &&
+              rawDeviceDpr < 1.75,
             powerPreference: 'default',
             failIfMajorPerformanceCaveat: false,
             stencil: false,
@@ -585,30 +606,66 @@ export function CampusScene({
             toneMappingExposure: 1.2,
           }}
           onCreated={({ gl }) => {
+            canvasCleanupRef.current?.();
+            const glCtx = gl.getContext();
+            const detectedSw = detectSoftwareRendererFromGl(glCtx);
+            if (detectedSw) {
+              setIsSoftwareGl(true);
+            }
             if (isWebView) {
               gl.setPixelRatio(
-                Math.min(window.devicePixelRatio || 1, effectiveQuality === 'low' ? 1.15 : 1.35)
+                Math.min(window.devicePixelRatio || 1, effectiveQuality === 'low' ? 1.1 : 1.25)
               );
             } else if (isMobileDevice) {
               gl.setPixelRatio(
-                Math.min(window.devicePixelRatio || 1, effectiveQuality === 'low' ? 1.25 : 1.65)
+                Math.min(window.devicePixelRatio || 1, effectiveQuality === 'low' ? 1.2 : 1.45)
               );
             }
             gl.outputColorSpace = THREE.SRGBColorSpace;
             gl.toneMapping = THREE.ACESFilmicToneMapping;
             gl.toneMappingExposure = 1.2;
-            gl.shadowMap.enabled = enableShadows;
+            gl.shadowMap.enabled = enableShadows && !detectedSw;
             gl.shadowMap.type = THREE.PCFSoftShadowMap;
             configureRendererAnisotropy(gl.capabilities.getMaxAnisotropy());
 
             const canvas = gl.domElement;
-            canvas.addEventListener('webglcontextlost', (e) => {
+            const onContextLost = (e: Event) => {
               e.preventDefault();
-              setContextLost(true);
-            });
-            canvas.addEventListener('webglcontextrestored', () => {
-              setContextLost(false);
-            });
+              // Keep <Canvas> mounted so browser can fire webglcontextrestored in-place!
+              setRestoringContext(true);
+              if (restoreWatchdogRef.current !== null) {
+                window.clearTimeout(restoreWatchdogRef.current);
+              }
+              restoreWatchdogRef.current = window.setTimeout(() => {
+                restoreWatchdogRef.current = null;
+                if (autoHealCountRef.current < 3) {
+                  autoHealCountRef.current += 1;
+                  setSafeMode(true);
+                  setRestoringContext(false);
+                  setRetryCount((c) => c + 1);
+                } else {
+                  setRestoringContext(false);
+                  setFatalContextFailure(true);
+                }
+              }, 2200);
+            };
+
+            const onContextRestored = () => {
+              if (restoreWatchdogRef.current !== null) {
+                window.clearTimeout(restoreWatchdogRef.current);
+                restoreWatchdogRef.current = null;
+              }
+              autoHealCountRef.current = 0;
+              setRestoringContext(false);
+              setFatalContextFailure(false);
+            };
+
+            canvas.addEventListener('webglcontextlost', onContextLost, false);
+            canvas.addEventListener('webglcontextrestored', onContextRestored, false);
+            canvasCleanupRef.current = () => {
+              canvas.removeEventListener('webglcontextlost', onContextLost, false);
+              canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
+            };
           }}
         >
         <color attach="background" args={['#daf0ff']} />

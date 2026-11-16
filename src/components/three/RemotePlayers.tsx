@@ -289,12 +289,6 @@ function RemotePlayerActor({
     return createEmoteBubbleTexture(visibleEmote);
   }, [visibleEmote]);
 
-  useEffect(() => {
-    return () => {
-      emoteTexture?.dispose();
-    };
-  }, [emoteTexture]);
-
   const outfitMats = shared.outfits[player.outfit] ?? shared.outfits.windbreaker;
 
   useFrame((state, rawDelta) => {

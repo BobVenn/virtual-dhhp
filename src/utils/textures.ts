@@ -79,14 +79,14 @@ export function configureRendererAnisotropy(maxAniso: number) {
 }
 
 function getAnisoForQuality(quality: QualityPreset): number {
-  if (quality === 'low') return Math.min(8, currentMaxAnisotropy);
-  return Math.min(16, currentMaxAnisotropy);
+  if (quality === 'low') return Math.min(4, currentMaxAnisotropy);
+  return Math.min(8, currentMaxAnisotropy);
 }
 
 function getResForQuality(quality: QualityPreset, hero = false): number {
-  if (quality === 'low') return hero ? 512 : 256;
-  if (quality === 'high') return hero ? 1024 : 512;
-  return hero ? 2048 : 1024;
+  if (quality === 'low') return 256;
+  if (quality === 'high') return 512;
+  return hero ? 1024 : 512;
 }
 
 function seededRand(seed: number): () => number {
@@ -101,8 +101,27 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext('2d')!;
+  // Force CPU-backed 2D rasterization so Chromium/ANGLE never allocates 90+ hardware GPU RenderTargets
+  const ctx = (canvas.getContext('2d', { willReadFrequently: true }) ||
+    canvas.getContext('2d'))!;
   return [canvas, ctx];
+}
+
+function makeScaledSignCanvas(
+  logicalW: number,
+  logicalH: number,
+  scale: number
+): [HTMLCanvasElement, CanvasRenderingContext2D, (draw: () => void) => void] {
+  const physW = Math.max(64, Math.round(logicalW * scale));
+  const physH = Math.max(32, Math.round(logicalH * scale));
+  const [canvas, ctx] = makeCanvas(physW, physH);
+  const runScaled = (draw: () => void) => {
+    ctx.save();
+    ctx.setTransform(physW / logicalW, 0, 0, physH / logicalH, 0, 0);
+    draw();
+    ctx.restore();
+  };
+  return [canvas, ctx, runScaled];
 }
 
 function finalizeTexture(
@@ -703,36 +722,37 @@ export function getSignTexture(
 
   const w = 1024;
   const h = 256;
-  const [canvas, ctx] = makeCanvas(w, h);
+  const [canvas, ctx, runScaled] = makeScaledSignCanvas(w, h, 0.75);
 
-  const render = () => {
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, w, h);
+  const render = () =>
+    runScaled(() => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, w, h);
 
-    // Subtle crisp architectural top/bottom bevel & inner frame
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    ctx.fillRect(0, 0, w, 6);
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
-    ctx.fillRect(0, h - 6, w, 6);
-    ctx.strokeStyle = 'rgba(255,255,255,0.32)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(10, 10, w - 20, h - 20);
+      // Subtle crisp architectural top/bottom bevel & inner frame
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(0, 0, w, 6);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(0, h - 6, w, 6);
+      ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(10, 10, w - 20, h - 20);
 
-    ctx.fillStyle = textColor;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = subtext
-      ? '800 68px "Plus Jakarta Sans", "Segoe UI", sans-serif'
-      : '800 74px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-    drawCrispText(ctx, text, w / 2, subtext ? 96 : 128, w - 72, 7, 'rgba(2, 6, 23, 0.5)');
+      ctx.fillStyle = textColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = subtext
+        ? '800 68px "Plus Jakarta Sans", "Segoe UI", sans-serif'
+        : '800 74px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      drawCrispText(ctx, text, w / 2, subtext ? 96 : 128, w - 72, 7, 'rgba(2, 6, 23, 0.5)');
 
-    if (subtext) {
-      ctx.font = '700 42px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-      ctx.fillStyle = '#f8fafc';
-      drawCrispText(ctx, subtext, w / 2, 186, w - 84, 5, 'rgba(2, 6, 23, 0.48)');
-    }
-  };
+      if (subtext) {
+        ctx.font = '700 42px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+        ctx.fillStyle = '#f8fafc';
+        drawCrispText(ctx, subtext, w / 2, 186, w - 84, 5, 'rgba(2, 6, 23, 0.48)');
+      }
+    });
 
   render();
   const tex = finalizeSignCanvasTexture(canvas, render);
@@ -744,65 +764,68 @@ export function getBuildingBadgeTexture(
   code: string,
   sublabel?: string,
   bgColor = '#163d73',
-  textColor = '#ffffff'
+  textColor = '#ffffff',
+  compact = false
 ): THREE.CanvasTexture {
-  const key = `badge|${code}|${sublabel ?? ''}|${bgColor}|${textColor}`;
+  const key = `badge|${compact ? 'sm' : 'lg'}|${code}|${sublabel ?? ''}|${bgColor}|${textColor}`;
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
   const isWide = code.length > 4 || Boolean(sublabel);
   const w = isWide ? 1536 : 1024;
   const h = 512;
-  const [canvas, ctx] = makeCanvas(w, h);
+  const scale = compact ? 0.375 : 0.5;
+  const [canvas, ctx, runScaled] = makeScaledSignCanvas(w, h, scale);
 
-  const render = () => {
-    ctx.clearRect(0, 0, w, h);
+  const render = () =>
+    runScaled(() => {
+      ctx.clearRect(0, 0, w, h);
 
-    // Clean royal/navy architectural enamel plate
-    ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, w, h);
+      // Clean royal/navy architectural enamel plate
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, w, h);
 
-    // Subtle top highlight & bottom bevel
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, 'rgba(255,255,255,0.10)');
-    grad.addColorStop(0.5, 'rgba(255,255,255,0)');
-    grad.addColorStop(1, 'rgba(0,0,0,0.18)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
+      // Subtle top highlight & bottom bevel
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, 'rgba(255,255,255,0.10)');
+      grad.addColorStop(0.5, 'rgba(255,255,255,0)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.18)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
 
-    // Crisp inner white border frame (matching ĐHHP blue-and-white signage)
-    const pad = 28;
-    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-    ctx.lineWidth = 14;
-    ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+      // Crisp inner white border frame (matching ĐHHP blue-and-white signage)
+      const pad = 28;
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = 14;
+      ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
 
-    ctx.fillStyle = textColor;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+      ctx.fillStyle = textColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
 
-    if (sublabel) {
-      const mainSize = code.length <= 4 ? 228 : 148;
-      ctx.font = `800 ${mainSize}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
-      drawCrispText(ctx, code, w / 2, h * 0.4, w - 120, 10, 'rgba(2, 6, 23, 0.55)');
+      if (sublabel) {
+        const mainSize = code.length <= 4 ? 228 : 148;
+        ctx.font = `800 ${mainSize}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
+        drawCrispText(ctx, code, w / 2, h * 0.4, w - 120, 10, 'rgba(2, 6, 23, 0.55)');
 
-      ctx.font = '700 72px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-      ctx.fillStyle = '#fde68a';
-      drawCrispText(ctx, sublabel, w / 2, h * 0.77, w - 120, 7, 'rgba(2, 6, 23, 0.55)');
-    } else {
-      const mainSize =
-        code.length <= 2
-          ? 308
-          : code.length <= 3
-          ? 268
-          : code.length <= 5
-          ? 208
-          : code.length <= 8
-          ? 168
-          : 152;
-      ctx.font = `800 ${mainSize}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
-      drawCrispText(ctx, code, w / 2, h / 2 + 8, w - 112, 10, 'rgba(2, 6, 23, 0.55)');
-    }
-  };
+        ctx.font = '700 72px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+        ctx.fillStyle = '#fde68a';
+        drawCrispText(ctx, sublabel, w / 2, h * 0.77, w - 120, 7, 'rgba(2, 6, 23, 0.55)');
+      } else {
+        const mainSize =
+          code.length <= 2
+            ? 308
+            : code.length <= 3
+            ? 268
+            : code.length <= 5
+            ? 208
+            : code.length <= 8
+            ? 168
+            : 152;
+        ctx.font = `800 ${mainSize}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
+        drawCrispText(ctx, code, w / 2, h / 2 + 8, w - 112, 10, 'rgba(2, 6, 23, 0.55)');
+      }
+    });
 
   render();
   const tex = finalizeSignCanvasTexture(canvas, render);
@@ -815,46 +838,47 @@ export function getChalkboardTexture(subject: string, lines: string[]): THREE.Ca
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx] = makeCanvas(1024, 512);
-  const render = () => {
-    const grad = ctx.createLinearGradient(0, 0, 1024, 512);
-    grad.addColorStop(0, '#183f2e');
-    grad.addColorStop(0.5, '#1d4935');
-    grad.addColorStop(1, '#153728');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1024, 512);
+  const [canvas, ctx, runScaled] = makeScaledSignCanvas(1024, 512, 0.625);
+  const render = () =>
+    runScaled(() => {
+      const grad = ctx.createLinearGradient(0, 0, 1024, 512);
+      grad.addColorStop(0, '#183f2e');
+      grad.addColorStop(0.5, '#1d4935');
+      grad.addColorStop(1, '#153728');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1024, 512);
 
-    const rand = seededRand(991);
-    for (let i = 0; i < 24; i++) {
-      const x = rand() * 1024;
-      const y = rand() * 512;
-      const r = 60 + rand() * 120;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, 'rgba(235, 245, 240, 0.045)');
-      g.addColorStop(1, 'rgba(235, 245, 240, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    }
+      const rand = seededRand(991);
+      for (let i = 0; i < 24; i++) {
+        const x = rand() * 1024;
+        const y = rand() * 512;
+        const r = 60 + rand() * 120;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, 'rgba(235, 245, 240, 0.045)');
+        g.addColorStop(1, 'rgba(235, 245, 240, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
 
-    ctx.fillStyle = '#fde047';
-    ctx.font = '800 42px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(subject, 54, 40, 916);
+      ctx.fillStyle = '#fde047';
+      ctx.font = '800 42px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(subject, 54, 40, 916);
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.52)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(54, 100);
-    ctx.lineTo(970, 100);
-    ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.52)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(54, 100);
+      ctx.lineTo(970, 100);
+      ctx.stroke();
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '600 33px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-    lines.slice(0, 5).forEach((line, idx) => {
-      ctx.fillText(line, 62, 126 + idx * 66, 900);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '600 33px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      lines.slice(0, 5).forEach((line, idx) => {
+        ctx.fillText(line, 62, 126 + idx * 66, 900);
+      });
     });
-  };
 
   render();
   const tex = finalizeSignCanvasTexture(canvas, render);
@@ -1343,41 +1367,42 @@ export function getA1CrownSignTexture(): THREE.CanvasTexture {
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx] = makeCanvas(2048, 256);
-  const render = () => {
-    const bg = ctx.createLinearGradient(0, 0, 0, 256);
-    bg.addColorStop(0, '#f8fafc');
-    bg.addColorStop(0.55, '#eef2f6');
-    bg.addColorStop(1, '#e2e8f0');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 2048, 256);
+  const [canvas, ctx, runScaled] = makeScaledSignCanvas(2048, 256, 0.625);
+  const render = () =>
+    runScaled(() => {
+      const bg = ctx.createLinearGradient(0, 0, 0, 256);
+      bg.addColorStop(0, '#f8fafc');
+      bg.addColorStop(0.55, '#eef2f6');
+      bg.addColorStop(1, '#e2e8f0');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 2048, 256);
 
-    // Subtle architectural panel seams matching A1 cladding
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-    ctx.lineWidth = 3;
-    for (let x = 256; x < 2048; x += 256) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, 256);
-      ctx.stroke();
-    }
+      // Subtle architectural panel seams matching A1 cladding
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.lineWidth = 3;
+      for (let x = 256; x < 2048; x += 256) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 256);
+        ctx.stroke();
+      }
 
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 102px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '800 102px "Plus Jakarta Sans", "Segoe UI", sans-serif';
 
-    // Extruded 3D drop-shadow effect for raised white-silver channel letters
-    ctx.fillStyle = 'rgba(51, 65, 85, 0.55)';
-    ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 1028, 142, 1880);
-    ctx.fillStyle = 'rgba(100, 116, 139, 0.45)';
-    ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 1026, 139, 1880);
+      // Extruded 3D drop-shadow effect for raised white-silver channel letters
+      ctx.fillStyle = 'rgba(51, 65, 85, 0.55)';
+      ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 1028, 142, 1880);
+      ctx.fillStyle = 'rgba(100, 116, 139, 0.45)';
+      ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 1026, 139, 1880);
 
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 4;
-    ctx.strokeText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 1024, 134, 1880);
-    ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 1024, 134, 1880);
-  };
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 4;
+      ctx.strokeText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 1024, 134, 1880);
+      ctx.fillText('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 1024, 134, 1880);
+    });
 
   render();
   const tex = finalizeSignCanvasTexture(canvas, render);
@@ -1390,11 +1415,12 @@ export function getA8WoodWallTexture(): THREE.CanvasTexture {
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx] = makeCanvas(1024, 1024);
-  const render = () => {
-    // Rich warm vertical teak wood-slat background (per photo image_d4e92cb8.png)
-    ctx.fillStyle = '#7c4322';
-    ctx.fillRect(0, 0, 1024, 1024);
+  const [canvas, ctx, runScaled] = makeScaledSignCanvas(1024, 1024, 0.625);
+  const render = () =>
+    runScaled(() => {
+      // Rich warm vertical teak wood-slat background (per photo image_d4e92cb8.png)
+      ctx.fillStyle = '#7c4322';
+      ctx.fillRect(0, 0, 1024, 1024);
 
     const slatCount = 64;
     const slatW = 1024 / slatCount;
@@ -1460,9 +1486,9 @@ export function getA8WoodWallTexture(): THREE.CanvasTexture {
     ctx.font = '700 33px "Plus Jakarta Sans", "Segoe UI", sans-serif';
     ctx.fillStyle = 'rgba(28, 12, 4, 0.72)';
     ctx.fillText('HAI PHONG UNIVERSITY', cx + 2, 520, 760);
-    ctx.fillStyle = '#fde68a';
-    ctx.fillText('HAI PHONG UNIVERSITY', cx, 517, 760);
-  };
+      ctx.fillStyle = '#fde68a';
+      ctx.fillText('HAI PHONG UNIVERSITY', cx, 517, 760);
+    });
 
   render();
   const tex = finalizeSignCanvasTexture(canvas, render);
@@ -1475,8 +1501,9 @@ export function getA1WelcomeStandeeTexture(): THREE.CanvasTexture {
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx] = makeCanvas(1024, 640);
-  const render = () => {
+  const [canvas, ctx, runScaled] = makeScaledSignCanvas(1024, 640, 0.625);
+  const render = () =>
+    runScaled(() => {
     const sky = ctx.createLinearGradient(0, 0, 1024, 640);
     sky.addColorStop(0, '#e0f2fe');
     sky.addColorStop(0.65, '#bae6fd');
@@ -1534,7 +1561,7 @@ export function getA1WelcomeStandeeTexture(): THREE.CanvasTexture {
     ctx.fillStyle = '#fde047';
     ctx.font = '700 28px "Plus Jakarta Sans", "Segoe UI", sans-serif';
     ctx.fillText('HỘI TRƯỜNG LỚN A1 · 171 PHAN ĐĂNG LƯU', 560, 582, 820);
-  };
+  });
 
   render();
   const tex = finalizeSignCanvasTexture(canvas, render);
