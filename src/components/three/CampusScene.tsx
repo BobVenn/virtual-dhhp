@@ -587,7 +587,7 @@ export function CampusScene({
           dpr={dpr}
           camera={{
             fov: 50,
-            near: 0.25,
+            near: 0.12,
             far: isWebView ? 290 : isMobileDevice ? 350 : 630,
             position: [0, 48, 128],
           }}

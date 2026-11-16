@@ -22,6 +22,7 @@ interface ThirdPersonCameraProps {
 }
 
 const _desiredPos = new THREE.Vector3();
+const _clampedPos = new THREE.Vector3();
 const _lookTarget = new THREE.Vector3();
 
 export function ThirdPersonCamera({
@@ -42,6 +43,7 @@ export function ThirdPersonCamera({
   const { camera, gl } = useThree();
   const pitchRef = useRef(0.36);
   const distanceRef = useRef(8.0);
+  const armDistRef = useRef(8.0);
   const isDraggingRef = useRef(false);
   const lastMouseRef = useRef({ x: 0, y: 0 });
   const lastManualLookMsRef = useRef(0);
@@ -210,6 +212,7 @@ export function ThirdPersonCamera({
     const perspCam = camera as THREE.PerspectiveCamera;
 
     if (gamePhase === 'start') {
+      armDistRef.current = distanceRef.current;
       if (startPreviewFocus) {
         previewAngleRef.current += dt * 0.55;
         const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
@@ -324,24 +327,80 @@ export function ThirdPersonCamera({
       _desiredPos.y = Math.max(_desiredPos.y, playerPosRef.current.y + 0.48);
     }
 
+    const losOriginX = currentTargetRef.current.x;
+    const losOriginY = currentTargetRef.current.y;
+    const losOriginZ = currentTargetRef.current.z;
+
     let isOccluded = false;
-    if (!isFlying && !photoMode) {
+    let targetArmDist = Math.hypot(
+      _desiredPos.x - losOriginX,
+      _desiredPos.y - losOriginY,
+      _desiredPos.z - losOriginZ
+    );
+
+    if (!isFlying) {
       const los = clampCameraLineOfSight(
-        currentTargetRef.current.x,
-        currentTargetRef.current.y,
-        currentTargetRef.current.z,
+        losOriginX,
+        losOriginY,
+        losOriginZ,
         _desiredPos.x,
         _desiredPos.y,
         _desiredPos.z
       );
       if (los.occluded) {
         _desiredPos.set(los.x, los.y, los.z);
+        targetArmDist = Math.hypot(
+          los.x - losOriginX,
+          los.y - losOriginY,
+          los.z - losOriginZ
+        );
         isOccluded = true;
       }
     }
 
-    const followRate = isOccluded ? 32 : 18;
-    camera.position.lerp(_desiredPos, 1 - Math.exp(-followRate * dt));
+    // Asymmetric spring-arm: pull inward immediately on wall contact, expand smoothly when clear
+    if (isOccluded && targetArmDist < armDistRef.current) {
+      armDistRef.current = targetArmDist;
+    } else if (targetArmDist < armDistRef.current) {
+      armDistRef.current = THREE.MathUtils.damp(armDistRef.current, targetArmDist, 20, dt);
+    } else {
+      armDistRef.current = THREE.MathUtils.damp(armDistRef.current, targetArmDist, 8.5, dt);
+    }
+
+    const fullRayLen = Math.hypot(
+      _desiredPos.x - losOriginX,
+      _desiredPos.y - losOriginY,
+      _desiredPos.z - losOriginZ
+    );
+    if (fullRayLen > 0.001) {
+      const armScale = Math.min(1, armDistRef.current / fullRayLen);
+      _clampedPos.set(
+        losOriginX + (_desiredPos.x - losOriginX) * armScale,
+        losOriginY + (_desiredPos.y - losOriginY) * armScale,
+        losOriginZ + (_desiredPos.z - losOriginZ) * armScale
+      );
+    } else {
+      _clampedPos.copy(_desiredPos);
+    }
+
+    const followRate = isOccluded ? 42 : 20;
+    camera.position.lerp(_clampedPos, 1 - Math.exp(-followRate * dt));
+
+    // Final post-lerp guarantee: rapid mouse drags never slice camera chord through walls
+    if (!isFlying) {
+      const postLos = clampCameraLineOfSight(
+        losOriginX,
+        losOriginY,
+        losOriginZ,
+        camera.position.x,
+        camera.position.y,
+        camera.position.z
+      );
+      if (postLos.occluded) {
+        camera.position.set(postLos.x, postLos.y, postLos.z);
+      }
+    }
+
     camera.lookAt(currentTargetRef.current);
 
     const targetFov = isFlying && isSprintingRef.current

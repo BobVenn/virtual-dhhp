@@ -1,5 +1,6 @@
 import { CampusCollider, InteriorLocationState, WalkableBuildingDef } from '../types/campus';
 import { PLAYER_COLLISION_HEIGHT, resolvePlayerCollision } from '../utils/collision';
+import { CAMPUS_COLLIDERS } from './campusData';
 import {
   getAdminDepartmentRoomName,
   getAdminRoomPlan,
@@ -3632,9 +3633,60 @@ function intersectSegmentAABB(
   return null;
 }
 
+function intersectSegmentCircleXZ(
+  ox: number,
+  oy: number,
+  oz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+  cx: number,
+  cz: number,
+  radius: number,
+  minY: number,
+  maxY: number
+): number | null {
+  const a = dx * dx + dz * dz;
+  if (a < 1e-8) return null;
+  const fx = ox - cx;
+  const fz = oz - cz;
+  const b = 2 * (fx * dx + fz * dz);
+  const c = fx * fx + fz * fz - radius * radius;
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return null;
+  const sqrtD = Math.sqrt(disc);
+  const inv2a = 1 / (2 * a);
+  const t1 = (-b - sqrtD) * inv2a;
+  if (t1 > 0.001 && t1 <= 1) {
+    const hy = oy + dy * t1;
+    if (hy >= minY && hy <= maxY) return t1;
+  }
+  const t2 = (-b + sqrtD) * inv2a;
+  if (t2 > 0.001 && t2 <= 1) {
+    const hy = oy + dy * t2;
+    if (hy >= minY && hy <= maxY) return t2;
+  }
+  return null;
+}
+
+// Pre-allocated 5-ray camera frustum-wedge buffers (center + 4 near-plane corners, zero GC)
+const _losOx = new Float64Array(5);
+const _losOy = new Float64Array(5);
+const _losOz = new Float64Array(5);
+const _losDx = new Float64Array(5);
+const _losDy = new Float64Array(5);
+const _losDz = new Float64Array(5);
+const _locOx = new Float64Array(5);
+const _locOz = new Float64Array(5);
+const _locDx = new Float64Array(5);
+const _locDz = new Float64Array(5);
+const _whiskerSX = [0, -1, 1, -1, 1];
+const _whiskerSY = [0, -1, -1, 1, 1];
+
 /**
- * Fast analytic sightline occlusion check against nearby campus buildings & floor slabs.
- * Pulls camera inside walls/ceilings so stairwells & classrooms never lose sightline.
+ * Analytic multi-ray frustum sightline occlusion check against campus buildings,
+ * floor slabs, Library C4, Stadium stands, and solid exterior walls/structures.
+ * Pulls camera strictly inside walls/ceilings so rooms & outdoor wall corners never clip.
  */
 export function clampCameraLineOfSight(
   originX: number,
@@ -3648,124 +3700,472 @@ export function clampCameraLineOfSight(
   const wdy = desiredY - originY;
   const wdz = desiredZ - originZ;
   const segLen = Math.hypot(wdx, wdy, wdz);
-  if (segLen < 0.7) {
+  if (segLen < 0.08) {
     return { x: desiredX, y: desiredY, z: desiredZ, occluded: false };
+  }
+
+  const hLen = Math.hypot(wdx, wdz);
+  const rx = hLen > 0.01 ? -wdz / hLen : 1;
+  const rz = hLen > 0.01 ? wdx / hLen : 0;
+
+  let rayMinX = Infinity;
+  let rayMaxX = -Infinity;
+  let rayMinY = Infinity;
+  let rayMaxY = -Infinity;
+  let rayMinZ = Infinity;
+  let rayMaxZ = -Infinity;
+
+  for (let k = 0; k < 5; k++) {
+    const sx = _whiskerSX[k];
+    const sy = _whiskerSY[k];
+    const ox = originX + sx * 0.04 * rx;
+    const oy = originY + sy * 0.025;
+    const oz = originZ + sx * 0.04 * rz;
+    const ex = desiredX + sx * 0.22 * rx;
+    const ey = desiredY + sy * 0.14;
+    const ez = desiredZ + sx * 0.22 * rz;
+    _losOx[k] = ox;
+    _losOy[k] = oy;
+    _losOz[k] = oz;
+    _losDx[k] = ex - ox;
+    _losDy[k] = ey - oy;
+    _losDz[k] = ez - oz;
+    if (ox < rayMinX) rayMinX = ox;
+    if (ex < rayMinX) rayMinX = ex;
+    if (ox > rayMaxX) rayMaxX = ox;
+    if (ex > rayMaxX) rayMaxX = ex;
+    if (oy < rayMinY) rayMinY = oy;
+    if (ey < rayMinY) rayMinY = ey;
+    if (oy > rayMaxY) rayMaxY = oy;
+    if (ey > rayMaxY) rayMaxY = ey;
+    if (oz < rayMinZ) rayMinZ = oz;
+    if (ez < rayMinZ) rayMinZ = ez;
+    if (oz > rayMaxZ) rayMaxZ = oz;
+    if (ez > rayMaxZ) rayMaxZ = ez;
   }
 
   let bestT = 1.0;
 
-  // 1. Check nearby walkable buildings (walls + intermediate floor slabs with stair cutout)
+  const checkWorldBoxAllRays = (
+    bMinX: number,
+    bMaxX: number,
+    bMinY: number,
+    bMaxY: number,
+    bMinZ: number,
+    bMaxZ: number
+  ) => {
+    if (
+      rayMaxX < bMinX ||
+      rayMinX > bMaxX ||
+      rayMaxY < bMinY ||
+      rayMinY > bMaxY ||
+      rayMaxZ < bMinZ ||
+      rayMinZ > bMaxZ
+    ) {
+      return;
+    }
+    for (let k = 0; k < 5; k++) {
+      const hit = intersectSegmentAABB(
+        _losOx[k],
+        _losOy[k],
+        _losOz[k],
+        _losDx[k],
+        _losDy[k],
+        _losDz[k],
+        bMinX,
+        bMaxX,
+        bMinY,
+        bMaxY,
+        bMinZ,
+        bMaxZ
+      );
+      if (hit !== null && hit < bestT) {
+        bestT = hit;
+      }
+    }
+  };
+
+  // 1. Check nearby walkable buildings (walls, lintels, admin cabinets, A8/canteen walls & floor slabs)
   for (let i = 0; i < WALKABLE_BUILDINGS.length; i++) {
     const def = WALKABLE_BUILDINGS[i];
-    const reach = Math.hypot(def.width / 2, def.depth / 2) + segLen + 3.0;
+    const reach = Math.hypot(def.width / 2, def.depth / 2) + segLen + 3.2;
     if (Math.hypot(originX - def.center[0], originZ - def.center[1]) > reach) continue;
 
-    const [ox, oz] = toLocal(originX, originZ, def.center[0], def.center[1], def.rotationY);
-    const [ex, ez] = toLocal(desiredX, desiredZ, def.center[0], def.center[1], def.rotationY);
-    const ldx = ex - ox;
-    const ldz = ez - oz;
+    for (let k = 0; k < 5; k++) {
+      const [lox, loz] = toLocal(
+        _losOx[k],
+        _losOz[k],
+        def.center[0],
+        def.center[1],
+        def.rotationY
+      );
+      const [lex, lez] = toLocal(
+        _losOx[k] + _losDx[k],
+        _losOz[k] + _losDz[k],
+        def.center[0],
+        def.center[1],
+        def.rotationY
+      );
+      _locOx[k] = lox;
+      _locOz[k] = loz;
+      _locDx[k] = lex - lox;
+      _locDz[k] = lez - loz;
+    }
 
     const layout = getBuildingLayout(def);
     for (let c = 0; c < layout.floorColliders.length; c++) {
       const col = layout.floorColliders[c];
       if (col.type !== 'box') continue;
-      // Let camera look smoothly over low open handrails & canteen tables
+      // Let camera look smoothly over low open handrails, colonnade pillars, canteen tables & office desks
       if (
         col.id.includes('-st-mid') ||
         col.id.includes('-rail-') ||
         col.id.includes('-ctbl-') ||
-        col.id.includes('-fcol-')
+        col.id.includes('-fcol-') ||
+        col.id.includes('-adm-dsk-') ||
+        col.id.includes('-adm-prt-')
       ) {
         continue;
       }
+      if (col.id.includes('-adm-cab-')) {
+        // Filing cabinets are 1.92m tall per floor
+        for (let f = 0; f < def.floors; f++) {
+          const cabMinY = WORLD_PLINTH_H + f * WORLD_FLOOR_H;
+          const cabMaxY = cabMinY + 1.92;
+          if (rayMaxY < cabMinY || rayMinY > cabMaxY) continue;
+          for (let k = 0; k < 5; k++) {
+            const hit = intersectSegmentAABB(
+              _locOx[k],
+              _losOy[k],
+              _locOz[k],
+              _locDx[k],
+              _losDy[k],
+              _locDz[k],
+              col.minX,
+              col.maxX,
+              cabMinY,
+              cabMaxY,
+              col.minZ,
+              col.maxZ
+            );
+            if (hit !== null && hit < bestT) bestT = hit;
+          }
+        }
+        continue;
+      }
       const cMinY = col.minY ?? 0;
-      const cMaxY = col.maxY ?? WORLD_PLINTH_H + def.floors * WORLD_FLOOR_H;
-      const hit = intersectSegmentAABB(
-        ox,
-        originY,
-        oz,
-        ldx,
-        wdy,
-        ldz,
-        col.minX,
-        col.maxX,
-        cMinY,
-        cMaxY,
-        col.minZ,
-        col.maxZ
-      );
-      if (hit !== null && hit < bestT) {
-        bestT = hit;
+      const cMaxY = col.maxY ?? WORLD_PLINTH_H + getBuildingTotalHeight(def);
+      if (rayMaxY < cMinY || rayMinY > cMaxY) continue;
+      for (let k = 0; k < 5; k++) {
+        const hit = intersectSegmentAABB(
+          _locOx[k],
+          _losOy[k],
+          _locOz[k],
+          _locDx[k],
+          _losDy[k],
+          _locDz[k],
+          col.minX,
+          col.maxX,
+          cMinY,
+          cMaxY,
+          col.minZ,
+          col.maxZ
+        );
+        if (hit !== null && hit < bestT) {
+          bestT = hit;
+        }
+      }
+    }
+
+    // Ground-floor architectural features (A8 wood slat wall, A8 portal piers, Canteen serving counter)
+    if (rayMinY < WORLD_PLINTH_H + WORLD_FLOOR_H + 1.0 && layout.floor1Colliders.length > 0) {
+      for (let c = 0; c < layout.floor1Colliders.length; c++) {
+        const col = layout.floor1Colliders[c];
+        if (col.type !== 'box') continue;
+        if (col.id.startsWith('a1-desk-') || col.id === 'a1-teacher-desk') continue;
+        const cMinY = col.minY ?? 0;
+        const cMaxY = col.maxY ?? WORLD_PLINTH_H + WORLD_FLOOR_H;
+        if (rayMaxY < cMinY || rayMinY > cMaxY) continue;
+        for (let k = 0; k < 5; k++) {
+          const hit = intersectSegmentAABB(
+            _locOx[k],
+            _losOy[k],
+            _locOz[k],
+            _locDx[k],
+            _losDy[k],
+            _locDz[k],
+            col.minX,
+            col.maxX,
+            cMinY,
+            cMaxY,
+            col.minZ,
+            col.maxZ
+          );
+          if (hit !== null && hit < bestT) bestT = hit;
+        }
+      }
+    }
+
+    // Classroom door header lintels (y = 2.48..4.04m above each floor)
+    if (def.id !== 'bld-a1') {
+      for (let f = 0; f < def.floors; f++) {
+        const lMinY = WORLD_PLINTH_H + f * WORLD_FLOOR_H + 2.46;
+        const lMaxY = WORLD_PLINTH_H + (f + 1) * WORLD_FLOOR_H;
+        if (rayMaxY < lMinY || rayMinY > lMaxY) continue;
+        for (let r = 0; r < layout.rooms.length; r++) {
+          const rm = layout.rooms[r];
+          for (let k = 0; k < 5; k++) {
+            const hit = intersectSegmentAABB(
+              _locOx[k],
+              _losOy[k],
+              _locOz[k],
+              _locDx[k],
+              _losDy[k],
+              _locDz[k],
+              rm.doorMinX,
+              rm.doorMaxX,
+              lMinY,
+              lMaxY,
+              layout.corridorZMin - 0.07,
+              layout.corridorZMin + 0.07
+            );
+            if (hit !== null && hit < bestT) bestT = hit;
+          }
+        }
       }
     }
 
     // Floor slabs (Floors 2..N + roof slab) excluding stairwell opening
     const hasStairs = def.stairSide !== 'none' && def.floors > 1;
-    for (let k = 1; k <= def.floors; k++) {
-      const slabTop = WORLD_PLINTH_H + k * WORLD_FLOOR_H + 0.04;
+    for (let s = 1; s <= def.floors; s++) {
+      const slabTop =
+        s === def.floors && def.id === 'bld-a1'
+          ? WORLD_PLINTH_H + AUDITORIUM_A1_HEIGHT + 0.04
+          : WORLD_PLINTH_H + s * WORLD_FLOOR_H + 0.04;
       const slabBot = slabTop - 0.22;
-      const hit = intersectSegmentAABB(
-        ox,
-        originY,
-        oz,
-        ldx,
-        wdy,
-        ldz,
-        -layout.halfW,
-        layout.halfW,
-        slabBot,
-        slabTop,
-        -layout.halfD,
-        layout.halfD
-      );
-      if (hit !== null && hit < bestT) {
-        if (k < def.floors && hasStairs) {
-          const hx = ox + ldx * hit;
-          const hz = oz + ldz * hit;
-          if (
-            hx >= layout.stairMinX &&
-            hx <= layout.stairMaxX &&
-            hz < layout.corridorZMin - 0.05
-          ) {
-            continue;
+      if (rayMaxY < slabBot || rayMinY > slabTop) continue;
+      for (let k = 0; k < 5; k++) {
+        const hit = intersectSegmentAABB(
+          _locOx[k],
+          _losOy[k],
+          _locOz[k],
+          _locDx[k],
+          _losDy[k],
+          _locDz[k],
+          -layout.halfW,
+          layout.halfW,
+          slabBot,
+          slabTop,
+          -layout.halfD,
+          layout.halfD
+        );
+        if (hit !== null && hit < bestT) {
+          if (s < def.floors && hasStairs) {
+            const hx = _locOx[k] + _locDx[k] * hit;
+            const hz = _locOz[k] + _locDz[k] * hit;
+            if (
+              hx >= layout.stairMinX &&
+              hx <= layout.stairMaxX &&
+              hz < layout.corridorZMin - 0.05
+            ) {
+              continue;
+            }
           }
+          bestT = hit;
         }
-        bestT = hit;
       }
     }
   }
 
-  // 2. Check Library C4 perimeter wall & intermediate slabs
+  // 2. Check Library C4 (exact curved glass cylinder + interior floor slabs + manager room walls + cupola)
   const c4x = LIBRARY_C4_CENTER[0];
   const c4z = LIBRARY_C4_CENTER[1];
   const c4TopY = WORLD_PLINTH_H + 3 * LIBRARY_C4_FLOOR_H + 0.15;
-  if (Math.hypot(originX - c4x, originZ - c4z) <= LIBRARY_C4_RADIUS + segLen + 2) {
-    const steps = 10;
-    const origInsideC4 = Math.hypot(originX - c4x, originZ - c4z) <= LIBRARY_C4_RADIUS - 0.1;
-    for (let s = 1; s <= steps; s++) {
-      const t = s / steps;
-      if (t >= bestT) break;
-      const sx = originX + wdx * t;
-      const sy = originY + wdy * t;
-      const sz = originZ + wdz * t;
-      if (sy < c4TopY) {
-        const sd = Math.hypot(sx - c4x, sz - c4z);
-        const inDoor =
-          Math.abs(sz - c4z) <= 1.68 && sx > c4x + LIBRARY_C4_RADIUS - 3.2 && sy < 3.1;
-        if (
-          !inDoor &&
-          ((origInsideC4 && sd >= LIBRARY_C4_RADIUS - 0.05) ||
-            (!origInsideC4 && sd <= LIBRARY_C4_RADIUS + 0.05))
-        ) {
-          bestT = Math.min(bestT, Math.max(0.15, t - 1 / steps));
-          break;
+  if (Math.hypot(originX - c4x, originZ - c4z) <= LIBRARY_C4_RADIUS + segLen + 2.5) {
+    // 2a. Outer circular glass wall (skip only inside wide East ground doorway)
+    if (rayMinY < c4TopY) {
+      for (let k = 0; k < 5; k++) {
+        const hit = intersectSegmentCircleXZ(
+          _losOx[k],
+          _losOy[k],
+          _losOz[k],
+          _losDx[k],
+          _losDy[k],
+          _losDz[k],
+          c4x,
+          c4z,
+          LIBRARY_C4_RADIUS,
+          0,
+          c4TopY
+        );
+        if (hit !== null && hit < bestT) {
+          const hx = _losOx[k] + _losDx[k] * hit;
+          const hy = _losOy[k] + _losDy[k] * hit;
+          const hz = _losOz[k] + _losDz[k] * hit;
+          const inDoor =
+            Math.abs(hz - c4z) <= 1.65 && hx > c4x + LIBRARY_C4_RADIUS - 1.5 && hy < 3.05;
+          if (!inDoor) {
+            bestT = hit;
+          }
         }
+      }
+    }
+
+    // 2b. Library C4 intermediate floor slabs (k = 1, 2, 3) skipping stairwell shaft on k = 1, 2
+    for (let s = 1; s <= 3; s++) {
+      const slabTop = WORLD_PLINTH_H + s * LIBRARY_C4_FLOOR_H + 0.04;
+      const slabBot = slabTop - 0.22;
+      if (rayMaxY < slabBot || rayMinY > slabTop) continue;
+      for (let k = 0; k < 5; k++) {
+        const hit = intersectSegmentAABB(
+          _losOx[k],
+          _losOy[k],
+          _losOz[k],
+          _losDx[k],
+          _losDy[k],
+          _losDz[k],
+          c4x - LIBRARY_C4_RADIUS,
+          c4x + LIBRARY_C4_RADIUS,
+          slabBot,
+          slabTop,
+          c4z - LIBRARY_C4_RADIUS,
+          c4z + LIBRARY_C4_RADIUS
+        );
+        if (hit !== null && hit < bestT) {
+          const hx = _losOx[k] + _losDx[k] * hit;
+          const hz = _losOz[k] + _losDz[k] * hit;
+          if (Math.hypot(hx - c4x, hz - c4z) > LIBRARY_C4_RADIUS + 0.05) continue;
+          if (
+            s < 3 &&
+            hx >= c4x + LIBRARY_C4_STAIR.minX &&
+            hx <= c4x + LIBRARY_C4_STAIR.maxX &&
+            hz >= c4z + LIBRARY_C4_STAIR.minZ &&
+            hz <= c4z + LIBRARY_C4_STAIR.maxZ
+          ) {
+            continue;
+          }
+          bestT = hit;
+        }
+      }
+    }
+
+    // 2c. Library C4 Manager / Quiet Study Room walls (all 3 floors) + Roof Cupola
+    const mgr = LIBRARY_C4_MANAGER_ROOM;
+    const mgrMinX = c4x + mgr.cx - mgr.width / 2;
+    const mgrMaxX = c4x + mgr.cx + mgr.width / 2;
+    const mgrMinZ = c4z + mgr.cz - mgr.depth / 2;
+    const mgrMaxZ = c4z + mgr.cz + mgr.depth / 2;
+    for (let f = 0; f < 3; f++) {
+      const wMinY = WORLD_PLINTH_H + f * LIBRARY_C4_FLOOR_H;
+      const wMaxY = wMinY + mgr.wallH;
+      if (rayMaxY < wMinY || rayMinY > wMaxY) continue;
+      checkWorldBoxAllRays(mgrMinX - 0.08, mgrMinX + 0.08, wMinY, wMaxY, mgrMinZ, mgrMaxZ);
+      checkWorldBoxAllRays(mgrMinX, mgrMaxX, wMinY, wMaxY, mgrMinZ - 0.08, mgrMinZ + 0.08);
+      checkWorldBoxAllRays(mgrMinX, mgrMaxX, wMinY, wMaxY, mgrMaxZ - 0.08, mgrMaxZ + 0.08);
+      checkWorldBoxAllRays(
+        mgrMaxX - 0.08,
+        mgrMaxX + 0.08,
+        wMinY,
+        wMaxY,
+        mgrMinZ,
+        c4z + mgr.cz - mgr.doorHalfZ
+      );
+      checkWorldBoxAllRays(
+        mgrMaxX - 0.08,
+        mgrMaxX + 0.08,
+        wMinY,
+        wMaxY,
+        c4z + mgr.cz + mgr.doorHalfZ,
+        mgrMaxZ
+      );
+    }
+    if (rayMaxY >= 14.1) {
+      for (let k = 0; k < 5; k++) {
+        const hit = intersectSegmentCircleXZ(
+          _losOx[k],
+          _losOy[k],
+          _losOz[k],
+          _losDx[k],
+          _losDy[k],
+          _losDz[k],
+          c4x - 1.2,
+          c4z - 1.0,
+          2.75,
+          14.1,
+          17.6
+        );
+        if (hit !== null && hit < bestT) bestT = hit;
+      }
+    }
+  }
+
+  // 3. Check Stadium Grandstand solid concrete walls & tunnel walls
+  if (
+    Math.abs(originX - STADIUM_CENTER_X) <= 45 + segLen &&
+    Math.abs(originZ - STADIUM_CENTER_Z) <= 55 + segLen
+  ) {
+    const stCols = getStadiumWorldColliders();
+    for (let i = 0; i < stCols.length; i++) {
+      const col = stCols[i];
+      if (col.type !== 'box') continue;
+      checkWorldBoxAllRays(
+        col.minX,
+        col.maxX,
+        col.minY ?? 0,
+        col.maxY ?? 5.5,
+        col.minZ,
+        col.maxZ
+      );
+    }
+  }
+
+  // 4. Check solid outdoor campus walls, gates, booths, fences, swimming pool, sports hall & monuments
+  for (let i = 0; i < CAMPUS_COLLIDERS.length; i++) {
+    const col = CAMPUS_COLLIDERS[i];
+    const cMaxY = col.maxY ?? 3.0;
+    if (cMaxY < 1.55) continue;
+    if (col.id.startsWith('col-sky-')) continue;
+
+    if (col.type === 'box') {
+      // Skip slender canopy/corridor/lamp posts (< 0.55m wide in both X and Z) to prevent jitter
+      if (col.maxX - col.minX < 0.55 && col.maxZ - col.minZ < 0.55) continue;
+      checkWorldBoxAllRays(col.minX, col.maxX, col.minY ?? 0, cMaxY, col.minZ, col.maxZ);
+    } else if (col.type === 'circle') {
+      // Only occlude large solid structures (globes, rotundas, silos), skip thin tree trunks & poles
+      if (col.radius < 1.2) continue;
+      const cMinY = col.minY ?? 0;
+      if (rayMaxY < cMinY || rayMinY > cMaxY) continue;
+      if (
+        rayMaxX < col.x - col.radius ||
+        rayMinX > col.x + col.radius ||
+        rayMaxZ < col.z - col.radius ||
+        rayMinZ > col.z + col.radius
+      ) {
+        continue;
+      }
+      for (let k = 0; k < 5; k++) {
+        const hit = intersectSegmentCircleXZ(
+          _losOx[k],
+          _losOy[k],
+          _losOz[k],
+          _losDx[k],
+          _losDy[k],
+          _losDz[k],
+          col.x,
+          col.z,
+          col.radius,
+          cMinY,
+          cMaxY
+        );
+        if (hit !== null && hit < bestT) bestT = hit;
       }
     }
   }
 
   if (bestT < 1.0) {
-    const safeDist = Math.max(0.62, bestT * segLen - 0.24);
+    const hitDist = bestT * segLen;
+    const margin = Math.min(0.24, hitDist * 0.45);
+    const safeDist = Math.max(0.05, hitDist - margin);
     const scale = Math.min(1, safeDist / segLen);
     return {
       x: originX + wdx * scale,

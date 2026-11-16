@@ -1,5 +1,5 @@
 import { MutableRefObject, useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   CAMPUS_BOUNDS,
@@ -176,6 +176,8 @@ export function StudentCharacter({
   const lastInteriorLocRef = useRef<InteriorLocationState>(EMPTY_LOCATION);
   const interactCooldownRef = useRef(0);
   const supportYRef = useRef(0);
+  const avatarHiddenRef = useRef(false);
+  const { camera: threeCamera } = useThree();
 
   const shadowTex = useMemo(() => getContactShadowTexture(), []);
   const castShad = settings.quality === 'ultra' && !isMobileGpuDevice();
@@ -694,9 +696,28 @@ export function StudentCharacter({
         ? vehicle
         : null;
 
+    const camHeadDist = Math.hypot(
+      threeCamera.position.x - playerPosRef.current.x,
+      threeCamera.position.y - (playerPosRef.current.y + 1.48),
+      threeCamera.position.z - playerPosRef.current.z
+    );
+    if (gamePhase === 'playing' && !startPreviewFocus) {
+      if (!avatarHiddenRef.current && camHeadDist < 0.78) {
+        avatarHiddenRef.current = true;
+      } else if (avatarHiddenRef.current && camHeadDist > 0.86) {
+        avatarHiddenRef.current = false;
+      }
+    } else {
+      avatarHiddenRef.current = false;
+    }
+
     if (vehicleGroupRef.current) {
-      vehicleGroupRef.current.visible = Boolean(activeGroundRide);
+      vehicleGroupRef.current.visible = Boolean(activeGroundRide) && !avatarHiddenRef.current;
       vehicleGroupRef.current.rotation.y = facingYawRef.current;
+    }
+
+    if (bodyRef.current) {
+      bodyRef.current.visible = !avatarHiddenRef.current;
     }
 
     const wPhase = workoutPhaseRef.current;
