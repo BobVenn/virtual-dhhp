@@ -80,6 +80,12 @@ export const FACULTIES: FacultyInfo[] = [
     fullName: 'Khoa Giáo dục Thể chất & QP-AN',
     accentColor: '#2563eb',
   },
+  {
+    id: 'du_lich',
+    shortName: 'Du lịch',
+    fullName: 'Khoa Du lịch',
+    accentColor: '#0e7490',
+  },
 ];
 
 export interface UniformOutfitInfo {

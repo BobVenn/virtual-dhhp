@@ -382,7 +382,7 @@ export function StartScreen({
             <div className="text-xs font-semibold text-slate-800 mb-1.5">
               2. Chọn Khoa trực thuộc
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-3 gap-1.5">
               {FACULTIES.map((fac) => {
                 const active = facultyId === fac.id;
                 return (
@@ -390,7 +390,7 @@ export function StartScreen({
                     key={fac.id}
                     type="button"
                     onClick={() => setFacultyId(fac.id)}
-                    className={`px-2.5 py-2 rounded-lg text-xs font-semibold border text-left transition-all cursor-pointer truncate ${
+                    className={`px-2 sm:px-2.5 py-2 rounded-lg text-xs font-semibold border text-left transition-all cursor-pointer truncate ${
                       active
                         ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
                         : 'bg-white text-slate-700 border-stone-200 hover:border-stone-300 hover:bg-stone-50'

@@ -89,7 +89,8 @@ export type FacultyId =
   | 'ky_thuat'
   | 'ke_toan'
   | 'luat_xh'
-  | 'the_chat';
+  | 'the_chat'
+  | 'du_lich';
 
 export interface StudentProfile {
   studentId: string;
