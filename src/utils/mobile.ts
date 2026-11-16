@@ -10,15 +10,41 @@ export function detectTouchCapability(): boolean {
   return hasTouch || coarsePointer;
 }
 
+export function isInAppWebView(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Zalo|Line\/|TikTok|BytedanceWebview|MicroMessenger|; wv\)/i.test(
+    ua
+  );
+}
+
+export function getInAppWebViewName(): string {
+  if (typeof navigator === 'undefined') return 'Trình duyệt nhúng';
+  const ua = navigator.userAgent || '';
+  if (/Messenger/i.test(ua)) return 'Messenger';
+  if (/FBAN|FBAV|FB_IAB|FBIOS|FB4A/i.test(ua)) return 'Facebook';
+  if (/Zalo/i.test(ua)) return 'Zalo';
+  if (/TikTok|BytedanceWebview/i.test(ua)) return 'TikTok';
+  if (/Instagram/i.test(ua)) return 'Instagram';
+  return 'Trình duyệt nhúng';
+}
+
 export function isMobileGpuDevice(): boolean {
   if (typeof window === 'undefined') return false;
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
   if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
     return true;
   }
+  if (isInAppWebView()) {
+    return true;
+  }
   // Handle iPadOS / tablet Safari reporting Macintosh UA with touch screen
   const minScreen = Math.min(window.screen?.width ?? 1200, window.screen?.height ?? 1200);
   return detectTouchCapability() && minScreen <= 1024;
+}
+
+export function shouldDefaultLowQuality(): boolean {
+  return isInAppWebView() || isMobileGpuDevice();
 }
 
 export function useShowTouchControls(mode: TouchControlsMode): boolean {

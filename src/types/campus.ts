@@ -128,6 +128,7 @@ export interface SavedProgressData {
   ownedAccessories?: AccessoryType[];
   ownedVehicles?: VehicleType[];
   dailyQuests?: DailyQuestProgress;
+  discoveredSecrets?: string[];
   playerPos?: [number, number, number];
   updatedAt: number;
 }

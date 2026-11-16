@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { CampusScene } from './components/three/CampusScene';
+import { COUPLE_OCCUPIED_SEAT_ID } from './components/three/CampusDatingCouples';
 import {
   CampusRewardsModal,
   RewardsModalTab,
@@ -19,6 +20,7 @@ import { SettingsModal } from './components/ui/SettingsModal';
 import { StartScreen } from './components/ui/StartScreen';
 import { StudentCardModal } from './components/ui/StudentCardModal';
 import { VolunteerChatModal } from './components/ui/VolunteerChatModal';
+import { WebViewSmoothBanner } from './components/ui/WebViewSmoothBanner';
 import {
   CAMPUS_BOUNDS,
   DEFAULT_SETTINGS,
@@ -89,35 +91,52 @@ import {
   WorldInteractable,
 } from './types/campus';
 import {
+  AmbientZone,
   playCameraShutter,
   playInspectChime,
   playQuestCompleteDing,
+  playSurprisePop,
   playUiClick,
+  resumeAudioOnGesture,
+  updateAmbientAudio,
 } from './utils/audio';
-import { useShowTouchControls } from './utils/mobile';
+import {
+  isInAppWebView,
+  shouldDefaultLowQuality,
+  useShowTouchControls,
+} from './utils/mobile';
 
 const STORAGE_SETTINGS_KEY = 'dhhp-campus-settings-v1';
 const STORAGE_MEMORIES_KEY = 'dhhp-campus-memories-v1';
 const STORAGE_VISITED_KEY = 'dhhp-campus-visited-v1';
 
 function loadStoredSettings(): GameSettings {
+  const autoLow = shouldDefaultLowQuality();
+  const inWebView = isInAppWebView();
+  const baseDefaults: GameSettings = autoLow
+    ? { ...DEFAULT_SETTINGS, quality: 'low' }
+    : DEFAULT_SETTINGS;
+
   try {
     const raw = localStorage.getItem(STORAGE_SETTINGS_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
+    if (!raw) return baseDefaults;
     const parsed = JSON.parse(raw) as Omit<Partial<GameSettings>, 'quality'> & {
       quality?: string;
     };
-    let quality = DEFAULT_SETTINGS.quality;
-    if (parsed.quality === 'performance' || parsed.quality === 'low') {
+    let quality = baseDefaults.quality;
+    if (inWebView) {
+      // Always start Messenger/Facebook in-app WebView sessions in Siêu Mượt mode
+      quality = 'low';
+    } else if (parsed.quality === 'performance' || parsed.quality === 'low') {
       quality = 'low';
     } else if (parsed.quality === 'balanced' || parsed.quality === 'high') {
       quality = 'high';
     } else if (parsed.quality === 'ultra') {
       quality = 'ultra';
     }
-    return { ...DEFAULT_SETTINGS, ...parsed, quality };
+    return { ...baseDefaults, ...parsed, quality };
   } catch {
-    return DEFAULT_SETTINGS;
+    return baseDefaults;
   }
 }
 
@@ -251,6 +270,11 @@ export default function App() {
   const [dailyQuests, setDailyQuests] = useState<DailyQuestProgress>(() =>
     normalizeDailyQuests(savedProgress?.dailyQuests)
   );
+  const [discoveredSecrets, setDiscoveredSecrets] = useState<string[]>(
+    () => savedProgress?.discoveredSecrets ?? []
+  );
+  const [webViewBannerDismissed, setWebViewBannerDismissed] = useState(false);
+  const inAppWebView = useMemo(() => isInAppWebView(), []);
   const [foodBuffUntil, setFoodBuffUntil] = useState<number>(0);
   const [foodBuffSeconds, setFoodBuffSeconds] = useState<number>(0);
   const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntry[]>(
@@ -326,7 +350,7 @@ export default function App() {
     `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
   );
   const occupiedSeatIds = useMemo(() => {
-    const set = new Set<string>();
+    const set = new Set<string>([COUPLE_OCCUPIED_SEAT_ID]);
     for (let i = 0; i < remotePlayers.length; i++) {
       const sid = remotePlayers[i].seatId;
       if (sid) set.add(sid);
@@ -379,6 +403,8 @@ export default function App() {
   };
   const dailyQuestsRef = useRef(dailyQuests);
   dailyQuestsRef.current = dailyQuests;
+  const discoveredSecretsRef = useRef(discoveredSecrets);
+  discoveredSecretsRef.current = discoveredSecrets;
   const trackRaceRef = useRef(trackRace);
   trackRaceRef.current = trackRace;
   const awardedGoalIdsRef = useRef<Set<string>>(new Set());
@@ -407,9 +433,38 @@ export default function App() {
   const showTouchControls = useShowTouchControls(settings.touchControlsMode);
 
   const isInWorldSession = gamePhase !== 'start' && !isCreatingCard;
+  const ambientZone: AmbientZone = footballHUD.inStadium
+    ? 'stadium'
+    : interiorLocation.buildingId !== null
+    ? 'indoor'
+    : 'outdoor';
+
+  // Ambient campus Lo-fi + breeze + bird soundscape
+  useEffect(() => {
+    updateAmbientAudio(
+      settings.soundEnabled,
+      gamePhase === 'playing' && !isCreatingCard,
+      ambientZone
+    );
+  }, [ambientZone, gamePhase, isCreatingCard, settings.soundEnabled]);
+
+  // Unlock Web Audio smoothly on first user tap / keydown
+  useEffect(() => {
+    if (!settings.soundEnabled) return;
+    const unlock = () => {
+      resumeAudioOnGesture(true);
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [settings.soundEnabled]);
 
   useEffect(() => {
     return () => {
+      updateAmbientAudio(false, false, 'outdoor');
       if (localBubbleTimerRef.current !== null) {
         window.clearTimeout(localBubbleTimerRef.current);
       }
@@ -700,6 +755,25 @@ export default function App() {
     [settings.soundEnabled, showNotice]
   );
 
+  const handleDiscoverCouple = useCallback(
+    (coupleId: string, label: string) => {
+      if (gamePhase !== 'playing') return;
+      playSurprisePop(settings.soundEnabled);
+      if (discoveredSecretsRef.current.includes(coupleId)) {
+        return;
+      }
+      const next = [...discoveredSecretsRef.current, coupleId];
+      discoveredSecretsRef.current = next;
+      setDiscoveredSecrets(next);
+      grantReward({
+        coins: 25,
+        rep: 2,
+        notice: `Khám phá bí mật: ${label}! +25 Xu, +2 ĐRL`,
+      });
+    },
+    [gamePhase, grantReward, settings.soundEnabled]
+  );
+
   useEffect(() => {
     if (foodBuffUntil <= Date.now()) {
       setFoodBuffSeconds(0);
@@ -846,6 +920,7 @@ export default function App() {
       ownedAccessories,
       ownedVehicles,
       dailyQuests,
+      discoveredSecrets,
       playerPos: [
         Number(p.x.toFixed(2)),
         Number(p.y.toFixed(2)),
@@ -857,6 +932,7 @@ export default function App() {
     bestLapSec,
     coins,
     dailyQuests,
+    discoveredSecrets,
     energy,
     goalsScored,
     hasStudentCard,
@@ -1712,6 +1788,8 @@ export default function App() {
       setOwnedVehicles(['foot']);
       const freshDaily = createFreshDailyQuests();
       setDailyQuests(freshDaily);
+      setDiscoveredSecrets([]);
+      discoveredSecretsRef.current = [];
       setFoodBuffUntil(0);
       setHeldItem(null);
       setSeatedInteractable(null);
@@ -1735,6 +1813,7 @@ export default function App() {
         ownedAccessories: ['none'],
         ownedVehicles: ['foot'],
         dailyQuests: freshDaily,
+        discoveredSecrets: [],
         playerPos: [...PLAYER_SPAWN],
         updatedAt: Date.now(),
       };
@@ -1778,6 +1857,9 @@ export default function App() {
       setOwnedAccessories(savedProgress.ownedAccessories ?? ['none']);
       setOwnedVehicles(savedProgress.ownedVehicles ?? ['foot']);
       setDailyQuests(normalizeDailyQuests(savedProgress.dailyQuests));
+      const savedSecrets = savedProgress.discoveredSecrets ?? [];
+      setDiscoveredSecrets(savedSecrets);
+      discoveredSecretsRef.current = savedSecrets;
       teleportTargetRef.current = savedProgress.playerPos
         ? [...savedProgress.playerPos]
         : [...PLAYER_SPAWN];
@@ -1815,6 +1897,8 @@ export default function App() {
     setOwnedAccessories(['none']);
     setOwnedVehicles(['foot']);
     setDailyQuests(createFreshDailyQuests());
+    setDiscoveredSecrets([]);
+    discoveredSecretsRef.current = [];
     setFoodBuffUntil(0);
     setTrackRace({ active: false, checkpointIdx: 0, startedAt: 0, elapsedSec: 0 });
     setRewardsModalTab(null);
@@ -2252,8 +2336,16 @@ export default function App() {
     <main
       className={`relative w-full h-full overflow-hidden select-none ${
         isActiveGameplay ? 'touch-game-lock' : ''
+      } ${
+        inAppWebView || showTouchControls || settings.quality === 'low'
+          ? 'no-canvas-blur'
+          : ''
       }`}
     >
+      {inAppWebView && !webViewBannerDismissed && !photoMode && (
+        <WebViewSmoothBanner onDismiss={() => setWebViewBannerDismissed(true)} />
+      )}
+
       <CampusScene
         gamePhase={gamePhase}
         settings={settings}
@@ -2308,6 +2400,7 @@ export default function App() {
         trackRaceActive={trackRace.active}
         trackCheckpointIdx={trackRace.checkpointIdx}
         onReachTrackCheckpoint={handleReachTrackCheckpoint}
+        onDiscoverCouple={handleDiscoverCouple}
       />
 
       {gamePhase === 'start' && (

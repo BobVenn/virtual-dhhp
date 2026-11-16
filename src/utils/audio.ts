@@ -261,3 +261,307 @@ export function playGoalWhistleAndCheer(enabled: boolean): void {
   });
 }
 
+export function playSurprisePop(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  [587.33, 880].forEach((freq, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const t = now + idx * 0.075;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq * 0.85, t);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.18, t + 0.07);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.06, t + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.24);
+  });
+}
+
+export type AmbientZone = 'outdoor' | 'indoor' | 'stadium';
+
+interface AmbientNodes {
+  masterGain: GainNode;
+  breezeGain: GainNode;
+  breezeFilter: BiquadFilterNode;
+  breezeSource: AudioBufferSourceNode;
+  musicBusFilter: BiquadFilterNode;
+  musicBusGain: GainNode;
+}
+
+let ambientNodes: AmbientNodes | null = null;
+let ambientTimerId: number | null = null;
+let ambientStep = 0;
+let ambientState: {
+  enabled: boolean;
+  active: boolean;
+  zone: AmbientZone;
+} = {
+  enabled: true,
+  active: false,
+  zone: 'outdoor',
+};
+let visibilityBound = false;
+
+// Warm Lo-fi campus progression: Cmaj9 -> Am9 -> Fmaj9 -> G13
+const LOFI_CHORDS: number[][] = [
+  [261.63, 329.63, 392.0, 493.88, 587.33],
+  [220.0, 261.63, 329.63, 392.0, 493.88],
+  [174.61, 220.0, 261.63, 329.63, 392.0],
+  [196.0, 246.94, 293.66, 349.23, 440.0],
+];
+
+const LOFI_MELODY_POOL: number[] = [
+  523.25, 587.33, 659.25, 783.99, 880.0, 659.25, 587.33, 523.25,
+];
+
+function createSeamlessBreezeBuffer(ctx: AudioContext): AudioBuffer {
+  const sampleRate = ctx.sampleRate;
+  const durationSec = 3.0;
+  const length = Math.floor(sampleRate * durationSec);
+  const buffer = ctx.createBuffer(1, length, sampleRate);
+  const data = buffer.getChannelData(0);
+
+  // Smooth brown/pink filtered noise with cosine crossfade at seam
+  let lastOut = 0;
+  const raw = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const white = Math.random() * 2 - 1;
+    lastOut = (lastOut + 0.035 * white) / 1.035;
+    raw[i] = lastOut * 2.6;
+  }
+
+  const fadeSamples = Math.floor(sampleRate * 0.25);
+  for (let i = 0; i < length; i++) {
+    let sample = raw[i];
+    if (i < fadeSamples) {
+      const t = i / fadeSamples;
+      const w = 0.5 - 0.5 * Math.cos(Math.PI * t);
+      sample = raw[i] * w + raw[length - fadeSamples + i] * (1 - w);
+    }
+    data[i] = Math.max(-0.95, Math.min(0.95, sample));
+  }
+  return buffer;
+}
+
+function ensureAmbientNodes(ctx: AudioContext): AmbientNodes {
+  if (ambientNodes) return ambientNodes;
+
+  const masterGain = ctx.createGain();
+  masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  masterGain.connect(ctx.destination);
+
+  const breezeFilter = ctx.createBiquadFilter();
+  breezeFilter.type = 'lowpass';
+  breezeFilter.frequency.setValueAtTime(380, ctx.currentTime);
+  breezeFilter.Q.setValueAtTime(0.7, ctx.currentTime);
+
+  const breezeGain = ctx.createGain();
+  breezeGain.gain.setValueAtTime(0.022, ctx.currentTime);
+
+  const breezeSource = ctx.createBufferSource();
+  breezeSource.buffer = createSeamlessBreezeBuffer(ctx);
+  breezeSource.loop = true;
+  breezeSource.connect(breezeFilter);
+  breezeFilter.connect(breezeGain);
+  breezeGain.connect(masterGain);
+  breezeSource.start();
+
+  const musicBusFilter = ctx.createBiquadFilter();
+  musicBusFilter.type = 'lowpass';
+  musicBusFilter.frequency.setValueAtTime(1150, ctx.currentTime);
+  musicBusFilter.Q.setValueAtTime(0.6, ctx.currentTime);
+
+  const musicBusGain = ctx.createGain();
+  musicBusGain.gain.setValueAtTime(0.85, ctx.currentTime);
+  musicBusFilter.connect(musicBusGain);
+  musicBusGain.connect(masterGain);
+
+  ambientNodes = {
+    masterGain,
+    breezeGain,
+    breezeFilter,
+    breezeSource,
+    musicBusFilter,
+    musicBusGain,
+  };
+  return ambientNodes;
+}
+
+function scheduleBirdChirp(ctx: AudioContext, dest: AudioNode, startAt: number) {
+  const chirpCount = Math.random() > 0.45 ? 2 : 3;
+  const baseFreq = 2350 + Math.random() * 680;
+
+  for (let i = 0; i < chirpCount; i++) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const t = startAt + i * (0.11 + Math.random() * 0.04);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseFreq, t);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.28, t + 0.045);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.94, t + 0.09);
+
+    gain.gain.setValueAtTime(0.0005, t);
+    gain.gain.linearRampToValueAtTime(0.011, t + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.095);
+
+    osc.connect(gain);
+    gain.connect(dest);
+    osc.start(t);
+    osc.stop(t + 0.105);
+  }
+}
+
+function runAmbientMusicalTick() {
+  if (
+    !ambientState.enabled ||
+    !ambientState.active ||
+    (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+  ) {
+    return;
+  }
+
+  const ctx = audioCtx;
+  if (!ctx || ctx.state !== 'running' || !ambientNodes) return;
+
+  const now = ctx.currentTime;
+  const step = ambientStep++;
+  const zone = ambientState.zone;
+
+  // Play warm Rhodes-style Lo-fi chord every 2 ticks (~4.4s)
+  if (step % 2 === 0) {
+    const chord = LOFI_CHORDS[Math.floor(step / 2) % LOFI_CHORDS.length];
+    const noteGainPeak = zone === 'indoor' ? 0.013 : 0.017;
+
+    chord.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const strumOffset = idx * 0.045;
+      const t = now + strumOffset;
+      osc.type = idx === 0 ? 'triangle' : 'sine';
+      // Tiny tape-warmth detune
+      osc.detune.setValueAtTime((idx % 2 === 0 ? 1 : -1) * 3.5, t);
+      osc.frequency.setValueAtTime(freq, t);
+
+      gain.gain.setValueAtTime(0.0004, t);
+      gain.gain.linearRampToValueAtTime(
+        idx === 0 ? noteGainPeak * 1.15 : noteGainPeak,
+        t + 0.16
+      );
+      gain.gain.exponentialRampToValueAtTime(0.0006, t + 3.6);
+
+      osc.connect(gain);
+      gain.connect(ambientNodes!.musicBusFilter);
+      osc.start(t);
+      osc.stop(t + 3.7);
+    });
+  } else if (Math.random() < 0.72) {
+    // Gentle electric-piano bell note on off-ticks
+    const note =
+      LOFI_MELODY_POOL[(step + Math.floor(Math.random() * 3)) % LOFI_MELODY_POOL.length];
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const t = now + 0.18;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(note, t);
+
+    gain.gain.setValueAtTime(0.0004, t);
+    gain.gain.linearRampToValueAtTime(zone === 'indoor' ? 0.01 : 0.014, t + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0004, t + 1.55);
+
+    osc.connect(gain);
+    gain.connect(ambientNodes.musicBusFilter);
+    osc.start(t);
+    osc.stop(t + 1.6);
+  }
+
+  // Natural campus bird chirps outdoors / around stadium trees
+  if (zone !== 'indoor' && Math.random() < (zone === 'outdoor' ? 0.44 : 0.28)) {
+    scheduleBirdChirp(ctx, ambientNodes.masterGain, now + 0.35 + Math.random() * 0.8);
+  }
+}
+
+function syncAmbientEngine() {
+  const shouldPlay =
+    ambientState.enabled &&
+    ambientState.active &&
+    (typeof document === 'undefined' || document.visibilityState !== 'hidden');
+
+  if (!shouldPlay) {
+    if (ambientTimerId !== null && typeof window !== 'undefined') {
+      window.clearInterval(ambientTimerId);
+      ambientTimerId = null;
+    }
+    if (audioCtx && ambientNodes) {
+      const now = audioCtx.currentTime;
+      ambientNodes.masterGain.gain.cancelScheduledValues(now);
+      ambientNodes.masterGain.gain.setTargetAtTime(0.0001, now, 0.18);
+    }
+    return;
+  }
+
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const nodes = ensureAmbientNodes(ctx);
+  const now = ctx.currentTime;
+  const zone = ambientState.zone;
+
+  const targetBreezeFreq =
+    zone === 'indoor' ? 175 : zone === 'stadium' ? 470 : 395;
+  const targetBreezeGain =
+    zone === 'indoor' ? 0.009 : zone === 'stadium' ? 0.026 : 0.021;
+  const targetMusicCutoff = zone === 'indoor' ? 780 : 1220;
+
+  nodes.breezeFilter.frequency.setTargetAtTime(targetBreezeFreq, now, 0.45);
+  nodes.breezeGain.gain.setTargetAtTime(targetBreezeGain, now, 0.45);
+  nodes.musicBusFilter.frequency.setTargetAtTime(targetMusicCutoff, now, 0.45);
+
+  nodes.masterGain.gain.cancelScheduledValues(now);
+  nodes.masterGain.gain.setTargetAtTime(0.95, now, 0.35);
+
+  if (ambientTimerId === null && typeof window !== 'undefined') {
+    runAmbientMusicalTick();
+    ambientTimerId = window.setInterval(runAmbientMusicalTick, 2200);
+  }
+}
+
+export function resumeAudioOnGesture(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getCtx();
+  if (ctx && ctx.state === 'suspended') {
+    ctx
+      .resume()
+      .then(() => {
+        syncAmbientEngine();
+      })
+      .catch(() => {});
+  } else {
+    syncAmbientEngine();
+  }
+}
+
+export function updateAmbientAudio(
+  enabled: boolean,
+  active: boolean,
+  zone: AmbientZone
+): void {
+  ambientState = { enabled, active, zone };
+
+  if (!visibilityBound && typeof document !== 'undefined') {
+    visibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      syncAmbientEngine();
+    });
+  }
+
+  syncAmbientEngine();
+}
+
+

@@ -61,7 +61,7 @@ export function SettingsModal({
               Chất lượng đồ họa & Ánh sáng
             </div>
             <p className="text-xs text-slate-500 mb-2.5">
-              Thấp tắt đổ bóng cho máy yếu (mượt nhất); Trung bình bật bóng đổ tối ưu; Cao dùng độ nét cao và bóng đổ chi tiết.
+              Siêu mượt tối ưu chống lag cho điện thoại & Messenger/Facebook; Trung bình bật bóng đổ cân bằng; Cao dùng độ nét tối đa.
             </p>
             <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-stone-200/80">
               <button
@@ -72,7 +72,7 @@ export function SettingsModal({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Thấp · Mượt nhất
+                Thấp · Siêu mượt
               </button>
               <button
                 onClick={() => setQuality('high')}
@@ -180,7 +180,7 @@ export function SettingsModal({
 
             <label className="flex items-center justify-between gap-4 cursor-pointer">
               <span className="text-sm font-medium text-slate-800">
-                Âm thanh bước chân & thông báo
+                Âm thanh sân trường (Nhạc Lo-fi, gió, chim hót & hiệu ứng)
               </span>
               <input
                 type="checkbox"

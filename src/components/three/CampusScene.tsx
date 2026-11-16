@@ -22,9 +22,10 @@ import {
   VehicleType,
   WorldInteractable,
 } from '../../types/campus';
-import { isMobileGpuDevice } from '../../utils/mobile';
+import { isInAppWebView, isMobileGpuDevice } from '../../utils/mobile';
 import { configureRendererAnisotropy } from '../../utils/textures';
 import { CampusBuildings } from './CampusBuildings';
+import { CampusDatingCouples } from './CampusDatingCouples';
 import { CampusFoliage } from './CampusFoliage';
 import { CampusNpcs } from './CampusNpcs';
 import { CampusTerrain } from './CampusTerrain';
@@ -87,6 +88,7 @@ interface CampusSceneProps {
   trackRaceActive?: boolean;
   trackCheckpointIdx?: number;
   onReachTrackCheckpoint?: (nextIdx: number) => void;
+  onDiscoverCouple?: (coupleId: string, label: string) => void;
 }
 
 interface WebGLProbeResult {
@@ -331,37 +333,45 @@ function AdaptivePixelRatio({
   quality,
   isSoftwareGl,
   isMobileDevice,
+  isWebView,
 }: {
   quality: QualityPreset;
   isSoftwareGl: boolean;
   isMobileDevice: boolean;
+  isWebView: boolean;
 }) {
   const { gl, camera } = useThree();
   const accumRef = useRef({ frames: 0, time: 0 });
   const scaleRef = useRef(1.0);
 
   const maxDpr = useMemo(() => {
-    if (isSoftwareGl || quality === 'low') return 1;
+    if (isSoftwareGl) return 1;
+    if (isWebView) {
+      return quality === 'low' ? 0.9 : Math.min(window.devicePixelRatio || 1, 1.15);
+    }
+    if (quality === 'low') {
+      return isMobileDevice ? Math.min(window.devicePixelRatio || 1, 1.0) : 1;
+    }
     if (isMobileDevice) {
-      return Math.min(window.devicePixelRatio || 1, 1.5);
+      return Math.min(window.devicePixelRatio || 1, 1.35);
     }
     const device = Math.min(window.devicePixelRatio || 1, 1.85);
     return quality === 'ultra' ? device : Math.min(1.4, device);
-  }, [isMobileDevice, isSoftwareGl, quality]);
+  }, [isMobileDevice, isSoftwareGl, isWebView, quality]);
 
   useEffect(() => {
     scaleRef.current = 1.0;
-    gl.setPixelRatio(
-      isMobileDevice ? Math.min(window.devicePixelRatio || 1, 1.5, maxDpr) : maxDpr
-    );
-  }, [gl, isMobileDevice, maxDpr]);
+    gl.setPixelRatio(maxDpr);
+  }, [gl, maxDpr]);
 
   useEffect(() => {
     const persp = camera as THREE.PerspectiveCamera;
-    const targetFar = isMobileDevice
-      ? 265
+    const targetFar = isWebView
+      ? 220
+      : isMobileDevice
+      ? 255
       : quality === 'low'
-      ? 340
+      ? 330
       : quality === 'high'
       ? 450
       : 540;
@@ -369,25 +379,26 @@ function AdaptivePixelRatio({
       persp.far = targetFar;
       persp.updateProjectionMatrix();
     }
-  }, [camera, isMobileDevice, quality]);
+  }, [camera, isMobileDevice, isWebView, quality]);
 
   useFrame((_, rawDelta) => {
-    if (isSoftwareGl || quality === 'low') return;
+    if (isSoftwareGl) return;
+    if (quality === 'low' && !isMobileDevice && !isWebView) return;
     const acc = accumRef.current;
     acc.frames += 1;
     acc.time += rawDelta;
 
-    if (acc.frames >= 32) {
+    if (acc.frames >= 30) {
       const avgFps = acc.frames / Math.max(0.001, acc.time);
       acc.frames = 0;
       acc.time = 0;
-      const floorDpr = isMobileDevice ? 0.85 : 1.0;
+      const floorDpr = isWebView ? 0.72 : isMobileDevice ? 0.8 : 1.0;
 
-      if (avgFps < 29 && scaleRef.current > 0.72) {
-        scaleRef.current = Math.max(0.72, scaleRef.current - 0.14);
+      if (avgFps < 32 && scaleRef.current > 0.72) {
+        scaleRef.current = Math.max(0.72, scaleRef.current - 0.12);
         gl.setPixelRatio(Math.max(floorDpr, maxDpr * scaleRef.current));
-      } else if (avgFps > 54 && scaleRef.current < 1.0) {
-        scaleRef.current = Math.min(1.0, scaleRef.current + 0.08);
+      } else if (avgFps > 55 && scaleRef.current < 1.0) {
+        scaleRef.current = Math.min(1.0, scaleRef.current + 0.06);
         gl.setPixelRatio(Math.max(floorDpr, maxDpr * scaleRef.current));
       }
     }
@@ -464,6 +475,7 @@ export function CampusScene({
   trackRaceActive = false,
   trackCheckpointIdx = 0,
   onReachTrackCheckpoint,
+  onDiscoverCouple,
 }: CampusSceneProps) {
   const isSprintingRef = useMemo(() => ({ current: false }), []);
   const moveIntentRef = useRef({ moving: false, isBackwardOnly: false });
@@ -478,27 +490,38 @@ export function CampusScene({
   const [retryCount, setRetryCount] = useState(0);
 
   const isMobileDevice = useMemo(() => isMobileGpuDevice(), []);
+  const isWebView = useMemo(() => isInAppWebView(), []);
   const isSoftwareGl = probe.isSoftwareGl;
   const effectiveQuality: QualityPreset = safeMode ? 'low' : settings.quality;
   const enableShadows =
-    !isMobileDevice && !isSoftwareGl && !safeMode && effectiveQuality !== 'low';
+    !isMobileDevice &&
+    !isWebView &&
+    !isSoftwareGl &&
+    !safeMode &&
+    effectiveQuality !== 'low';
   const mobileCap =
-    typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1.5;
-  const dpr: [number, number] =
-    isSoftwareGl || safeMode || effectiveQuality === 'low'
-      ? [1, 1]
-      : isMobileDevice
-      ? [1, mobileCap]
-      : effectiveQuality === 'high'
-      ? [1, 1.4]
-      : [1, 1.85];
-  const fogRange: [number, number] = isMobileDevice
-    ? [135, 280]
+    typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.35) : 1.35;
+  const dpr: [number, number] = isWebView
+    ? effectiveQuality === 'low'
+      ? [0.75, 0.9]
+      : [0.85, 1.15]
+    : isSoftwareGl || safeMode || effectiveQuality === 'low'
+    ? [1, 1]
+    : isMobileDevice
+    ? [0.85, mobileCap]
+    : effectiveQuality === 'high'
+    ? [1, 1.4]
+    : [1, 1.85];
+  const fogRange: [number, number] = isWebView
+    ? [105, 215]
+    : isMobileDevice
+    ? [130, 260]
     : effectiveQuality === 'low'
-    ? [160, 340]
+    ? [160, 330]
     : effectiveQuality === 'high'
     ? [195, 450]
     : [230, 540];
+  const useLightSky = effectiveQuality === 'low' && (isMobileDevice || isWebView);
 
   const handleRetryWebGL = (useSafeMode: boolean) => {
     setSafeMode(useSafeMode);
@@ -584,20 +607,23 @@ export function CampusScene({
         <color attach="background" args={['#cfe1f0']} />
         <fog attach="fog" args={['#d8e7f4', fogRange[0], fogRange[1]]} />
 
-        <Sky
-          distance={4500}
-          sunPosition={[100, 150, 80]}
-          turbidity={4.0}
-          rayleigh={1.1}
-          mieCoefficient={0.0045}
-          mieDirectionalG={0.82}
-        />
+        {!useLightSky && (
+          <Sky
+            distance={4500}
+            sunPosition={[100, 150, 80]}
+            turbidity={4.0}
+            rayleigh={1.1}
+            mieCoefficient={0.0045}
+            mieDirectionalG={0.82}
+          />
+        )}
 
           <EnvironmentLightRig quality={effectiveQuality} />
           <AdaptivePixelRatio
             quality={effectiveQuality}
             isSoftwareGl={isSoftwareGl}
             isMobileDevice={isMobileDevice}
+            isWebView={isWebView}
           />
           <SceneShadowSynchronizer
             enableShadows={enableShadows}
@@ -643,6 +669,11 @@ export function CampusScene({
             isFlying={isFlying}
             playerPosRef={playerPosRef}
             nearbyNpcId={nearbyNpcId}
+          />
+          <CampusDatingCouples
+            quality={effectiveQuality}
+            playerPosRef={playerPosRef}
+            onDiscoverCouple={onDiscoverCouple}
           />
           <GuestbookHotspots nearbyHotspotId={nearbyGuestbookId} />
           <StadiumFootball

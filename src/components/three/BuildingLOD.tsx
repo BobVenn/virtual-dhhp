@@ -2,11 +2,12 @@ import { MutableRefObject, ReactNode, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GamePhase, QualityPreset } from '../../types/campus';
-import { isMobileGpuDevice } from '../../utils/mobile';
+import { isInAppWebView, isMobileGpuDevice } from '../../utils/mobile';
 
 export type DetailLevel = 'high' | 'medium' | 'low';
 
 const IS_MOBILE_GPU = isMobileGpuDevice();
+const IS_WEBVIEW = isInAppWebView();
 
 interface BuildingLODProps {
   center: [number, number];
@@ -17,6 +18,11 @@ interface BuildingLODProps {
 }
 
 function getThresholds(quality: QualityPreset): [number, number] {
+  if (IS_WEBVIEW) {
+    if (quality === 'low') return [22, 44];
+    if (quality === 'high') return [34, 66];
+    return [46, 86];
+  }
   if (IS_MOBILE_GPU) {
     if (quality === 'low') return [28, 56];
     if (quality === 'high') return [44, 82];
@@ -85,7 +91,11 @@ export function useNearBuilding(
   gamePhase: GamePhase,
   playerPosRef: MutableRefObject<THREE.Vector3>
 ): boolean {
-  const effectiveMaxDist = IS_MOBILE_GPU ? Math.min(maxDistance, 22) : maxDistance;
+  const effectiveMaxDist = IS_WEBVIEW
+    ? Math.min(maxDistance, 17)
+    : IS_MOBILE_GPU
+    ? Math.min(maxDistance, 22)
+    : maxDistance;
   const [isNear, setIsNear] = useState<boolean>(() => {
     if (gamePhase === 'start') return false;
     return (

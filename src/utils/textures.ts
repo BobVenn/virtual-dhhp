@@ -100,10 +100,9 @@ export function getPBRAsphaltMaps(quality: QualityPreset): PBRMapSet {
   const cached = mapSetCache.get(key);
   if (cached) return cached;
 
+  const isLow = quality === 'low';
   const size = getResForQuality(quality, true);
   const [cColor, ctxC] = makeCanvas(size, size);
-  const [cBump, ctxB] = makeCanvas(size, size);
-  const [cRough, ctxR] = makeCanvas(size, size);
 
   const grain = createNoiseTile(101, [74, 80, 88], 30);
   const pat = ctxC.createPattern(grain, 'repeat')!;
@@ -112,7 +111,7 @@ export function getPBRAsphaltMaps(quality: QualityPreset): PBRMapSet {
 
   // Subtle asphalt aggregate speckles & wear streaks
   const rand = seededRand(202);
-  const count = quality === 'low' ? 1200 : quality === 'high' ? 4500 : 8000;
+  const count = isLow ? 900 : quality === 'high' ? 4500 : 8000;
   for (let i = 0; i < count; i++) {
     const x = rand() * size;
     const y = rand() * size;
@@ -132,18 +131,27 @@ export function getPBRAsphaltMaps(quality: QualityPreset): PBRMapSet {
   ctxC.fillStyle = wear;
   ctxC.fillRect(0, 0, size, size);
 
-  const bumpTile = createNoiseTile(103, [128, 128, 128], 65);
-  ctxB.fillStyle = ctxB.createPattern(bumpTile, 'repeat')!;
-  ctxB.fillRect(0, 0, size, size);
+  let bumpMap: THREE.CanvasTexture | undefined;
+  let roughnessMap: THREE.CanvasTexture | undefined;
+  if (!isLow) {
+    const [cBump, ctxB] = makeCanvas(size, size);
+    const [cRough, ctxR] = makeCanvas(size, size);
+    const bumpTile = createNoiseTile(103, [128, 128, 128], 65);
+    ctxB.fillStyle = ctxB.createPattern(bumpTile, 'repeat')!;
+    ctxB.fillRect(0, 0, size, size);
 
-  const roughTile = createNoiseTile(104, [218, 218, 218], 24);
-  ctxR.fillStyle = ctxR.createPattern(roughTile, 'repeat')!;
-  ctxR.fillRect(0, 0, size, size);
+    const roughTile = createNoiseTile(104, [218, 218, 218], 24);
+    ctxR.fillStyle = ctxR.createPattern(roughTile, 'repeat')!;
+    ctxR.fillRect(0, 0, size, size);
+
+    bumpMap = finalizeTexture(cBump, false, quality, 4, 24);
+    roughnessMap = finalizeTexture(cRough, false, quality, 4, 24);
+  }
 
   const set: PBRMapSet = {
     map: finalizeTexture(cColor, true, quality, 4, 24),
-    bumpMap: finalizeTexture(cBump, false, quality, 4, 24),
-    roughnessMap: finalizeTexture(cRough, false, quality, 4, 24),
+    bumpMap,
+    roughnessMap,
   };
   mapSetCache.set(key, set);
   return set;
@@ -154,19 +162,22 @@ export function getPBRPavingMaps(quality: QualityPreset): PBRMapSet {
   const cached = mapSetCache.get(key);
   if (cached) return cached;
 
+  const isLow = quality === 'low';
   const size = getResForQuality(quality, true);
   const [cColor, ctxC] = makeCanvas(size, size);
-  const [cBump, ctxB] = makeCanvas(size, size);
-  const [cRough, ctxR] = makeCanvas(size, size);
+  const pairB = isLow ? null : makeCanvas(size, size);
+  const pairR = isLow ? null : makeCanvas(size, size);
 
   const tileNoise = createNoiseTile(301, [196, 189, 176], 18);
   ctxC.fillStyle = ctxC.createPattern(tileNoise, 'repeat')!;
   ctxC.fillRect(0, 0, size, size);
 
-  ctxB.fillStyle = '#c8c8c8';
-  ctxB.fillRect(0, 0, size, size);
-  ctxR.fillStyle = '#d8d8d8';
-  ctxR.fillRect(0, 0, size, size);
+  if (pairB && pairR) {
+    pairB[1].fillStyle = '#c8c8c8';
+    pairB[1].fillRect(0, 0, size, size);
+    pairR[1].fillStyle = '#d8d8d8';
+    pairR[1].fillRect(0, 0, size, size);
+  }
 
   const grid = 8;
   const cell = size / grid;
@@ -184,20 +195,22 @@ export function getPBRPavingMaps(quality: QualityPreset): PBRMapSet {
       ctxC.lineWidth = Math.max(2, size / 256);
       ctxC.strokeRect(x, y, cell, cell);
 
-      ctxB.strokeStyle = '#383838';
-      ctxB.lineWidth = Math.max(2, size / 220);
-      ctxB.strokeRect(x, y, cell, cell);
-
       const rVal = 195 + Math.floor(rand() * 35);
-      ctxR.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
-      ctxR.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+      if (pairB && pairR) {
+        pairB[1].strokeStyle = '#383838';
+        pairB[1].lineWidth = Math.max(2, size / 220);
+        pairB[1].strokeRect(x, y, cell, cell);
+
+        pairR[1].fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+        pairR[1].fillRect(x + 2, y + 2, cell - 4, cell - 4);
+      }
     }
   }
 
   const set: PBRMapSet = {
     map: finalizeTexture(cColor, true, quality, 6, 6),
-    bumpMap: finalizeTexture(cBump, false, quality, 6, 6),
-    roughnessMap: finalizeTexture(cRough, false, quality, 6, 6),
+    bumpMap: pairB ? finalizeTexture(pairB[0], false, quality, 6, 6) : undefined,
+    roughnessMap: pairR ? finalizeTexture(pairR[0], false, quality, 6, 6) : undefined,
   };
   mapSetCache.set(key, set);
   return set;
@@ -208,9 +221,9 @@ export function getPBRLawnMaps(quality: QualityPreset): PBRMapSet {
   const cached = mapSetCache.get(key);
   if (cached) return cached;
 
+  const isLow = quality === 'low';
   const size = getResForQuality(quality, false);
   const [cColor, ctxC] = makeCanvas(size, size);
-  const [cBump, ctxB] = makeCanvas(size, size);
 
   const baseNoise = createNoiseTile(401, [79, 114, 58], 24);
   ctxC.fillStyle = ctxC.createPattern(baseNoise, 'repeat')!;
@@ -218,7 +231,7 @@ export function getPBRLawnMaps(quality: QualityPreset): PBRMapSet {
 
   // Organic dry/lush botanical variation (natural Vietnamese campus grass, avoiding cartoon neon green)
   const rand = seededRand(405);
-  const patches = quality === 'low' ? 180 : 600;
+  const patches = isLow ? 160 : 600;
   for (let i = 0; i < patches; i++) {
     const x = rand() * size;
     const y = rand() * size;
@@ -235,7 +248,7 @@ export function getPBRLawnMaps(quality: QualityPreset): PBRMapSet {
   }
 
   // Fine blade strokes
-  const blades = quality === 'low' ? 900 : 3600;
+  const blades = isLow ? 750 : 3600;
   ctxC.lineWidth = Math.max(1, size / 512);
   for (let i = 0; i < blades; i++) {
     const x = rand() * size;
@@ -249,13 +262,18 @@ export function getPBRLawnMaps(quality: QualityPreset): PBRMapSet {
     ctxC.stroke();
   }
 
-  const bumpTile = createNoiseTile(409, [128, 128, 128], 70);
-  ctxB.fillStyle = ctxB.createPattern(bumpTile, 'repeat')!;
-  ctxB.fillRect(0, 0, size, size);
+  let bumpMap: THREE.CanvasTexture | undefined;
+  if (!isLow) {
+    const [cBump, ctxB] = makeCanvas(size, size);
+    const bumpTile = createNoiseTile(409, [128, 128, 128], 70);
+    ctxB.fillStyle = ctxB.createPattern(bumpTile, 'repeat')!;
+    ctxB.fillRect(0, 0, size, size);
+    bumpMap = finalizeTexture(cBump, false, quality, 38, 48);
+  }
 
   const set: PBRMapSet = {
     map: finalizeTexture(cColor, true, quality, 38, 48),
-    bumpMap: finalizeTexture(cBump, false, quality, 38, 48),
+    bumpMap,
   };
   mapSetCache.set(key, set);
   return set;
@@ -266,10 +284,11 @@ export function getPBRRoofTileMaps(quality: QualityPreset, tintHex: string): PBR
   const cached = mapSetCache.get(key);
   if (cached) return cached;
 
+  const isLow = quality === 'low';
   const size = getResForQuality(quality, true);
   const [cColor, ctxC] = makeCanvas(size, size);
-  const [cBump, ctxB] = makeCanvas(size, size);
-  const [cRough, ctxR] = makeCanvas(size, size);
+  const pairB = isLow ? null : makeCanvas(size, size);
+  const pairR = isLow ? null : makeCanvas(size, size);
 
   const col = new THREE.Color(tintHex);
   const rBase = Math.round(col.r * 255);
@@ -280,10 +299,12 @@ export function getPBRRoofTileMaps(quality: QualityPreset, tintHex: string): PBR
   ctxC.fillStyle = ctxC.createPattern(grain, 'repeat')!;
   ctxC.fillRect(0, 0, size, size);
 
-  ctxB.fillStyle = '#909090';
-  ctxB.fillRect(0, 0, size, size);
-  ctxR.fillStyle = '#a0a0a0';
-  ctxR.fillRect(0, 0, size, size);
+  if (pairB && pairR) {
+    pairB[1].fillStyle = '#909090';
+    pairB[1].fillRect(0, 0, size, size);
+    pairR[1].fillStyle = '#a0a0a0';
+    pairR[1].fillRect(0, 0, size, size);
+  }
 
   const rows = 16;
   const cols = 20;
@@ -302,12 +323,14 @@ export function getPBRRoofTileMaps(quality: QualityPreset, tintHex: string): PBR
     ctxC.fillStyle = grad;
     ctxC.fillRect(0, y, size, rowH);
 
-    const bGrad = ctxB.createLinearGradient(0, y, 0, y + rowH);
-    bGrad.addColorStop(0, '#303030');
-    bGrad.addColorStop(0.25, '#d8d8d8');
-    bGrad.addColorStop(1, '#707070');
-    ctxB.fillStyle = bGrad;
-    ctxB.fillRect(0, y, size, rowH);
+    if (pairB) {
+      const bGrad = pairB[1].createLinearGradient(0, y, 0, y + rowH);
+      bGrad.addColorStop(0, '#303030');
+      bGrad.addColorStop(0.25, '#d8d8d8');
+      bGrad.addColorStop(1, '#707070');
+      pairB[1].fillStyle = bGrad;
+      pairB[1].fillRect(0, y, size, rowH);
+    }
 
     for (let c = 0; c < cols; c++) {
       const x = c * colW;
@@ -323,21 +346,23 @@ export function getPBRRoofTileMaps(quality: QualityPreset, tintHex: string): PBR
       ctxC.fillStyle = 'rgba(0,0,0,0.18)';
       ctxC.fillRect(x, y, Math.max(1.5, colW * 0.08), rowH);
 
-      ctxB.fillStyle = '#efefef';
-      ctxB.fillRect(x + colW * 0.35, y, colW * 0.3, rowH);
-      ctxB.fillStyle = '#404040';
-      ctxB.fillRect(x, y, Math.max(1.5, colW * 0.1), rowH);
-
       const rough = 125 + Math.floor(rand() * 55);
-      ctxR.fillStyle = `rgb(${rough},${rough},${rough})`;
-      ctxR.fillRect(x, y, colW, rowH);
+      if (pairB && pairR) {
+        pairB[1].fillStyle = '#efefef';
+        pairB[1].fillRect(x + colW * 0.35, y, colW * 0.3, rowH);
+        pairB[1].fillStyle = '#404040';
+        pairB[1].fillRect(x, y, Math.max(1.5, colW * 0.1), rowH);
+
+        pairR[1].fillStyle = `rgb(${rough},${rough},${rough})`;
+        pairR[1].fillRect(x, y, colW, rowH);
+      }
     }
   }
 
   const set: PBRMapSet = {
     map: finalizeTexture(cColor, true, quality, 3, 2),
-    bumpMap: finalizeTexture(cBump, false, quality, 3, 2),
-    roughnessMap: finalizeTexture(cRough, false, quality, 3, 2),
+    bumpMap: pairB ? finalizeTexture(pairB[0], false, quality, 3, 2) : undefined,
+    roughnessMap: pairR ? finalizeTexture(pairR[0], false, quality, 3, 2) : undefined,
   };
   mapSetCache.set(key, set);
   return set;
@@ -348,9 +373,9 @@ export function getPBRStuccoMaps(quality: QualityPreset, tintHex: string): PBRMa
   const cached = mapSetCache.get(key);
   if (cached) return cached;
 
+  const isLow = quality === 'low';
   const size = getResForQuality(quality, false);
   const [cColor, ctxC] = makeCanvas(size, size);
-  const [cBump, ctxB] = makeCanvas(size, size);
 
   const col = new THREE.Color(tintHex);
   const baseRgb: [number, number, number] = [
@@ -374,13 +399,18 @@ export function getPBRStuccoMaps(quality: QualityPreset, tintHex: string): PBRMa
     ctxC.stroke();
   }
 
-  const bTile = createNoiseTile(602, [128, 128, 128], 32);
-  ctxB.fillStyle = ctxB.createPattern(bTile, 'repeat')!;
-  ctxB.fillRect(0, 0, size, size);
+  let bumpMap: THREE.CanvasTexture | undefined;
+  if (!isLow) {
+    const [cBump, ctxB] = makeCanvas(size, size);
+    const bTile = createNoiseTile(602, [128, 128, 128], 32);
+    ctxB.fillStyle = ctxB.createPattern(bTile, 'repeat')!;
+    ctxB.fillRect(0, 0, size, size);
+    bumpMap = finalizeTexture(cBump, false, quality, 2, 2);
+  }
 
   const set: PBRMapSet = {
     map: finalizeTexture(cColor, true, quality, 2, 2),
-    bumpMap: finalizeTexture(cBump, false, quality, 2, 2),
+    bumpMap,
   };
   mapSetCache.set(key, set);
   return set;
@@ -391,14 +421,17 @@ export function getPBRBrickMaps(quality: QualityPreset): PBRMapSet {
   const cached = mapSetCache.get(key);
   if (cached) return cached;
 
+  const isLow = quality === 'low';
   const size = getResForQuality(quality, false);
   const [cColor, ctxC] = makeCanvas(size, size);
-  const [cBump, ctxB] = makeCanvas(size, size);
+  const pairB = isLow ? null : makeCanvas(size, size);
 
   ctxC.fillStyle = '#c8c0b4'; // mortar
   ctxC.fillRect(0, 0, size, size);
-  ctxB.fillStyle = '#404040';
-  ctxB.fillRect(0, 0, size, size);
+  if (pairB) {
+    pairB[1].fillStyle = '#404040';
+    pairB[1].fillRect(0, 0, size, size);
+  }
 
   const rows = 16;
   const cols = 8;
@@ -416,14 +449,16 @@ export function getPBRBrickMaps(quality: QualityPreset): PBRMapSet {
       ctxC.fillStyle = `rgb(${164 + v}, ${62 + Math.floor(v * 0.5)}, ${46 + Math.floor(v * 0.4)})`;
       ctxC.fillRect(x + mortar, y + mortar, colW - mortar * 2, rowH - mortar * 2);
 
-      ctxB.fillStyle = '#d2d2d2';
-      ctxB.fillRect(x + mortar, y + mortar, colW - mortar * 2, rowH - mortar * 2);
+      if (pairB) {
+        pairB[1].fillStyle = '#d2d2d2';
+        pairB[1].fillRect(x + mortar, y + mortar, colW - mortar * 2, rowH - mortar * 2);
+      }
     }
   }
 
   const set: PBRMapSet = {
     map: finalizeTexture(cColor, true, quality, 2, 3),
-    bumpMap: finalizeTexture(cBump, false, quality, 2, 3),
+    bumpMap: pairB ? finalizeTexture(pairB[0], false, quality, 2, 3) : undefined,
   };
   mapSetCache.set(key, set);
   return set;

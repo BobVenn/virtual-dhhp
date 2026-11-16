@@ -85,7 +85,10 @@ export function createNameplateTexture(params: {
   return texture;
 }
 
-export function createChatBubbleTexture(text: string): THREE.CanvasTexture {
+export function createChatBubbleTexture(
+  text: string,
+  borderColor = '#0284c7'
+): THREE.CanvasTexture {
   const width = 560;
   const height = 200;
   const canvas = document.createElement('canvas');
@@ -147,7 +150,7 @@ export function createChatBubbleTexture(text: string): THREE.CanvasTexture {
     // Crisp border
     drawRoundedRect(ctx, bubbleX, bubbleY, bubbleW, bubbleH, 22);
     ctx.lineWidth = 4;
-    ctx.strokeStyle = '#0284c7';
+    ctx.strokeStyle = borderColor;
     ctx.stroke();
 
     // Speech pointer triangle at bottom center
@@ -159,7 +162,7 @@ export function createChatBubbleTexture(text: string): THREE.CanvasTexture {
     ctx.fillStyle = '#fffdf9';
     ctx.fill();
     ctx.lineWidth = 3.5;
-    ctx.strokeStyle = '#0284c7';
+    ctx.strokeStyle = borderColor;
     ctx.stroke();
 
     // Cover top edge of triangle seam
