@@ -51,15 +51,12 @@ function drawCrispText(
   x: number,
   y: number,
   maxWidth: number,
-  strokeWidth = 6,
-  strokeColor = 'rgba(2, 6, 23, 0.55)'
+  shadowOffset = 3,
+  shadowColor = 'rgba(2, 6, 23, 0.42)'
 ) {
   ctx.save();
-  ctx.lineJoin = 'round';
-  ctx.miterLimit = 2;
-  ctx.lineWidth = strokeWidth;
-  ctx.strokeStyle = strokeColor;
-  ctx.strokeText(text, x, y, maxWidth);
+  ctx.fillStyle = shadowColor;
+  ctx.fillText(text, x + shadowOffset * 0.5, y + shadowOffset, maxWidth);
   ctx.restore();
   ctx.fillText(text, x, y, maxWidth);
 }
@@ -614,30 +611,14 @@ export function getPBRStuccoMaps(quality: QualityPreset, tintHex: string): PBRMa
     Math.round(col.b * 255),
   ];
 
-  // Crisp architectural sand-plaster grain with warm mineral depth
-  const tile = createNoiseTile(601, baseRgb, 18);
+  // Clean architectural sand-plaster finish (sharp edges, no muddy blur)
+  const tile = createNoiseTile(601, baseRgb, 6);
   ctxC.fillStyle = ctxC.createPattern(tile, 'repeat')!;
   ctxC.fillRect(0, 0, size, size);
 
-  const rand = seededRand(611);
-  const mottles = isLow ? 70 : 180;
-  for (let i = 0; i < mottles; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const rad = (size / 20) * (0.5 + rand() * 1.1);
-    const g = ctxC.createRadialGradient(x, y, 0, x, y, rad);
-    g.addColorStop(
-      0,
-      rand() > 0.45 ? 'rgba(56, 48, 38, 0.055)' : 'rgba(255, 255, 255, 0.055)'
-    );
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctxC.fillStyle = g;
-    ctxC.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-  }
-
-  // Fine architectural mortar reveal joints (crisp plaster block seams)
-  ctxC.strokeStyle = 'rgba(42, 36, 28, 0.11)';
-  ctxC.lineWidth = Math.max(1.5, size / 240);
+  // Crisp subtle architectural plaster panel reveal joints
+  ctxC.strokeStyle = 'rgba(42, 36, 28, 0.08)';
+  ctxC.lineWidth = Math.max(1.5, size / 256);
   for (let i = 1; i < 4; i++) {
     const p = (size / 4) * i;
     ctxC.beginPath();
@@ -649,11 +630,11 @@ export function getPBRStuccoMaps(quality: QualityPreset, tintHex: string): PBRMa
   let bumpMap: THREE.CanvasTexture | undefined;
   if (!isLow) {
     const [cBump, ctxB] = makeCanvas(size, size);
-    const bTile = createNoiseTile(602, [128, 128, 128], 46);
+    const bTile = createNoiseTile(602, [128, 128, 128], 18);
     ctxB.fillStyle = ctxB.createPattern(bTile, 'repeat')!;
     ctxB.fillRect(0, 0, size, size);
-    ctxB.strokeStyle = '#525252';
-    ctxB.lineWidth = Math.max(1.5, size / 240);
+    ctxB.strokeStyle = '#686868';
+    ctxB.lineWidth = Math.max(1.5, size / 256);
     for (let i = 1; i < 4; i++) {
       const p = (size / 4) * i;
       ctxB.beginPath();
@@ -908,7 +889,7 @@ export function getSignTexture(
 
   const w = 1024;
   const h = 256;
-  const [canvas, ctx, runScaled] = makeScaledSignCanvas(w, h, 1.0);
+  const [canvas, ctx, runScaled] = makeScaledSignCanvas(w, h, 1.5);
 
   const render = () =>
     runScaled(() => {
@@ -916,12 +897,12 @@ export function getSignTexture(
       ctx.fillStyle = bgColor;
       ctx.fillRect(0, 0, w, h);
 
-      // Subtle crisp architectural top/bottom bevel & inner frame
-      ctx.fillStyle = 'rgba(255,255,255,0.18)';
-      ctx.fillRect(0, 0, w, 6);
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.fillRect(0, h - 6, w, 6);
-      ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+      // Subtle architectural inner frame
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.fillRect(0, 0, w, 5);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.fillRect(0, h - 5, w, 5);
+      ctx.strokeStyle = 'rgba(255,255,255,0.34)';
       ctx.lineWidth = 4;
       ctx.strokeRect(10, 10, w - 20, h - 20);
 
@@ -929,14 +910,14 @@ export function getSignTexture(
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = subtext
-        ? '800 68px "Plus Jakarta Sans", "Segoe UI", sans-serif'
-        : '800 74px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-      drawCrispText(ctx, text, w / 2, subtext ? 96 : 128, w - 72, 7, 'rgba(2, 6, 23, 0.5)');
+        ? '800 66px "Plus Jakarta Sans", "Segoe UI", sans-serif'
+        : '800 72px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      drawCrispText(ctx, text, w / 2, subtext ? 96 : 128, w - 72, 3, 'rgba(2, 6, 23, 0.42)');
 
       if (subtext) {
-        ctx.font = '700 42px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-        ctx.fillStyle = '#f8fafc';
-        drawCrispText(ctx, subtext, w / 2, 186, w - 84, 5, 'rgba(2, 6, 23, 0.48)');
+        ctx.font = '700 40px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+        ctx.fillStyle = '#f1f5f9';
+        drawCrispText(ctx, subtext, w / 2, 186, w - 84, 2.5, 'rgba(2, 6, 23, 0.38)');
       }
     });
 
@@ -960,7 +941,7 @@ export function getBuildingBadgeTexture(
   const isWide = code.length > 4 || Boolean(sublabel);
   const w = isWide ? 1536 : 1024;
   const h = 512;
-  const scale = compact ? 0.75 : 1.0;
+  const scale = compact ? 1.0 : 1.25;
   const [canvas, ctx, runScaled] = makeScaledSignCanvas(w, h, scale);
 
   const render = () =>
@@ -973,16 +954,16 @@ export function getBuildingBadgeTexture(
 
       // Subtle top highlight & bottom bevel
       const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, 'rgba(255,255,255,0.10)');
+      grad.addColorStop(0, 'rgba(255,255,255,0.08)');
       grad.addColorStop(0.5, 'rgba(255,255,255,0)');
-      grad.addColorStop(1, 'rgba(0,0,0,0.18)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.16)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
       // Crisp inner white border frame (matching ĐHHP blue-and-white signage)
       const pad = 28;
-      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-      ctx.lineWidth = 14;
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.lineWidth = 12;
       ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
 
       ctx.fillStyle = textColor;
@@ -992,11 +973,11 @@ export function getBuildingBadgeTexture(
       if (sublabel) {
         const mainSize = code.length <= 4 ? 228 : 148;
         ctx.font = `800 ${mainSize}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
-        drawCrispText(ctx, code, w / 2, h * 0.4, w - 120, 10, 'rgba(2, 6, 23, 0.55)');
+        drawCrispText(ctx, code, w / 2, h * 0.4, w - 120, 4, 'rgba(2, 6, 23, 0.42)');
 
         ctx.font = '700 72px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-        ctx.fillStyle = '#fde68a';
-        drawCrispText(ctx, sublabel, w / 2, h * 0.77, w - 120, 7, 'rgba(2, 6, 23, 0.55)');
+        ctx.fillStyle = '#fde047';
+        drawCrispText(ctx, sublabel, w / 2, h * 0.77, w - 120, 3, 'rgba(2, 6, 23, 0.42)');
       } else {
         const mainSize =
           code.length <= 2
@@ -1009,7 +990,7 @@ export function getBuildingBadgeTexture(
             ? 168
             : 152;
         ctx.font = `800 ${mainSize}px "Plus Jakarta Sans", "Segoe UI", sans-serif`;
-        drawCrispText(ctx, code, w / 2, h / 2 + 8, w - 112, 10, 'rgba(2, 6, 23, 0.55)');
+        drawCrispText(ctx, code, w / 2, h / 2 + 8, w - 112, 4, 'rgba(2, 6, 23, 0.42)');
       }
     });
 
@@ -1216,56 +1197,57 @@ export function getGdqpPlaqueTexture(): THREE.CanvasTexture {
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx] = makeCanvas(1024, 512);
-  const render = () => {
-    const grad = ctx.createLinearGradient(0, 0, 1024, 512);
-    grad.addColorStop(0, '#5a1f1a');
-    grad.addColorStop(0.5, '#68241e');
-    grad.addColorStop(1, '#4c1814');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1024, 512);
+  const [canvas, ctx, runScaled] = makeScaledSignCanvas(1024, 512, 1.5);
+  const render = () =>
+    runScaled(() => {
+      const grad = ctx.createLinearGradient(0, 0, 1024, 512);
+      grad.addColorStop(0, '#5a1f1a');
+      grad.addColorStop(0.5, '#68241e');
+      grad.addColorStop(1, '#4c1814');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1024, 512);
 
-    ctx.strokeStyle = '#e5c158';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(14, 14, 996, 484);
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(14, 14, 996, 484);
 
-    ctx.fillStyle = '#fde68a';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#facc15';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
 
-    ctx.font = '800 44px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-    drawCrispText(ctx, 'TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 512, 86, 940, 5, 'rgba(20, 5, 5, 0.7)');
+      ctx.font = '800 44px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      drawCrispText(ctx, 'TRƯỜNG ĐẠI HỌC HẢI PHÒNG', 512, 86, 940, 3, 'rgba(20, 5, 5, 0.55)');
 
-    ctx.font = '800 54px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-    drawCrispText(ctx, 'TRUNG TÂM', 512, 166, 940, 6, 'rgba(20, 5, 5, 0.7)');
+      ctx.font = '800 54px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      drawCrispText(ctx, 'TRUNG TÂM', 512, 166, 940, 3, 'rgba(20, 5, 5, 0.55)');
 
-    ctx.font = '800 62px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-    ctx.fillStyle = '#fef08a';
-    drawCrispText(ctx, 'GIÁO DỤC QUỐC PHÒNG - AN NINH', 512, 260, 950, 7, 'rgba(20, 5, 5, 0.75)');
+      ctx.font = '800 60px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      ctx.fillStyle = '#fde047';
+      drawCrispText(ctx, 'GIÁO DỤC QUỐC PHÒNG - AN NINH', 512, 260, 950, 3.5, 'rgba(20, 5, 5, 0.6)');
 
-    ctx.fillStyle = '#fde68a';
-    ctx.font = '700 29px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-    drawCrispText(
-      ctx,
-      'ĐỊA CHỈ: 171 ĐƯỜNG PHAN ĐĂNG LƯU - KIẾN AN - HẢI PHÒNG',
-      512,
-      362,
-      940,
-      4,
-      'rgba(20, 5, 5, 0.65)'
-    );
+      ctx.fillStyle = '#fde68a';
+      ctx.font = '700 28px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      drawCrispText(
+        ctx,
+        'ĐỊA CHỈ: 171 ĐƯỜNG PHAN ĐĂNG LƯU - KIẾN AN - HẢI PHÒNG',
+        512,
+        362,
+        940,
+        2,
+        'rgba(20, 5, 5, 0.55)'
+      );
 
-    ctx.font = '700 27px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-    drawCrispText(
-      ctx,
-      'ĐIỆN THOẠI: 031 3.591721 · 069 813 263',
-      512,
-      424,
-      940,
-      4,
-      'rgba(20, 5, 5, 0.65)'
-    );
-  };
+      ctx.font = '700 26px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      drawCrispText(
+        ctx,
+        'ĐIỆN THOẠI: 031 3.591721 · 069 813 263',
+        512,
+        424,
+        940,
+        2,
+        'rgba(20, 5, 5, 0.55)'
+      );
+    });
 
   render();
   const tex = finalizeSignCanvasTexture(canvas, render);
@@ -1278,40 +1260,41 @@ export function getGdqpBannerTexture(): THREE.CanvasTexture {
   const existing = singleTexCache.get(key);
   if (existing) return existing;
 
-  const [canvas, ctx] = makeCanvas(1024, 256);
-  const render = () => {
-    ctx.fillStyle = '#c81e1e';
-    ctx.fillRect(0, 0, 1024, 256);
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(10, 10, 1004, 236);
+  const [canvas, ctx, runScaled] = makeScaledSignCanvas(1024, 256, 2.0);
+  const render = () =>
+    runScaled(() => {
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(0, 0, 1024, 256);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 7;
+      ctx.strokeRect(10, 10, 1004, 236);
 
-    ctx.fillStyle = '#fef08a';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 46px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-    drawCrispText(
-      ctx,
-      'NHIỆT LIỆT CHÀO MỪNG TÂN SINH VIÊN ĐHHP',
-      512,
-      88,
-      960,
-      6,
-      'rgba(69, 10, 10, 0.7)'
-    );
+      ctx.fillStyle = '#fde047';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '800 44px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      drawCrispText(
+        ctx,
+        'NHIỆT LIỆT CHÀO MỪNG TÂN SINH VIÊN ĐHHP',
+        512,
+        88,
+        960,
+        3,
+        'rgba(45, 6, 6, 0.55)'
+      );
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 40px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-    drawCrispText(
-      ctx,
-      'TRUNG TÂM GIÁO DỤC QUỐC PHÒNG - AN NINH',
-      512,
-      172,
-      960,
-      6,
-      'rgba(69, 10, 10, 0.7)'
-    );
-  };
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 38px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+      drawCrispText(
+        ctx,
+        'TRUNG TÂM GIÁO DỤC QUỐC PHÒNG - AN NINH',
+        512,
+        172,
+        960,
+        3,
+        'rgba(45, 6, 6, 0.55)'
+      );
+    });
 
   render();
   const tex = finalizeSignCanvasTexture(canvas, render);

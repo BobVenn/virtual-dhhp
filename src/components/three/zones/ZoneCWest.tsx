@@ -7,7 +7,7 @@ import {
   WORLD_PLINTH_H,
 } from '../../../data/inWorldBuildings';
 import { GamePhase, QualityPreset } from '../../../types/campus';
-import { getCampusMaterials } from '../../../utils/materials';
+import { getCampusMaterials, getSignMaterial } from '../../../utils/materials';
 import { getSignTexture } from '../../../utils/textures';
 import { BuildingLOD } from '../BuildingLOD';
 import { BuildingSign } from '../BuildingSign';
@@ -80,13 +80,11 @@ export function ZoneCWest({ quality, gamePhase, playerPosRef }: ZoneProps) {
               <mesh position={[0, 1.05, 0]} material={mats.glassTeal} castShadow={castShad}>
                 <boxGeometry args={[0.28, 1.25, 3.1]} />
               </mesh>
-              <mesh position={[0.16, 1.05, 0]} rotation={[0, Math.PI / 2, 0]}>
+              <mesh position={[0.16, 1.05, 0]} rotation={[0, Math.PI / 2, 0]} material={getSignMaterial(fitSignTex)}>
                 <planeGeometry args={[3.0, 1.15]} />
-                <meshBasicMaterial map={fitSignTex} toneMapped={false} />
               </mesh>
-              <mesh position={[-0.16, 1.05, 0]} rotation={[0, -Math.PI / 2, 0]}>
+              <mesh position={[-0.16, 1.05, 0]} rotation={[0, -Math.PI / 2, 0]} material={getSignMaterial(fitSignTex)}>
                 <planeGeometry args={[3.0, 1.15]} />
-                <meshBasicMaterial map={fitSignTex} toneMapped={false} />
               </mesh>
             </group>
 

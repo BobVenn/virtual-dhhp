@@ -208,8 +208,9 @@ export function ThirdPersonCamera({
   }, [gamePhase, photoMode]);
 
   useFrame((_, rawDelta) => {
-    const dt = Math.min(rawDelta, 0.05);
+    const dt = Math.min(rawDelta, 0.12);
     const perspCam = camera as THREE.PerspectiveCamera;
+    const now = performance.now();
 
     if (gamePhase === 'start') {
       armDistRef.current = distanceRef.current;
@@ -243,7 +244,6 @@ export function ThirdPersonCamera({
 
     if (gamePhase === 'playing') {
       const td = touchLookDeltaRef.current;
-      const now = performance.now();
       if (td.dx !== 0 || td.dy !== 0) {
         const sens = 0.0078 * settings.sensitivity;
         const ySign = settings.invertY ? -1 : 1;
@@ -283,13 +283,18 @@ export function ThirdPersonCamera({
     }
 
     const hint = cameraInteriorHintRef.current;
+    const isManualLooking =
+      isDraggingRef.current || now - lastManualLookMsRef.current < 160;
 
     _lookTarget.set(
       playerPosRef.current.x,
       playerPosRef.current.y + (hint.inClosedRoom ? 1.45 : 1.52),
       playerPosRef.current.z
     );
-    currentTargetRef.current.lerp(_lookTarget, 1 - Math.exp(-22 * dt));
+    currentTargetRef.current.lerp(
+      _lookTarget,
+      1 - Math.exp(-(isManualLooking ? 28 : 22) * dt)
+    );
 
     const dist =
       !isFlying && !photoMode && hint.inClosedRoom
@@ -383,11 +388,11 @@ export function ThirdPersonCamera({
       _clampedPos.copy(_desiredPos);
     }
 
-    const followRate = isOccluded ? 42 : 20;
+    const followRate = isOccluded ? 48 : isManualLooking ? 48 : 22;
     camera.position.lerp(_clampedPos, 1 - Math.exp(-followRate * dt));
 
-    // Final post-lerp guarantee: rapid mouse drags never slice camera chord through walls
-    if (!isFlying) {
+    // Final post-lerp guarantee: rapid mouse/touch drags never slice camera chord through walls
+    if (!isFlying && camera.position.distanceToSquared(_clampedPos) > 0.015) {
       const postLos = clampCameraLineOfSight(
         losOriginX,
         losOriginY,

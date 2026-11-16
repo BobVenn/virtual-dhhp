@@ -42,7 +42,9 @@ export function BuildingLOD({
 }: BuildingLODProps) {
   const [lod, setLod] = useState<DetailLevel>('high');
   const lastLodRef = useRef<DetailLevel>('high');
-  const frameSkipRef = useRef(0);
+  const frameSkipRef = useRef(
+    Math.abs(Math.round(center[0] * 7 + center[1] * 13)) % 6
+  );
 
   useFrame(() => {
     if (gamePhase === 'start') {
@@ -106,7 +108,9 @@ export function useNearBuilding(
     );
   });
   const lastRef = useRef(isNear);
-  const frameSkipRef = useRef(0);
+  const frameSkipRef = useRef(
+    Math.abs(Math.round(center[0] * 7 + center[1] * 13)) % 6
+  );
 
   useFrame(() => {
     if (gamePhase === 'start') {

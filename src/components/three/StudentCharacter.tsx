@@ -365,7 +365,7 @@ export function StudentCharacter({
   }, []);
 
   useFrame((_, rawDelta) => {
-    const dt = Math.min(rawDelta, 0.05);
+    const dt = Math.min(rawDelta, 0.14);
     if (interactCooldownRef.current > 0) {
       interactCooldownRef.current -= dt;
     }
@@ -462,9 +462,7 @@ export function StudentCharacter({
         sprinting = wantSprint;
         moving = rawMag > 0.05;
 
-        let nextX = playerPosRef.current.x;
-        let nextZ = playerPosRef.current.z;
-
+        let flySpeed = 0;
         if (moving) {
           const nx = inputX / rawMag;
           const nz = inputZ / rawMag;
@@ -475,9 +473,7 @@ export function StudentCharacter({
           moveX = nx * cosY + nz * sinY;
           moveZ = -nx * sinY + nz * cosY;
 
-          const flySpeed = (sprinting ? FLY_FAST_SPEED : FLY_SPEED) * analogScale;
-          nextX += moveX * flySpeed * dt;
-          nextZ += moveZ * flySpeed * dt;
+          flySpeed = (sprinting ? FLY_FAST_SPEED : FLY_SPEED) * analogScale;
 
           const targetFacing = Math.atan2(moveX, moveZ);
           let diff = targetFacing - facingYawRef.current;
@@ -488,23 +484,38 @@ export function StudentCharacter({
 
         const vertInput = (wantFlyUp ? 1 : 0) - (wantFlyDown ? 1 : 0);
         const vertSpeed = sprinting ? FLY_VERT_FAST_SPEED : FLY_VERT_SPEED;
-        const nextY = THREE.MathUtils.clamp(
-          playerPosRef.current.y + vertInput * vertSpeed * dt,
-          0,
-          68
-        );
+        const subSteps = dt > 0.04 ? Math.min(4, Math.ceil(dt / 0.035)) : 1;
+        const stepDt = dt / subSteps;
 
-        const flyRes = resolveWorldFlyMovement(
-          playerPosRef.current.x,
-          playerPosRef.current.y,
-          playerPosRef.current.z,
-          nextX,
-          nextY,
-          nextZ,
-          PLAYER_RADIUS,
-          CAMPUS_COLLIDERS,
-          CAMPUS_BOUNDS
-        );
+        let flyRes = {
+          x: playerPosRef.current.x,
+          y: playerPosRef.current.y,
+          z: playerPosRef.current.z,
+          supportY: supportYRef.current,
+          grounded: isGroundedRef.current,
+        };
+
+        for (let s = 0; s < subSteps; s++) {
+          const nextX = flyRes.x + moveX * flySpeed * stepDt;
+          const nextZ = flyRes.z + moveZ * flySpeed * stepDt;
+          const nextY = THREE.MathUtils.clamp(
+            flyRes.y + vertInput * vertSpeed * stepDt,
+            0,
+            68
+          );
+
+          flyRes = resolveWorldFlyMovement(
+            flyRes.x,
+            flyRes.y,
+            flyRes.z,
+            nextX,
+            nextY,
+            nextZ,
+            PLAYER_RADIUS,
+            CAMPUS_COLLIDERS,
+            CAMPUS_BOUNDS
+          );
+        }
 
         playerPosRef.current.set(flyRes.x, flyRes.y, flyRes.z);
         supportYRef.current = flyRes.supportY;
@@ -527,10 +538,7 @@ export function StudentCharacter({
           playFootstep(settings.soundEnabled, true);
         }
 
-        const wasGroundedBefore = isGroundedRef.current;
-        let targetX = playerPosRef.current.x;
-        let targetZ = playerPosRef.current.z;
-
+        let speed = 0;
         if (rawMag > 0.05) {
           moving = true;
           sprinting = wantSprint;
@@ -561,9 +569,7 @@ export function StudentCharacter({
             : sprinting
             ? RUN_SPEED
             : WALK_SPEED;
-          const speed = baseSpeed * rideMult * buffMult * analogScale;
-          targetX += moveX * speed * dt;
-          targetZ += moveZ * speed * dt;
+          speed = baseSpeed * rideMult * buffMult * analogScale;
 
           const targetFacing = Math.atan2(moveX, moveZ);
           let diff = targetFacing - facingYawRef.current;
@@ -572,65 +578,88 @@ export function StudentCharacter({
           facingYawRef.current += diff * (1 - Math.exp(-14 * dt));
         }
 
-        // Gravity & vertical integration every frame (even when stationary mid-air)
-        vyRef.current -= GRAVITY * dt;
-        const nextY = playerPosRef.current.y + vyRef.current * dt;
+        const subSteps = dt > 0.04 ? Math.min(4, Math.ceil(dt / 0.035)) : 1;
+        const stepDt = dt / subSteps;
 
-        const res = resolveWorldBuildingMovement(
-          playerPosRef.current.x,
-          playerPosRef.current.y,
-          playerPosRef.current.z,
-          targetX,
-          nextY,
-          targetZ,
-          PLAYER_RADIUS,
-          activeStairRef,
-          CAMPUS_COLLIDERS,
-          CAMPUS_BOUNDS
-        );
+        let curX = playerPosRef.current.x;
+        let curY = playerPosRef.current.y;
+        let curZ = playerPosRef.current.z;
+        let stepGrounded = isGroundedRef.current;
+        let lastRes: ReturnType<typeof resolveWorldBuildingMovement> | null = null;
 
-        // Smooth downhill slope hugging on pitched roofs, ramps & stairs
-        let finalY = res.y;
-        let finalGrounded = res.grounded;
-        if (
-          wasGroundedBefore &&
-          vyRef.current <= 0 &&
-          !finalGrounded &&
-          finalY > res.surfaceY &&
-          playerPosRef.current.y - res.surfaceY <= 0.28
-        ) {
-          finalY = res.surfaceY;
-          finalGrounded = true;
-        }
+        for (let s = 0; s < subSteps; s++) {
+          const wasGroundedBefore = stepGrounded;
+          const targetX = curX + moveX * speed * stepDt;
+          const targetZ = curZ + moveZ * speed * stepDt;
 
-        playerPosRef.current.set(res.x, finalY, res.z);
-        supportYRef.current = res.surfaceY;
+          // Gravity & vertical integration every sub-step (even when stationary mid-air)
+          vyRef.current -= GRAVITY * stepDt;
+          const nextY = curY + vyRef.current * stepDt;
 
-        if (finalGrounded) {
-          if (!isGroundedRef.current && vyRef.current < -3.5) {
-            playFootstep(settings.soundEnabled, true);
+          const res = resolveWorldBuildingMovement(
+            curX,
+            curY,
+            curZ,
+            targetX,
+            nextY,
+            targetZ,
+            PLAYER_RADIUS,
+            activeStairRef,
+            CAMPUS_COLLIDERS,
+            CAMPUS_BOUNDS
+          );
+
+          // Smooth downhill slope hugging on pitched roofs, ramps & stairs
+          let finalY = res.y;
+          let finalGrounded = res.grounded;
+          if (
+            wasGroundedBefore &&
+            vyRef.current <= 0 &&
+            !finalGrounded &&
+            finalY > res.surfaceY &&
+            curY - res.surfaceY <= 0.28
+          ) {
+            finalY = res.surfaceY;
+            finalGrounded = true;
           }
-          vyRef.current = 0;
-          isGroundedRef.current = true;
-        } else {
-          isGroundedRef.current = false;
+
+          curX = res.x;
+          curY = finalY;
+          curZ = res.z;
+          stepGrounded = finalGrounded;
+          lastRes = res;
+
+          if (finalGrounded) {
+            if (!isGroundedRef.current && vyRef.current < -3.5) {
+              playFootstep(settings.soundEnabled, true);
+            }
+            vyRef.current = 0;
+            isGroundedRef.current = true;
+          } else {
+            isGroundedRef.current = false;
+          }
         }
 
-        cameraInteriorHintRef.current = {
-          insideBuilding: res.insideBuilding,
-          ceilingY: res.ceilingY,
-          inClosedRoom: res.inClosedRoom,
-        };
+        if (lastRes) {
+          playerPosRef.current.set(curX, curY, curZ);
+          supportYRef.current = lastRes.surfaceY;
 
-        const prevLoc = lastInteriorLocRef.current;
-        if (
-          prevLoc.buildingId !== res.location.buildingId ||
-          prevLoc.floor !== res.location.floor ||
-          prevLoc.roomName !== res.location.roomName ||
-          prevLoc.nearExit !== res.location.nearExit
-        ) {
-          lastInteriorLocRef.current = res.location;
-          onInteriorLocationChange(res.location);
+          cameraInteriorHintRef.current = {
+            insideBuilding: lastRes.insideBuilding,
+            ceilingY: lastRes.ceilingY,
+            inClosedRoom: lastRes.inClosedRoom,
+          };
+
+          const prevLoc = lastInteriorLocRef.current;
+          if (
+            prevLoc.buildingId !== lastRes.location.buildingId ||
+            prevLoc.floor !== lastRes.location.floor ||
+            prevLoc.roomName !== lastRes.location.roomName ||
+            prevLoc.nearExit !== lastRes.location.nearExit
+          ) {
+            lastInteriorLocRef.current = lastRes.location;
+            onInteriorLocationChange(lastRes.location);
+          }
         }
       }
     }

@@ -35,11 +35,8 @@ export function MobileTouchControls({
   onToggleFly,
 }: MobileTouchControlsProps) {
   const joystickRef = useRef<HTMLDivElement>(null);
+  const knobRef = useRef<HTMLDivElement>(null);
   const lookZoneRef = useRef<HTMLDivElement>(null);
-  const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({
-    x: 0,
-    y: 0,
-  });
   const [joyActive, setJoyActive] = useState(false);
   const [sprintLocked, setSprintLocked] = useState(false);
 
@@ -59,7 +56,9 @@ export function MobileTouchControls({
       touchInputRef.current.flyDown = false;
       touchLookDeltaRef.current.dx = 0;
       touchLookDeltaRef.current.dy = 0;
-      setKnobOffset({ x: 0, y: 0 });
+      if (knobRef.current) {
+        knobRef.current.style.transform = 'translate3d(0px, 0px, 0)';
+      }
       setJoyActive(false);
     }
   }, [visible, touchInputRef, touchLookDeltaRef]);
@@ -105,14 +104,18 @@ export function MobileTouchControls({
         touchInputRef.current.moveX = dirX * curved;
         touchInputRef.current.moveY = dirY * curved;
       }
-      setKnobOffset({ x: kx, y: ky });
+      if (knobRef.current) {
+        knobRef.current.style.transform = `translate3d(${kx}px, ${ky}px, 0)`;
+      }
     };
 
     const resetStick = () => {
       activeTouchId = null;
       touchInputRef.current.moveX = 0;
       touchInputRef.current.moveY = 0;
-      setKnobOffset({ x: 0, y: 0 });
+      if (knobRef.current) {
+        knobRef.current.style.transform = 'translate3d(0px, 0px, 0)';
+      }
       setJoyActive(false);
     };
 
@@ -280,13 +283,14 @@ export function MobileTouchControls({
 
           {/* Movable Thumb Knob */}
           <div
-            className={`w-12 h-12 rounded-full border-2 pointer-events-none shadow-lg transition-colors ${
+            ref={knobRef}
+            className={`w-12 h-12 rounded-full border-2 pointer-events-none shadow-lg will-change-transform transition-colors ${
               joyActive
                 ? 'bg-amber-400 border-white text-slate-950'
                 : 'bg-slate-200/85 border-white text-slate-900'
             }`}
             style={{
-              transform: `translate3d(${knobOffset.x}px, ${knobOffset.y}px, 0)`,
+              transform: 'translate3d(0px, 0px, 0)',
             }}
           />
         </div>

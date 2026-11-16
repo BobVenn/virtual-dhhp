@@ -6,7 +6,7 @@ import {
   OutdoorFitnessStationDef,
   WORKOUT_RUNTIME,
 } from '../../data/fitnessEquipment';
-import { CampusMaterialPalette } from '../../utils/materials';
+import { CampusMaterialPalette, getSignMaterial } from '../../utils/materials';
 import { getSignTexture } from '../../utils/textures';
 
 interface OutdoorFitnessZoneProps {
@@ -527,13 +527,11 @@ export function OutdoorFitnessZone({
           <mesh position={[0, 1.08, 0]} material={fMats.blueSteel} castShadow={castShad}>
             <boxGeometry args={[1.38, 0.42, 0.06]} />
           </mesh>
-          <mesh position={[0, 1.08, 0.035]}>
+          <mesh position={[0, 1.08, 0.035]} material={getSignMaterial(signTex)}>
             <planeGeometry args={[1.3, 0.36]} />
-            <meshBasicMaterial map={signTex} toneMapped={false} />
           </mesh>
-          <mesh position={[0, 1.08, -0.035]} rotation={[0, Math.PI, 0]}>
+          <mesh position={[0, 1.08, -0.035]} rotation={[0, Math.PI, 0]} material={getSignMaterial(signTex)}>
             <planeGeometry args={[1.3, 0.36]} />
-            <meshBasicMaterial map={signTex} toneMapped={false} />
           </mesh>
         </group>
       )}

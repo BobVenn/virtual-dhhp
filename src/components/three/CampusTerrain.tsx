@@ -100,6 +100,7 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
   const bulbRef = useRef<THREE.InstancedMesh>(null);
   const benchSeatRef = useRef<THREE.InstancedMesh>(null);
   const benchBackRef = useRef<THREE.InstancedMesh>(null);
+  const roadDashRef = useRef<THREE.InstancedMesh>(null);
 
   const isLow = quality === 'low';
   const showFurniture = !isLow;
@@ -156,6 +157,19 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
     benchSeatRef.current.computeBoundingSphere();
     benchBackRef.current.computeBoundingSphere();
   }, [showFurniture]);
+
+  useLayoutEffect(() => {
+    if (isLow || !roadDashRef.current) return;
+    for (let i = 0; i < 32; i++) {
+      _dummy.position.set(-95 + i * 7, 0.03, 120);
+      _dummy.rotation.set(-Math.PI / 2, 0, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      roadDashRef.current.setMatrixAt(i, _dummy.matrix);
+    }
+    roadDashRef.current.instanceMatrix.needsUpdate = true;
+    roadDashRef.current.computeBoundingSphere();
+  }, [isLow]);
 
   const makeAsphaltProps = (w: number, h: number) => {
     const rx = Math.max(1, Math.round(w / 4.2));
@@ -217,18 +231,18 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         <meshStandardMaterial {...makeAsphaltProps(260, 10.2)} color="#989fa8" />
       </mesh>
       {/* Đường Phan Đăng Lưu dashed center lane markings */}
-      {!isLow &&
-        Array.from({ length: 32 }).map((_, i) => (
-          <mesh
-            key={`road-dash-${i}`}
-            position={[-95 + i * 7, 0.03, 120]}
-            rotation={[-Math.PI / 2, 0, 0]}
-            receiveShadow={receiveShad}
-          >
-            <planeGeometry args={[3.0, 0.16]} />
-            <meshStandardMaterial color="#e2e8f0" roughness={0.75} />
-          </mesh>
-        ))}
+      {!isLow && (
+        <instancedMesh
+          ref={roadDashRef}
+          args={[undefined, undefined, 32]}
+          receiveShadow={receiveShad}
+          frustumCulled={false}
+          userData={{ noCastShadow: true }}
+        >
+          <planeGeometry args={[3.0, 0.16]} />
+          <meshStandardMaterial color="#e2e8f0" roughness={0.75} />
+        </instancedMesh>
+      )}
 
       {/* Sidewalk along Phan Đăng Lưu with stone pavers & concrete curb */}
       <mesh position={[17, 0.035, 114.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>

@@ -6,7 +6,7 @@ import {
   WORLD_PLINTH_H,
 } from '../../../data/inWorldBuildings';
 import { GamePhase, QualityPreset } from '../../../types/campus';
-import { getCampusMaterials } from '../../../utils/materials';
+import { getCampusMaterials, getSignMaterial } from '../../../utils/materials';
 import {
   getA8WoodWallTexture,
   getSignTexture,
@@ -131,13 +131,11 @@ function SmartParkingTicketGate({
       <mesh position={[0, 3.72, 0]} material={mats.royalBlue} castShadow={castShad}>
         <boxGeometry args={[gantryWidth, 0.68, 0.32]} />
       </mesh>
-      <mesh position={[0, 3.72, 0.18]}>
+      <mesh position={[0, 3.72, 0.18]} material={getSignMaterial(parkingSignTex)}>
         <planeGeometry args={[signWidth, 0.56]} />
-        <meshBasicMaterial map={parkingSignTex} toneMapped={false} />
       </mesh>
-      <mesh position={[0, 3.72, -0.18]} rotation={[0, Math.PI, 0]}>
+      <mesh position={[0, 3.72, -0.18]} rotation={[0, Math.PI, 0]} material={getSignMaterial(parkingSignTex)}>
         <planeGeometry args={[signWidth, 0.56]} />
-        <meshBasicMaterial map={parkingSignTex} toneMapped={false} />
       </mesh>
     </group>
   );
@@ -260,13 +258,11 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
             <mesh position={[0, 5.25, 0]} material={mats.royalBlue} castShadow={castShad}>
               <boxGeometry args={[11.4, 1.25, 0.96]} />
             </mesh>
-            <mesh position={[0, 5.25, 0.5]}>
+            <mesh position={[0, 5.25, 0.5]} material={getSignMaterial(congBSignTex)}>
               <planeGeometry args={[10.6, 1.0]} />
-              <meshBasicMaterial map={congBSignTex} toneMapped={false} />
             </mesh>
-            <mesh position={[0, 5.25, -0.5]} rotation={[0, Math.PI, 0]}>
+            <mesh position={[0, 5.25, -0.5]} rotation={[0, Math.PI, 0]} material={getSignMaterial(congBSignTex)}>
               <planeGeometry args={[10.6, 1.0]} />
-              <meshBasicMaterial map={congBSignTex} toneMapped={false} />
             </mesh>
 
             {/* Circular HPUni Logo Medallion crowning the A-frame apex */}
@@ -274,13 +270,11 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
               <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.stuccoWhite} castShadow={castShad}>
                 <cylinderGeometry args={[0.88, 0.88, 0.36, 20]} />
               </mesh>
-              <mesh position={[0, 0, 0.19]}>
+              <mesh position={[0, 0, 0.19]} material={getSignMaterial(congBCrestTex)}>
                 <circleGeometry args={[0.78, 20]} />
-                <meshBasicMaterial map={congBCrestTex} toneMapped={false} />
               </mesh>
-              <mesh position={[0, 0, -0.19]} rotation={[0, Math.PI, 0]}>
+              <mesh position={[0, 0, -0.19]} rotation={[0, Math.PI, 0]} material={getSignMaterial(congBCrestTex)}>
                 <circleGeometry args={[0.78, 20]} />
-                <meshBasicMaterial map={congBCrestTex} toneMapped={false} />
               </mesh>
             </group>
 
@@ -346,9 +340,8 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
                   <boxGeometry args={[0.12, 0.84, 19.2]} />
                 </mesh>
                 {[-5.8, 0, 5.8].map((bz, bi) => (
-                  <mesh key={`bd-banner-${bi}`} position={[-0.08, 1.52, bz]} rotation={[0, -Math.PI / 2, 0]}>
+                  <mesh key={`bd-banner-${bi}`} position={[-0.08, 1.52, bz]} rotation={[0, -Math.PI / 2, 0]} material={getSignMaterial(boulevardBannerTex)}>
                     <planeGeometry args={[4.8, 1.85]} />
-                    <meshBasicMaterial map={boulevardBannerTex} toneMapped={false} />
                   </mesh>
                 ))}
               </group>
@@ -473,9 +466,8 @@ export function SouthGatesZone({ quality, gamePhase, playerPosRef }: ZoneProps) 
             </mesh>
           ))
         )}
-        <mesh position={[0, 2.75, -1.86]} rotation={[0, Math.PI, 0]}>
+        <mesh position={[0, 2.75, -1.86]} rotation={[0, Math.PI, 0]} material={getSignMaterial(guardSignTex)}>
           <planeGeometry args={[4.6, 0.62]} />
-          <meshBasicMaterial map={guardSignTex} toneMapped={false} />
         </mesh>
         <BuildingSign code="BẢO VỆ" position={[3.16, 2.66, 0]} rotationY={Math.PI / 2} width={2.1} height={0.72} />
         <BuildingSign code="BẢO VỆ" position={[0, 2.1, 1.86]} rotationY={0} width={2.4} height={0.82} />

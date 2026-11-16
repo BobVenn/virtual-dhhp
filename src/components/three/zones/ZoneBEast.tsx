@@ -1,4 +1,4 @@
-import { MutableRefObject, useEffect, useMemo } from 'react';
+import { MutableRefObject, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import {
   WALKABLE_BUILDINGS,
@@ -6,7 +6,7 @@ import {
   WORLD_PLINTH_H,
 } from '../../../data/inWorldBuildings';
 import { GamePhase, QualityPreset } from '../../../types/campus';
-import { CampusMaterialPalette, getCampusMaterials } from '../../../utils/materials';
+import { CampusMaterialPalette, getCampusMaterials, getSignMaterial } from '../../../utils/materials';
 import {
   getGdqpBannerTexture,
   getGdqpPlaqueTexture,
@@ -108,6 +108,9 @@ function PitchedHippedRoof({
   );
 }
 
+const _fenceDummy = new THREE.Object3D();
+const _fenceBarGeo = new THREE.BoxGeometry(0.04, 0.92, 0.04);
+
 function GdqpFenceRun({
   x,
   z,
@@ -127,6 +130,22 @@ function GdqpFenceRun({
 }) {
   const postCount = Math.max(2, Math.round(length / 4.2) + 1);
   const barCount = detailed ? Math.max(4, Math.floor(length / 0.58)) : 0;
+  const barsRef = useRef<THREE.InstancedMesh>(null);
+
+  useLayoutEffect(() => {
+    const mesh = barsRef.current;
+    if (!mesh || barCount <= 0) return;
+    for (let bIdx = 0; bIdx < barCount; bIdx++) {
+      const bx = -length / 2 + ((bIdx + 0.5) / barCount) * length;
+      _fenceDummy.position.set(bx, 1.5, 0);
+      _fenceDummy.rotation.set(0, 0, 0);
+      _fenceDummy.scale.set(1, 1, 1);
+      _fenceDummy.updateMatrix();
+      mesh.setMatrixAt(bIdx, _fenceDummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [barCount, length]);
 
   return (
     <group position={[x, 0, z]} rotation={[0, axis === 'z' ? Math.PI / 2 : 0, 0]}>
@@ -142,15 +161,14 @@ function GdqpFenceRun({
       <mesh position={[0, 1.15, 0]} material={mats.greenIron}>
         <boxGeometry args={[length, 0.05, 0.08]} />
       </mesh>
-      {detailed &&
-        Array.from({ length: barCount }).map((_, bIdx) => {
-          const bx = -length / 2 + ((bIdx + 0.5) / barCount) * length;
-          return (
-            <mesh key={`bar-${bIdx}`} position={[bx, 1.5, 0]} material={mats.greenIron}>
-              <boxGeometry args={[0.04, 0.92, 0.04]} />
-            </mesh>
-          );
-        })}
+      {barCount > 0 && (
+        <instancedMesh
+          ref={barsRef}
+          args={[_fenceBarGeo, mats.greenIron, barCount]}
+          frustumCulled={false}
+          userData={{ noCastShadow: true }}
+        />
+      )}
       {Array.from({ length: postCount }).map((_, pIdx) => {
         const px = -length / 2 + (pIdx / Math.max(1, postCount - 1)) * length;
         return (
@@ -271,9 +289,8 @@ function GdqpCompound({
               <mesh position={[33.5, 1.35, -40.5]} material={mats.stuccoCream} castShadow={castShad} receiveShadow={castShad}>
                 <boxGeometry args={[0.45, 2.7, 5.0]} />
               </mesh>
-              <mesh position={[33.24, 1.48, -40.5]} rotation={[0, -Math.PI / 2, 0]}>
+              <mesh position={[33.24, 1.48, -40.5]} rotation={[0, -Math.PI / 2, 0]} material={getSignMaterial(plaqueTex)}>
                 <planeGeometry args={[4.4, 2.15]} />
-                <meshBasicMaterial map={plaqueTex} toneMapped={false} />
               </mesh>
               {[-38.0, -31.8, -29.2].map((gz, i) => (
                 <mesh key={`gcol-${i}`} position={[33.5, 1.9, gz]} material={mats.stuccoCream} castShadow={castShad}>
@@ -283,13 +300,11 @@ function GdqpCompound({
               <mesh position={[33.5, 3.58, -33.6]} material={mats.stuccoCream} castShadow={castShad}>
                 <boxGeometry args={[0.66, 0.92, 9.8]} />
               </mesh>
-              <mesh position={[33.14, 3.56, -33.6]} rotation={[0, -Math.PI / 2, 0]}>
+              <mesh position={[33.14, 3.56, -33.6]} rotation={[0, -Math.PI / 2, 0]} material={getSignMaterial(bannerTex)}>
                 <planeGeometry args={[9.0, 0.88]} />
-                <meshBasicMaterial map={bannerTex} toneMapped={false} />
               </mesh>
-              <mesh position={[33.86, 3.56, -33.6]} rotation={[0, Math.PI / 2, 0]}>
+              <mesh position={[33.86, 3.56, -33.6]} rotation={[0, Math.PI / 2, 0]} material={getSignMaterial(bannerTex)}>
                 <planeGeometry args={[9.0, 0.88]} />
-                <meshBasicMaterial map={bannerTex} toneMapped={false} />
               </mesh>
               <PitchedHippedRoof
                 width={3.4}
@@ -322,13 +337,11 @@ function GdqpCompound({
               <mesh position={[0, 3.55, 0]} material={mats.stuccoCream} castShadow={castShad}>
                 <boxGeometry args={[0.48, 0.76, 5.4]} />
               </mesh>
-              <mesh position={[-0.26, 3.55, 0]} rotation={[0, -Math.PI / 2, 0]}>
+              <mesh position={[-0.26, 3.55, 0]} rotation={[0, -Math.PI / 2, 0]} material={getSignMaterial(sideGateTex)}>
                 <planeGeometry args={[4.8, 0.68]} />
-                <meshBasicMaterial map={sideGateTex} toneMapped={false} />
               </mesh>
-              <mesh position={[0.26, 3.55, 0]} rotation={[0, Math.PI / 2, 0]}>
+              <mesh position={[0.26, 3.55, 0]} rotation={[0, Math.PI / 2, 0]} material={getSignMaterial(sideGateTex)}>
                 <planeGeometry args={[4.8, 0.68]} />
-                <meshBasicMaterial map={sideGateTex} toneMapped={false} />
               </mesh>
               <mesh position={[0.9, 0.95, 2.1]} rotation={[0, 1.35, 0]} material={mats.greenIron} castShadow={castShad}>
                 <boxGeometry args={[0.1, 1.85, 1.8]} />
@@ -374,9 +387,8 @@ function GdqpCompound({
                 >
                   <boxGeometry args={[1.85, 0.12, 13.0]} />
                 </mesh>
-                <mesh position={[0.48, 2.42, 0]} rotation={[0, Math.PI / 2, 0]}>
+                <mesh position={[0.48, 2.42, 0]} rotation={[0, Math.PI / 2, 0]} material={getSignMaterial(rackBannerTex)}>
                   <planeGeometry args={[3.4, 0.48]} />
-                  <meshBasicMaterial map={rackBannerTex} toneMapped={false} />
                 </mesh>
                 {[-4.4, -3.3, -2.2, -1.1, 1.1, 2.2, 3.3, 4.4].map((uz, ui) => (
                   <mesh key={`u-${ui}`} position={[0, 2.08, uz]} material={uniformMat} castShadow={castShad}>

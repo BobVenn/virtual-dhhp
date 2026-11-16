@@ -12,6 +12,7 @@ import {
   RemotePlayerState,
   WorldInteractable,
 } from '../../types/campus';
+import { getSignMaterial } from '../../utils/materials';
 import { FoodDishMesh } from './FoodDishMesh';
 
 interface BanhDaCuaStallProps {
@@ -245,9 +246,8 @@ export function BanhDaCuaStall({
       <mesh position={[-16.0, 3.05, 134.48]} material={mats.darkIron}>
         <boxGeometry args={[6.55, 2.02, 0.08]} />
       </mesh>
-      <mesh position={[-16.0, 3.05, 134.42]} rotation={[0, Math.PI, 0]}>
+      <mesh position={[-16.0, 3.05, 134.42]} rotation={[0, Math.PI, 0]} material={getSignMaterial(signTex)}>
         <planeGeometry args={[6.4, 1.9]} />
-        <meshBasicMaterial map={signTex} toneMapped={false} />
       </mesh>
 
       {/* Sloped Red Tarp Awning (Mái bạt đỏ che quầy & bàn vỉa hè) */}

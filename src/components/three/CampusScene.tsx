@@ -150,7 +150,7 @@ function EnvironmentLightRig({ quality }: { quality: QualityPreset }) {
     const roomEnv = new RoomEnvironment();
     const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
     scene.environment = envRT.texture;
-    scene.environmentIntensity = quality === 'ultra' ? 0.45 : 0.4;
+    scene.environmentIntensity = quality === 'ultra' ? 0.3 : 0.24;
     roomEnv.dispose();
     pmremGenerator.dispose();
 
@@ -164,22 +164,32 @@ function EnvironmentLightRig({ quality }: { quality: QualityPreset }) {
 }
 
 function SunLightRig({
+  quality,
   enableShadows,
   isSoftwareGl,
+  isMobileDevice,
+  isWebView,
   gamePhase,
   playerPosRef,
 }: {
   quality: QualityPreset;
   enableShadows: boolean;
   isSoftwareGl: boolean;
+  isMobileDevice: boolean;
+  isWebView: boolean;
   gamePhase: GamePhase;
   playerPosRef: MutableRefObject<THREE.Vector3>;
 }) {
   const sunRef = useRef<THREE.DirectionalLight>(null);
   const targetObj = useMemo(() => new THREE.Object3D(), []);
+  const lastShadowStateRef = useRef({ cx: NaN, cz: NaN, extent: 0 });
   const { scene } = useThree();
 
-  const shadowMapSize = !isSoftwareGl ? 2048 : 1024;
+  const shadowMapSize = isSoftwareGl
+    ? 512
+    : isWebView || isMobileDevice || quality === 'low'
+    ? 1024
+    : 2048;
 
   useEffect(() => {
     scene.add(targetObj);
@@ -207,16 +217,23 @@ function SunLightRig({
     if (!sun) return;
 
     const isOverview = gamePhase === 'start';
-    const cx = isOverview ? 0 : Math.round(playerPosRef.current.x);
-    const cz = isOverview ? 0 : Math.round(playerPosRef.current.z);
+    // Snap shadow camera center to a 2m grid so shadow texels stay rock-steady without shimmer
+    const cx = isOverview ? 0 : Math.round(playerPosRef.current.x * 0.5) * 2;
+    const cz = isOverview ? 0 : Math.round(playerPosRef.current.z * 0.5) * 2;
+    const extent = isOverview ? 124 : isMobileDevice || isWebView ? 48 : 64;
 
-    targetObj.position.set(cx, 0, cz);
-    targetObj.updateMatrixWorld();
-    sun.position.set(cx + 92, 86, cz + 56);
+    const prev = lastShadowStateRef.current;
+    if (prev.cx !== cx || prev.cz !== cz) {
+      prev.cx = cx;
+      prev.cz = cz;
+      targetObj.position.set(cx, 0, cz);
+      targetObj.updateMatrixWorld();
+      sun.position.set(cx + 92, 86, cz + 56);
+    }
 
-    const cam = sun.shadow.camera;
-    const extent = isOverview ? 132 : 76;
-    if (cam.right !== extent) {
+    if (prev.extent !== extent) {
+      prev.extent = extent;
+      const cam = sun.shadow.camera;
       cam.left = -extent;
       cam.right = extent;
       cam.top = extent;
@@ -231,13 +248,13 @@ function SunLightRig({
     <directionalLight
       ref={sunRef}
       position={[92, 86, 56]}
-      intensity={2.35}
-      color="#ffe8b8"
+      intensity={2.15}
+      color="#fff0d4"
       castShadow={enableShadows}
       shadow-mapSize={[shadowMapSize, shadowMapSize]}
-      shadow-bias={-0.00035}
-      shadow-normalBias={0.025}
-      shadow-radius={1.6}
+      shadow-bias={-0.0004}
+      shadow-normalBias={0.02}
+      shadow-radius={1.1}
     />
   );
 }
@@ -256,7 +273,7 @@ function SceneShadowSynchronizer({
   useEffect(() => {
     gl.outputColorSpace = THREE.SRGBColorSpace;
     gl.toneMapping = THREE.ACESFilmicToneMapping;
-    gl.toneMappingExposure = 1.04;
+    gl.toneMappingExposure = 0.98;
     gl.shadowMap.enabled = enableShadows;
     gl.shadowMap.type = THREE.PCFSoftShadowMap;
     gl.shadowMap.needsUpdate = true;
@@ -265,6 +282,14 @@ function SceneShadowSynchronizer({
       if (!(obj instanceof THREE.Mesh)) return;
       const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
       if (!mat) return;
+
+      // Remember original per-mesh shadow flags so we never bloat draw calls on small decorative parts
+      if (obj.userData._wantsCastShadow === undefined) {
+        obj.userData._wantsCastShadow = obj.castShadow;
+      }
+      if (obj.userData._wantsReceiveShadow === undefined) {
+        obj.userData._wantsReceiveShadow = obj.receiveShadow;
+      }
 
       // Skip sky dome, ShaderMaterials, contact-shadow decals, and UI ring beacons
       const isNonLitOverlay =
@@ -294,8 +319,11 @@ function SceneShadowSynchronizer({
         return;
       }
 
-      obj.receiveShadow = enableShadows;
-      obj.castShadow = enableShadows && !obj.userData?.noCastShadow;
+      obj.receiveShadow = enableShadows && Boolean(obj.userData._wantsReceiveShadow);
+      obj.castShadow =
+        enableShadows &&
+        Boolean(obj.userData._wantsCastShadow) &&
+        !obj.userData?.noCastShadow;
     });
   }, [gl, scene, enableShadows, quality, gamePhase]);
 
@@ -320,8 +348,9 @@ function AdaptivePixelRatio({
   const maxDpr = useMemo(() => {
     if (isSoftwareGl) return 1;
     const rawDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    if (isWebView) return Math.min(rawDpr, 1.5);
     return Math.min(rawDpr, 2);
-  }, [isSoftwareGl]);
+  }, [isSoftwareGl, isWebView]);
 
   useEffect(() => {
     scaleRef.current = 1.0;
@@ -331,14 +360,14 @@ function AdaptivePixelRatio({
   useEffect(() => {
     const persp = camera as THREE.PerspectiveCamera;
     const targetFar = isWebView
-      ? 290
+      ? 280
       : isMobileDevice
-      ? 350
+      ? 340
       : quality === 'low'
-      ? 410
+      ? 400
       : quality === 'high'
-      ? 530
-      : 630;
+      ? 520
+      : 620;
     if (persp.far !== targetFar) {
       persp.far = targetFar;
       persp.updateProjectionMatrix();
@@ -351,18 +380,19 @@ function AdaptivePixelRatio({
     acc.frames += 1;
     acc.time += rawDelta;
 
-    if (acc.frames >= 30) {
+    if (acc.frames >= 45) {
       const avgFps = acc.frames / Math.max(0.001, acc.time);
       acc.frames = 0;
       acc.time = 0;
-      const floorDpr = isWebView ? 0.8 : isMobileDevice ? 0.95 : 1.0;
+      // Keep DPR crisp (>= 1.25–1.35) so scene text and edges never become blurry
+      const floorDpr = isWebView ? 1.15 : isMobileDevice ? 1.35 : 1.25;
 
-      if (avgFps < 34 && scaleRef.current > 0.72) {
-        scaleRef.current = Math.max(0.72, scaleRef.current - 0.12);
-        gl.setPixelRatio(Math.max(floorDpr, maxDpr * scaleRef.current));
-      } else if (avgFps > 54 && scaleRef.current < 1.0) {
-        scaleRef.current = Math.min(1.0, scaleRef.current + 0.06);
-        gl.setPixelRatio(Math.max(floorDpr, maxDpr * scaleRef.current));
+      if (avgFps < 26 && scaleRef.current > 0.78) {
+        scaleRef.current = Math.max(0.78, scaleRef.current - 0.1);
+        gl.setPixelRatio(Math.min(maxDpr, Math.max(floorDpr, maxDpr * scaleRef.current)));
+      } else if (avgFps > 48 && scaleRef.current < 1.0) {
+        scaleRef.current = Math.min(1.0, scaleRef.current + 0.08);
+        gl.setPixelRatio(Math.min(maxDpr, Math.max(floorDpr, maxDpr * scaleRef.current)));
       }
     }
   });
@@ -473,7 +503,9 @@ export function CampusScene({
   const rawDeviceDpr =
     typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
   const dpr: [number, number] =
-    isSoftwareGl || safeMode ? [1, 1] : [1, Math.min(rawDeviceDpr, 2)];
+    isSoftwareGl || safeMode
+      ? [1, 1]
+      : [1, Math.min(rawDeviceDpr, isWebView ? 1.5 : 2)];
   const useLightSky = safeMode;
 
   const handleRetryWebGL = (useSafeMode: boolean) => {
@@ -531,7 +563,7 @@ export function CampusScene({
     <div className="w-full h-full relative">
       {restoringContext && (
         <div className="pointer-events-none absolute inset-x-0 top-16 z-30 flex justify-center px-4">
-          <div className="px-4 py-2 rounded-xl bg-slate-950/85 text-sky-100 border border-sky-400/50 shadow-lg text-xs font-medium backdrop-blur-sm">
+          <div className="px-4 py-2 rounded-xl bg-slate-950/95 text-sky-100 border border-sky-400/50 shadow-lg text-xs font-medium">
             Đang tự động khôi phục khung hình 3D...
           </div>
         </div>
@@ -547,7 +579,7 @@ export function CampusScene({
           camera={{
             fov: 50,
             near: 0.12,
-            far: isWebView ? 290 : isMobileDevice ? 350 : 630,
+            far: isWebView ? 280 : isMobileDevice ? 340 : 620,
             position: [0, 48, 128],
           }}
           gl={{
@@ -556,7 +588,7 @@ export function CampusScene({
             failIfMajorPerformanceCaveat: false,
             stencil: false,
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.04,
+            toneMappingExposure: 0.98,
           }}
           onCreated={({ gl }) => {
             canvasCleanupRef.current?.();
@@ -566,11 +598,13 @@ export function CampusScene({
               setIsSoftwareGl(true);
             }
             gl.setPixelRatio(
-              detectedSw || safeMode ? 1 : Math.min(window.devicePixelRatio || 1, 2)
+              detectedSw || safeMode
+                ? 1
+                : Math.min(window.devicePixelRatio || 1, isWebView ? 1.5 : 2)
             );
             gl.outputColorSpace = THREE.SRGBColorSpace;
             gl.toneMapping = THREE.ACESFilmicToneMapping;
-            gl.toneMappingExposure = 1.04;
+            gl.toneMappingExposure = 0.98;
             gl.shadowMap.enabled = enableShadows && !detectedSw;
             gl.shadowMap.type = THREE.PCFSoftShadowMap;
             configureRendererAnisotropy(gl.capabilities.getMaxAnisotropy());
@@ -641,20 +675,17 @@ export function CampusScene({
             gamePhase={gamePhase}
           />
 
-          {/* Crisp Natural Daylight: low ambient fill (0.4) + warm oblique sunlight + subtle sky fill */}
-          <ambientLight intensity={0.4} color="#fffcf2" />
-          <hemisphereLight args={['#c8e5ff', '#746656', 0.42]} />
+          {/* Crisp Natural Daylight: balanced warm key light + cool sky fill for sharp shadows and non-washed colors */}
+          <ambientLight intensity={0.28} color="#fffcf5" />
+          <hemisphereLight args={['#d8ecff', '#5e5549', 0.42]} />
           <SunLightRig
             quality={effectiveQuality}
             enableShadows={enableShadows}
             isSoftwareGl={isSoftwareGl}
+            isMobileDevice={isMobileDevice}
+            isWebView={isWebView}
             gamePhase={gamePhase}
             playerPosRef={playerPosRef}
-          />
-          <directionalLight
-            position={[-80, 45, -60]}
-            intensity={0.18}
-            color="#b8dcff"
           />
 
           <CampusTerrain quality={effectiveQuality} />

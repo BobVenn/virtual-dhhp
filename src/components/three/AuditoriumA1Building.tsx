@@ -7,7 +7,7 @@ import {
   WORLD_PLINTH_H,
 } from '../../data/inWorldBuildings';
 import { GamePhase } from '../../types/campus';
-import { CampusMaterialPalette } from '../../utils/materials';
+import { CampusMaterialPalette, getSignMaterial } from '../../utils/materials';
 import {
   getA1CrownSignTexture,
   getA1WelcomeStandeeTexture,
@@ -467,9 +467,8 @@ export function AuditoriumA1Building({
         <mesh material={mats.stuccoWhite} castShadow={castShad}>
           <boxGeometry args={[10.8, 0.92, 0.62]} />
         </mesh>
-        <mesh position={[0, 0.02, 0.32]}>
+        <mesh position={[0, 0.02, 0.32]} material={getSignMaterial(crownSignTex)}>
           <planeGeometry args={[10.4, 0.82]} />
-          <meshBasicMaterial map={crownSignTex} toneMapped={false} />
         </mesh>
 
         {/* Stepped Central Pedestal + Circular HPUni Crest Emblem + Red Flag */}
@@ -479,9 +478,8 @@ export function AuditoriumA1Building({
         <mesh position={[0, 0.68, -0.04]} material={mats.stuccoWhite}>
           <boxGeometry args={[3.4, 0.44, 0.42]} />
         </mesh>
-        <mesh position={[0, 0.78, 0.22]}>
+        <mesh position={[0, 0.78, 0.22]} material={getSignMaterial(crestTex)}>
           <circleGeometry args={[0.56, 24]} />
-          <meshBasicMaterial map={crestTex} toneMapped={false} />
         </mesh>
         {/* Rooftop Crimson Flagpole */}
         <mesh position={[0, 1.56, -0.04]} material={mats.metalSteel}>
@@ -537,9 +535,8 @@ export function AuditoriumA1Building({
               <mesh position={[0, 0.88, 0]} material={mats.stuccoWhite} castShadow={castShad}>
                 <boxGeometry args={[2.08, 1.44, 0.08]} />
               </mesh>
-              <mesh position={[0, 0.88, 0.048]}>
+              <mesh position={[0, 0.88, 0.048]} material={getSignMaterial(standeeTex)}>
                 <planeGeometry args={[2.0, 1.36]} />
-                <meshBasicMaterial map={standeeTex} toneMapped={false} />
               </mesh>
             </group>
           );

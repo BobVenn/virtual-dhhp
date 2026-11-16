@@ -41,7 +41,7 @@ export function getCampusMaterials(quality: QualityPreset): CampusMaterialPalett
   if (existing) return existing;
 
   const isLow = quality === 'low';
-  const envBoost = quality === 'ultra' ? 0.92 : quality === 'high' ? 0.85 : 0.72;
+  const envBoost = quality === 'ultra' ? 0.72 : quality === 'high' ? 0.65 : 0.55;
 
   const creamMaps = getPBRStuccoMaps(quality, '#ebe2d1');
   const whiteMaps = getPBRStuccoMaps(quality, '#f2f0ea');
@@ -57,34 +57,34 @@ export function getCampusMaterials(quality: QualityPreset): CampusMaterialPalett
     stuccoCream: new THREE.MeshStandardMaterial({
       map: creamMaps.map,
       bumpMap: isLow ? undefined : creamMaps.bumpMap,
-      bumpScale: 0.026,
-      roughness: 0.86,
-      metalness: 0.02,
-      envMapIntensity: envBoost * 0.45,
+      bumpScale: 0.01,
+      roughness: 0.88,
+      metalness: 0.01,
+      envMapIntensity: envBoost * 0.35,
     }),
     stuccoWhite: new THREE.MeshStandardMaterial({
       map: whiteMaps.map,
       bumpMap: isLow ? undefined : whiteMaps.bumpMap,
-      bumpScale: 0.022,
-      roughness: 0.82,
-      metalness: 0.02,
-      envMapIntensity: envBoost * 0.48,
+      bumpScale: 0.008,
+      roughness: 0.84,
+      metalness: 0.01,
+      envMapIntensity: envBoost * 0.38,
     }),
     stuccoWarm: new THREE.MeshStandardMaterial({
       map: warmMaps.map,
       bumpMap: isLow ? undefined : warmMaps.bumpMap,
-      bumpScale: 0.026,
-      roughness: 0.86,
-      metalness: 0.02,
-      envMapIntensity: envBoost * 0.45,
+      bumpScale: 0.01,
+      roughness: 0.88,
+      metalness: 0.01,
+      envMapIntensity: envBoost * 0.35,
     }),
     stuccoGold: new THREE.MeshStandardMaterial({
       map: goldMaps.map,
       bumpMap: isLow ? undefined : goldMaps.bumpMap,
-      bumpScale: 0.028,
-      roughness: 0.84,
-      metalness: 0.02,
-      envMapIntensity: envBoost * 0.45,
+      bumpScale: 0.012,
+      roughness: 0.85,
+      metalness: 0.01,
+      envMapIntensity: envBoost * 0.35,
     }),
     concretePlinth: new THREE.MeshStandardMaterial({
       color: '#a8a296',
@@ -158,21 +158,21 @@ export function getCampusMaterials(quality: QualityPreset): CampusMaterialPalett
     }),
     glassCurtain: new THREE.MeshPhysicalMaterial({
       color: '#183240',
-      roughness: 0.08,
+      roughness: 0.1,
       metalness: 0.24,
-      clearcoat: isLow ? 0.2 : 1.0,
-      clearcoatRoughness: 0.08,
-      reflectivity: 0.9,
-      envMapIntensity: envBoost * 1.4,
+      clearcoat: isLow ? 0 : 0.55,
+      clearcoatRoughness: 0.1,
+      reflectivity: 0.85,
+      envMapIntensity: envBoost * 1.25,
     }),
     glassTeal: new THREE.MeshPhysicalMaterial({
       color: '#0e6961',
-      roughness: 0.1,
+      roughness: 0.12,
       metalness: 0.28,
-      clearcoat: isLow ? 0.2 : 0.95,
-      clearcoatRoughness: 0.08,
-      reflectivity: 0.9,
-      envMapIntensity: envBoost * 1.4,
+      clearcoat: isLow ? 0 : 0.55,
+      clearcoatRoughness: 0.1,
+      reflectivity: 0.85,
+      envMapIntensity: envBoost * 1.25,
     }),
     metalDark: new THREE.MeshStandardMaterial({
       color: '#28323e',
@@ -233,3 +233,26 @@ export function getCampusMaterials(quality: QualityPreset): CampusMaterialPalett
   paletteCache.set(quality, palette);
   return palette;
 }
+
+const signMatCache = new WeakMap<THREE.Texture, THREE.MeshStandardMaterial>();
+
+/**
+ * Shared matte-enamel signage material: tone-mapped so bright yellow/white text
+ * never blows out or glares in sunlight, with subtle emissive lift for shaded faces.
+ */
+export function getSignMaterial(tex: THREE.Texture): THREE.MeshStandardMaterial {
+  const cached = signMatCache.get(tex);
+  if (cached) return cached;
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    emissiveMap: tex,
+    emissive: new THREE.Color('#ffffff'),
+    emissiveIntensity: 0.26,
+    roughness: 0.86,
+    metalness: 0.02,
+    envMapIntensity: 0.15,
+  });
+  signMatCache.set(tex, mat);
+  return mat;
+}
+

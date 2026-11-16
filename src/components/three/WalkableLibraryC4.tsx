@@ -14,7 +14,7 @@ import {
   WORLD_PLINTH_H,
 } from '../../data/inWorldBuildings';
 import { GamePhase } from '../../types/campus';
-import { CampusMaterialPalette } from '../../utils/materials';
+import { CampusMaterialPalette, getSignMaterial } from '../../utils/materials';
 import { getSignTexture } from '../../utils/textures';
 import { DetailLevel, useNearBuilding } from './BuildingLOD';
 import { BuildingSign } from './BuildingSign';
@@ -619,9 +619,8 @@ function LibraryFurnishedInterior({
           <mesh position={[0, 0.56, 0]} material={LIB_DESK_WOOD} castShadow={castShad}>
             <cylinderGeometry args={[2.2, 2.2, 1.08, 18, 1, false, -Math.PI * 0.45, Math.PI * 0.9]} />
           </mesh>
-          <mesh position={[2.24, 0.72, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <mesh position={[2.24, 0.72, 0]} rotation={[0, Math.PI / 2, 0]} material={getSignMaterial(infoDeskTex)}>
             <planeGeometry args={[2.8, 0.58]} />
-            <meshBasicMaterial map={infoDeskTex} toneMapped={false} />
           </mesh>
           <mesh position={[0.48, 1.26, 0.3]} rotation={[0, -0.2, 0]} material={LIB_MONITOR}>
             <boxGeometry args={[0.05, 0.36, 0.52]} />
@@ -633,9 +632,8 @@ function LibraryFurnishedInterior({
         <LibrarianNpc x={1.75} z={0} />
 
         {/* Biển hướng dẫn Lối lên Tầng Đọc 2 & 3 ngay miệng cầu thang rộng */}
-        <mesh position={[(st.minX + st.midX) / 2, 3.25, st.maxZ + 0.06]}>
+        <mesh position={[(st.minX + st.midX) / 2, 3.25, st.maxZ + 0.06]} material={getSignMaterial(stairUpTex)}>
           <planeGeometry args={[2.1, 0.42]} />
-          <meshBasicMaterial map={stairUpTex} toneMapped={false} />
         </mesh>
 
         {/* Lab 1 (Bắc) & Lab 2 (Nam) mở rộng 3 dãy bàn máy tính */}
@@ -644,9 +642,9 @@ function LibraryFurnishedInterior({
             <mesh
               position={[2.6, 2.85, labIdx === 0 ? 1.4 : -1.4]}
               rotation={[0, labIdx === 0 ? 0 : Math.PI, 0]}
+              material={getSignMaterial(labIdx === 0 ? lab1Tex : lab2Tex)}
             >
               <planeGeometry args={[2.9, 0.46]} />
-              <meshBasicMaterial map={labIdx === 0 ? lab1Tex : lab2Tex} toneMapped={false} />
             </mesh>
             {[-2.2, 0.2, 2.6].map((dx, di) => (
               <group key={`comp-row-${di}`} position={[dx, 0, 0]}>
@@ -674,9 +672,8 @@ function LibraryFurnishedInterior({
           position={[mgr.cx, WORLD_PLINTH_H + fIdx * LIBRARY_C4_FLOOR_H, mgr.cz]}
         >
           {/* Biển tên phòng treo trên cửa rộng 2.2m */}
-          <mesh position={[mgr.width / 2 + 0.09, 3.05, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <mesh position={[mgr.width / 2 + 0.09, 3.05, 0]} rotation={[0, Math.PI / 2, 0]} material={getSignMaterial(managerTex)}>
             <planeGeometry args={[2.35, 0.42]} />
-            <meshBasicMaterial map={managerTex} toneMapped={false} />
           </mesh>
           {/* Bàn làm việc lớn cán bộ phụ trách + Màn hình máy tính */}
           <mesh position={[-0.9, 0.38, 0]} material={LIB_DESK_WOOD} castShadow={castShad}>

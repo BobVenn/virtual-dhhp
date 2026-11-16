@@ -1,5 +1,6 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import * as THREE from 'three';
+import { getSignMaterial } from '../../utils/materials';
 import { getBuildingBadgeTexture } from '../../utils/textures';
 
 interface BuildingSignProps {
@@ -40,16 +41,7 @@ export function BuildingSign({
     [code, sublabel, bgColor, textColor, isCompactPlaque]
   );
 
-  const faceMat = useMemo(
-    () => new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }),
-    [tex]
-  );
-
-  useEffect(() => {
-    return () => {
-      faceMat.dispose();
-    };
-  }, [faceMat]);
+  const faceMat = useMemo(() => getSignMaterial(tex), [tex]);
 
   return (
     <group position={position} rotation={[0, rotationY, 0]}>

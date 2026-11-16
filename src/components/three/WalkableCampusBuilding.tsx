@@ -7,7 +7,7 @@ import {
   WORLD_PLINTH_H,
 } from '../../data/inWorldBuildings';
 import { GamePhase, WalkableBuildingDef } from '../../types/campus';
-import { CampusMaterialPalette } from '../../utils/materials';
+import { CampusMaterialPalette, getSignMaterial } from '../../utils/materials';
 import {
   getChalkboardTexture,
   getDoanTnHeaderTexture,
@@ -420,7 +420,7 @@ export function WalkableCampusBuilding({
                               <boxGeometry args={[segW, 0.04, 0.05]} />
                             </mesh>
                             {showDetailed &&
-                              Array.from({ length: Math.max(2, Math.min(22, Math.floor(segW / 1.05))) }).map(
+                              Array.from({ length: Math.max(2, Math.min(4, Math.floor(segW / 3.2) + 1)) }).map(
                                 (_, bi, arr) => {
                                   const bx =
                                     -segW / 2 + 0.18 + ((segW - 0.36) * bi) / Math.max(1, arr.length - 1);
@@ -998,9 +998,8 @@ export function WalkableCampusBuilding({
                 <boxGeometry args={[9.2, 0.68, 0.42]} />
               </mesh>
               {doanTnSloganTex && (
-                <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H - 0.14, 0.43]}>
+                <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H - 0.14, 0.43]} material={getSignMaterial(doanTnSloganTex)}>
                   <planeGeometry args={[9.05, 0.62]} />
-                  <meshBasicMaterial map={doanTnSloganTex} toneMapped={false} />
                 </mesh>
               )}
               {/* Mái sảnh che phẳng nối từ thân tòa nhà ra dầm khẩu hiệu */}
@@ -1021,9 +1020,8 @@ export function WalkableCampusBuilding({
                 <coneGeometry args={[3.2, 1.4, 4]} />
               </mesh>
               {doanTnHeaderTex && (
-                <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + 0.96, 0.39]}>
+                <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + 0.96, 0.39]} material={getSignMaterial(doanTnHeaderTex)}>
                   <planeGeometry args={[6.15, 1.38]} />
-                  <meshBasicMaterial map={doanTnHeaderTex} toneMapped={false} />
                 </mesh>
               )}
             </group>
@@ -1120,6 +1118,7 @@ export function WalkableCampusBuilding({
                 : WORLD_PLINTH_H + totalHeight + 0.42,
               def.id === 'bld-b5' ? halfD + 0.38 : halfD + 0.28,
             ]}
+            material={getSignMaterial(emblemTex)}
           >
             <planeGeometry
               args={[
@@ -1127,7 +1126,6 @@ export function WalkableCampusBuilding({
                 def.hasGdqpEmblem ? 1.5 : 0.86,
               ]}
             />
-            <meshBasicMaterial map={emblemTex} toneMapped={false} />
           </mesh>
           {def.id === 'bld-b5' && (
             <>
@@ -1155,13 +1153,17 @@ export function WalkableCampusBuilding({
 
       {def.hasBanners && bannerBlueTex && bannerRedTex && def.floors >= 3 && (
         <>
-          <mesh position={[-def.width * 0.28, WORLD_PLINTH_H + WORLD_FLOOR_H * 2 + 0.42, halfD + 0.04]}>
+          <mesh
+            position={[-def.width * 0.28, WORLD_PLINTH_H + WORLD_FLOOR_H * 2 + 0.42, halfD + 0.04]}
+            material={getSignMaterial(bannerBlueTex)}
+          >
             <planeGeometry args={[def.width * 0.32, 0.56]} />
-            <meshBasicMaterial map={bannerBlueTex} toneMapped={false} />
           </mesh>
-          <mesh position={[def.width * 0.28, WORLD_PLINTH_H + WORLD_FLOOR_H * 2 + 0.42, halfD + 0.04]}>
+          <mesh
+            position={[def.width * 0.28, WORLD_PLINTH_H + WORLD_FLOOR_H * 2 + 0.42, halfD + 0.04]}
+            material={getSignMaterial(bannerRedTex)}
+          >
             <planeGeometry args={[def.width * 0.32, 0.56]} />
-            <meshBasicMaterial map={bannerRedTex} toneMapped={false} />
           </mesh>
         </>
       )}
