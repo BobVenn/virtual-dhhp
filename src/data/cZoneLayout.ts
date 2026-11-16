@@ -150,7 +150,7 @@ export const C_ZONE_SKYBRIDGE_DECKS: SkybridgeDeckRect[] = [
     id: 'skybridge-c5-c6',
     label: 'Hành lang cầu tầng 2 (C5–C9–C8–C6)',
     minX: -57.75,
-    maxX: -29.45,
+    maxX: -31.85,
     minZ: 4.95,
     maxZ: 7.45,
   },
@@ -238,13 +238,13 @@ export function getSkybridgeOverheadCeilingAt(
 export const C_ZONE_PARAPET_SEGMENTS = {
   // East-West skybridge (Z = 5.0..7.4)
   ewNorth: [
-    [-57.7, -54.2],
-    [-44.8, -41.8],
-    [-32.4, -29.5],
+    [-57.7, -54.7],
+    [-45.3, -43.4],
+    [-34.0, -31.9],
   ] as [number, number][],
   ewSouth: [
     [-57.7, C_ZONE_COURTYARD_STAIR.gapMinX],
-    [C_ZONE_COURTYARD_STAIR.gapMaxX, -29.5],
+    [C_ZONE_COURTYARD_STAIR.gapMaxX, -31.9],
   ] as [number, number][],
   // North-South skybridge (X = -57.75..-55.25)
   nsMinZ: 19.55,
@@ -253,10 +253,10 @@ export const C_ZONE_PARAPET_SEGMENTS = {
 
 export const EW_PIER_SPECS: { x: number; northPier: boolean }[] = [
   { x: -56.0, northPier: true },
-  { x: -49.5, northPier: false }, // C9 front uses building facade edge on North side
-  { x: -43.3, northPier: true },
-  { x: -37.1, northPier: false }, // C8 front uses building facade edge on North side
-  { x: -30.9, northPier: true },
+  { x: -50.0, northPier: false }, // C9 front uses building facade edge on North side
+  { x: -44.35, northPier: true },
+  { x: -38.7, northPier: false }, // C8 front uses building facade edge on North side
+  { x: -32.95, northPier: true },
 ];
 
 export const NS_PIER_ZS = [23.0, 28.0, 33.0, 38.0, 41.6];

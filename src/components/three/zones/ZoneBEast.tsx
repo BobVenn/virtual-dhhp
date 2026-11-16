@@ -699,12 +699,12 @@ export function ZoneBEast({ quality, gamePhase, playerPosRef }: ZoneProps) {
             </mesh>
             {/* Outdoor Patio Paving in front of Căng tin B8 */}
             <mesh
-              position={[-10.4, 0.032, 44.5]}
+              position={[-10.1, 0.032, 44.5]}
               rotation={[-Math.PI / 2, 0, 0]}
               material={mats.pavingStone}
               receiveShadow={castShad}
             >
-              <planeGeometry args={[6.4, 14.5]} />
+              <planeGeometry args={[5.8, 14.5]} />
             </mesh>
 
             {northBuildings.map((def) => (

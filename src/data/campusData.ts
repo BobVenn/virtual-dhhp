@@ -174,7 +174,7 @@ export const LANDMARKS: LandmarkData[] = [
     interactPosition: [-49.5, 0, 54],
     interactRadius: 8.5,
     spawnFocusPosition: [-47.8, 0, 54],
-    footprint: { x: -61.5, z: 54, width: 10.4, depth: 21.6, color: '#d4847a', shortLabel: 'C3' },
+    footprint: { x: -61.5, z: 54, width: 10.4, depth: 19.6, color: '#d4847a', shortLabel: 'C3' },
     summary:
       'Nhà C3 là tòa giảng đường 4 tầng gắn bó với sinh viên Khoa Công nghệ Thông tin (FIT), nối thông trực tiếp sang Nhà C1 bằng hành lang cột trắng dọc theo sân cỏ xanh rộng lớn phía trước.',
     architectureNote:
@@ -298,13 +298,13 @@ export const LANDMARKS: LandmarkData[] = [
     departments: ['Khoa Điện - Cơ', 'Khoa Xây dựng', 'Khối phụ trợ C8, C9'],
     zone: 'zone_c_west',
     category: 'Giảng đường Khu C',
-    position: [-25.8, 0, 2],
-    interactPosition: [-20.0, 0, 2],
+    position: [-28.2, 0, 2],
+    interactPosition: [-21.5, 0, 2],
     interactRadius: 8.0,
-    spawnFocusPosition: [-19.0, 0, 2],
-    footprint: { x: -25.8, z: 2, width: 7.4, depth: 29.0, color: '#b8533e', shortLabel: 'C6' },
+    spawnFocusPosition: [-20.5, 0, 2],
+    footprint: { x: -28.2, z: 2, width: 7.4, depth: 29.0, color: '#b8533e', shortLabel: 'C6' },
     summary:
-      'Nhà C6 chạy dọc theo trục đường chính ở phía Đông cụm C, nổi bật với phần sảnh bán nguyệt nhô ra mặt đường và hành lang cầu tầng 2 lát gạch nối thông sang cụm giảng đường 2 tầng C8, C9, Nhà C5 và Nhà C3.',
+      'Nhà C6 chạy dọc bên Tây trục đường chính ở phía Đông cụm C, nổi bật với phần sảnh bán nguyệt gọn gàng sát vỉa hè và hành lang cầu tầng 2 lát gạch nối thông sang cụm giảng đường 2 tầng C8, C9, Nhà C5 và Nhà C3.',
     architectureNote:
       'Dãy nhà 4 tầng hướng Bắc–Nam sơn kem-trắng, mái ngói đỏ, kết hợp hành lang cầu tầng 2 mở kết nối liên hoàn C3–C5–C9–C8–C6 và giảng đường bậc thang 2 tầng tại C8, C9.',
     photoUrl: '/assets/aistudio/image_09dd6929.png',
@@ -758,12 +758,12 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   { id: 'col-nhaxe-c1', type: 'box', minX: -72.9, maxX: -68.1, minZ: 85.5, maxZ: 104.5, minY: 0, maxY: 2.82 },
   { id: 'col-c3-fit', type: 'box', minX: -52.1, maxX: -50.9, minZ: 52.1, maxZ: 55.9, minY: 0, maxY: 1.75 },
   { id: 'col-nhaxe-c5', type: 'box', minX: -72.5, maxX: -68.7, minZ: -3.0, maxZ: 17.0, minY: 0, maxY: 2.82 },
-  { id: 'col-c6-bay', type: 'box', minX: -22.15, maxX: -19.7, minZ: 0.6, maxZ: 5.4, minY: 0, maxY: 17.5 },
-  { id: 'col-c6-round', type: 'circle', x: -33.5, z: -9.5, radius: 2.1, minY: 0, maxY: 4.3 },
+  { id: 'col-c6-bay', type: 'circle', x: -24.5, z: 3.0, radius: 1.32, minY: 0, maxY: 17.5 },
+  { id: 'col-c6-round', type: 'circle', x: -37.0, z: -11.5, radius: 2.1, minY: 0, maxY: 4.3 },
   { id: 'col-a-nhaxe-ne-bikes', type: 'box', minX: 75.8, maxX: 77.4, minZ: 61.6, maxZ: 68.8, minY: 0, maxY: 0.92 },
 
   // Cột hành lang trắng nối C1 – C3 (mỗi cột 0.3x0.3 để đi bộ lọt giữa thoải mái)
-  ...[65.1, 69.2, 73.2, 76.5, 79.3].flatMap((cz, ci) =>
+  ...[64.1, 69.1, 73.2, 76.5, 79.3].flatMap((cz, ci) =>
     [-57.55, -54.85].map((cx, sideIdx) => ({
       id: `col-c13-${ci}-${sideIdx}`,
       type: 'box' as const,

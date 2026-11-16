@@ -88,21 +88,21 @@ export function ZoneCWest({ quality, gamePhase, playerPosRef }: ZoneProps) {
               </mesh>
             </group>
 
-            {/* Hành lang cột trắng nối thông giữa Tòa C1 (z=79.4) và Tòa C3 (z=64.8) */}
-            <group name="c1-c3-white-corridor" position={[-56.2, 0, 72.1]}>
+            {/* Hành lang cột trắng nối thông giữa Tòa C1 (z=79.4) và Tòa C3 (z=63.8) */}
+            <group name="c1-c3-white-corridor" position={[-56.2, 0, 71.6]}>
               {/* Nền lát gạch nối thẳng giữa hành lang C3 và C1 (tránh chênh đường nhựa z=66.5) */}
-              <mesh position={[0, 0.045, 1.8]} material={mats.pavingStone} receiveShadow={castShad}>
+              <mesh position={[0, 0.045, 2.1]} material={mats.pavingStone} receiveShadow={castShad}>
                 <boxGeometry args={[3.1, 0.09, 11.4]} />
               </mesh>
               {/* Mái bằng trắng liên hoàn nối liền mái hiên C1 và C3 */}
               <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H - 0.1, 0]} material={mats.stuccoWhite} castShadow={castShad} receiveShadow={castShad}>
-                <boxGeometry args={[3.45, 0.28, 14.8]} />
+                <boxGeometry args={[3.45, 0.28, 15.8]} />
               </mesh>
               <mesh position={[0, WORLD_PLINTH_H + WORLD_FLOOR_H + 0.12, 0]} material={mats.stuccoWhite} castShadow={castShad}>
-                <boxGeometry args={[3.55, 0.16, 14.8]} />
+                <boxGeometry args={[3.55, 0.16, 15.8]} />
               </mesh>
-              {/* Hàng cột trắng đôi dọc hành lang (khoảng hở rộng tại z=65.1..69.2 cho đường ngang z=66.5 đi qua thoải mái) */}
-              {[-7.0, -2.9, 1.1, 4.4, 7.2].map((cz, ci) => (
+              {/* Hàng cột trắng đôi dọc hành lang (khoảng hở rộng tại z=64.1..69.1 cho đường ngang z=66.5 đi qua thoải mái) */}
+              {[-7.5, -2.5, 1.6, 4.9, 7.7].map((cz, ci) => (
                 <group key={`c13-col-${ci}`} position={[0, 0, cz]}>
                   <mesh position={[-1.35, (WORLD_PLINTH_H + WORLD_FLOOR_H - 0.14) / 2, 0]} material={mats.stuccoWhite} castShadow={castShad}>
                     <boxGeometry args={[0.28, WORLD_PLINTH_H + WORLD_FLOOR_H - 0.14, 0.28]} />
@@ -191,22 +191,22 @@ export function ZoneCWest({ quality, gamePhase, playerPosRef }: ZoneProps) {
               ))}
             </group>
 
-            {/* C6 Semicircular East Bay & Gazebo */}
-            <group position={[-22.1, 0, 3.0]}>
+            {/* C6 Semicircular East Bay & Gazebo (tucked cleanly behind West curb x = -22.7) */}
+            <group position={[-24.5, 0, 3.0]}>
               <mesh position={[0, WORLD_FLOOR_H * 2, 0]} material={mats.stuccoCream} castShadow={castShad}>
-                <cylinderGeometry args={[2.3, 2.4, WORLD_FLOOR_H * 4, 16, 1, false, 0, Math.PI]} />
+                <cylinderGeometry args={[1.25, 1.3, WORLD_FLOOR_H * 4, 16, 1, false, 0, Math.PI]} />
               </mesh>
               <mesh position={[0, WORLD_FLOOR_H * 4 + 0.35, 0]} material={mats.roofBurgundyTile} castShadow={castShad}>
-                <cylinderGeometry args={[2.7, 2.7, 0.7, 16, 1, false, 0, Math.PI]} />
+                <cylinderGeometry args={[1.5, 1.5, 0.7, 16, 1, false, 0, Math.PI]} />
               </mesh>
-              <BuildingSign code="C6" position={[2.52, WORLD_FLOOR_H * 2 + 0.4, 0]} rotationY={Math.PI / 2} />
+              <BuildingSign code="C6" position={[1.42, WORLD_FLOOR_H * 2 + 0.4, 0]} rotationY={Math.PI / 2} />
             </group>
 
             {/* Hệ thống hành lang cầu tầng 2 lát gạch nối thông C5 ↔ C9 ↔ C8 ↔ C6 và C3 ↔ C5 */}
             <SkybridgesCZone mats={mats} castShad={castShad} />
 
             {/* Nhà tròn / Giếng tròn phía Tây Nhà C6 */}
-            <group position={[-33.5, 0, -9.5]}>
+            <group position={[-37.0, 0, -11.5]}>
               <mesh position={[0, 1.6, 0]} material={mats.stuccoCream} castShadow={castShad} receiveShadow={castShad}>
                 <cylinderGeometry args={[1.95, 2.05, 3.2, 16]} />
               </mesh>

@@ -27,14 +27,14 @@ const LAMP_POSITIONS: [number, number][] = [
   [-14.2, 2],
   [-21.8, -22],
   [-14.2, -22],
-  [27.2, 100],
-  [32.8, 100],
-  [27.2, 64],
-  [32.8, 64],
-  [27.2, 20],
-  [32.8, 20],
-  [27.2, -22],
-  [32.8, -22],
+  [27.7, 100],
+  [32.7, 100],
+  [27.7, 64],
+  [32.7, 64],
+  [27.7, 20],
+  [32.7, 20],
+  [27.7, -22],
+  [32.7, -22],
 ];
 
 // Stone & avenue classic park benches placed along avenues, Vườn Sinh Nông & courtyards
@@ -348,6 +348,11 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
             <planeGeometry args={[2.7, 7.0]} />
             <meshStandardMaterial {...makePavingProps(2.7, 7.0)} color="#cbc5b9" />
           </mesh>
+          {/* West stone-tiled sidewalk along Thư viện C4 & Nhà C6 (z = -13..43) */}
+          <mesh position={[-23.65, 0.028, 15.0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+            <planeGeometry args={[1.7, 56.0]} />
+            <meshStandardMaterial {...makePavingProps(1.7, 56.0)} color="#cbc5b9" />
+          </mesh>
           {/* East green palm planting strip along main boulevard curb (z = 72..108) */}
           <mesh position={[-12.82, 0.032, 90.0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
             <planeGeometry args={[0.85, 36.0]} />
@@ -356,10 +361,10 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         </>
       )}
 
-      {/* Trục đường Đông-Trung tâm (x = 30) */}
-      <mesh position={[30, 0.025, 14]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
-        <planeGeometry args={[5.8, 200]} />
-        <meshStandardMaterial {...makeAsphaltProps(5.8, 200)} color="#a0a7b0" />
+      {/* Trục đường Đông-Trung tâm (x = 30.2, lùi gọn tránh mái B10 & hàng rào GDQP) */}
+      <mesh position={[30.2, 0.025, 14]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[4.8, 200]} />
+        <meshStandardMaterial {...makeAsphaltProps(4.8, 200)} color="#a0a7b0" />
       </mesh>
 
       {/* Sân nhựa rộng toàn cụm Khu A (A1–A9) & Lối vào Cổng A (x = 56.0) */}
@@ -394,9 +399,9 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         <planeGeometry args={[9.4, 20.4]} />
         <meshStandardMaterial {...makeAsphaltProps(9.4, 20.4)} color="#989fa9" />
       </mesh>
-      <mesh position={[-63.5, 0.024, 42]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
-        <planeGeometry args={[4.4, 136]} />
-        <meshStandardMaterial {...makeAsphaltProps(4.4, 136)} color="#9da4ae" />
+      <mesh position={[-64.8, 0.024, 86.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[4.2, 42]} />
+        <meshStandardMaterial {...makeAsphaltProps(4.2, 42)} color="#9da4ae" />
       </mesh>
 
       {/* Đường ngang nội bộ Khu C – Khu B (tới trục x = 30) */}
@@ -422,9 +427,9 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         <meshStandardMaterial {...makeAsphaltProps(46, 4.8)} color="#a0a7b0" />
       </mesh>
       {/* Nhánh đường ngang giữa B8-B10 và Vườn Sinh Nông (bắc Căng tin B8) */}
-      <mesh position={[16, 0.023, 20.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
-        <planeGeometry args={[72, 4.6]} />
-        <meshStandardMaterial {...makeAsphaltProps(72, 4.6)} color="#a0a7b0" />
+      <mesh position={[16, 0.023, 19.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[72, 3.8]} />
+        <meshStandardMaterial {...makeAsphaltProps(72, 3.8)} color="#a0a7b0" />
       </mesh>
       {/* Đường ngang dẫn thẳng qua Cổng Chính Trung tâm GDQP-AN (x=-60..+65, z=-34) */}
       <mesh position={[2, 0.026, -34]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
