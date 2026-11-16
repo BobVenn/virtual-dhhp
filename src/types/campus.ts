@@ -19,7 +19,8 @@ export type InteractableKind =
   | 'librarian'
   | 'chalkboard'
   | 'fitness_equipment'
-  | 'track_start';
+  | 'track_start'
+  | 'office_service';
 
 export type ExerciseEquipmentType =
   | 'air_walker'

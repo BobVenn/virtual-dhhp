@@ -26,6 +26,7 @@ import {
   Map as MapIcon,
   MessageCircle,
   Pause,
+  Printer,
   RotateCcw,
   Settings,
   Shirt,
@@ -339,6 +340,9 @@ export function GameHUD({
                   )}
                   {activeInteractablePrompt.kind === 'track_start' && (
                     <Timer className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  )}
+                  {activeInteractablePrompt.kind === 'office_service' && (
+                    <Printer className="w-3.5 h-3.5 text-sky-300 shrink-0" />
                   )}
                   <span className="truncate">
                     {showTouchControls

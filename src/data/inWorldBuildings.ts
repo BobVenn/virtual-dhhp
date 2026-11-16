@@ -1,6 +1,11 @@
 import { CampusCollider, InteriorLocationState, WalkableBuildingDef } from '../types/campus';
 import { PLAYER_COLLISION_HEIGHT, resolvePlayerCollision } from '../utils/collision';
 import {
+  getAdminDepartmentRoomName,
+  getAdminRoomPlan,
+  isAdminOfficeBuilding,
+} from './adminOfficeLayout';
+import {
   evalPitchedHippedRoofY,
   getBestStaticRoofAt,
   getStaticOverheadCeilingAt,
@@ -78,23 +83,24 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
   {
     id: 'bld-a2',
     code: 'A2',
-    name: 'Nhà A2 — Khu A',
+    name: 'Nhà A2 — Văn phòng Tiếp nhận & Giấy tờ SV',
+    sublabel: 'MỘT CỬA · SV',
     center: [43.2, 109.5],
     width: 14.0,
     depth: 6.4,
     floors: 2,
     rotationY: Math.PI,
     style: 'cream_terracotta',
-    interiorType: 'classroom',
+    interiorType: 'admin',
     roomPrefix: 'A2',
     stairSide: 'right',
     roofType: 'hipped',
     signSides: ['front', 'back'],
-    boardSubject: 'GIẢNG ĐƯỜNG A2 · KHOA LÝ LUẬN CHÍNH TRỊ',
+    boardSubject: 'NHÀ A2 · BỘ PHẬN MỘT CỬA & XIN GIẤY TỜ SINH VIÊN',
     boardLines: [
-      'Chuyên đề: Triết học Mác – Lênin & Kinh tế chính trị',
-      '• Phương pháp luận duy vật biện chứng',
-      '• Vận dụng trong thực tiễn phát triển kinh tế cảng biển Hải Phòng',
+      'Hướng dẫn Thủ tục Hành chính & Xin giấy tờ Sinh viên ĐHHP',
+      '• Cấp Giấy xác nhận sinh viên, Giấy vay vốn & Ưu đãi giáo dục',
+      '• Tiếp nhận hồ sơ chế độ chính sách, học bổng & rèn luyện',
     ],
   },
   {
@@ -123,45 +129,47 @@ export const WALKABLE_BUILDINGS: WalkableBuildingDef[] = [
   {
     id: 'bld-a5',
     code: 'A5',
-    name: 'Nhà A5 — Khu A',
+    name: 'Nhà A5 — Văn phòng Tài vụ & Quản trị',
+    sublabel: 'TÀI VỤ',
     center: [72.2, 100.0],
     width: 9.2,
     depth: 8.0,
     floors: 2,
     rotationY: -Math.PI / 2,
     style: 'cream_terracotta',
-    interiorType: 'classroom',
+    interiorType: 'admin',
     roomPrefix: 'A5',
     stairSide: 'right',
     roofType: 'hipped',
     signSides: ['front', 'left'],
-    boardSubject: 'NHÀ A5 · PHÒNG BỒI DƯỠNG & HÀNH CHÍNH KHU A',
+    boardSubject: 'NHÀ A5 · PHÒNG KẾ HOẠCH – TÀI CHÍNH & QUẢN TRỊ',
     boardLines: [
-      'Chuyên đề Nghiệp vụ Sư phạm & Quản lý Giáo dục',
-      '• Đổi mới kiểm tra đánh giá theo định hướng năng lực',
-      '• Tổ chức hoạt động trải nghiệm sáng tạo',
+      'Hướng dẫn Thu học phí, Hóa đơn & Chi trả Học bổng SV',
+      '• Xác nhận hoàn thành học phí & Cấp biên lai điện tử',
+      '• Giải quyết chế độ miễn giảm học phí & Quản trị thiết bị',
     ],
   },
   {
     id: 'bld-a6',
     code: 'A6',
-    name: 'Nhà A6 — Khu A',
+    name: 'Nhà A6 — Văn phòng Đào tạo & Học vụ',
+    sublabel: 'PHÒNG ĐÀO TẠO',
     center: [73.6, 84.4],
     width: 21.6,
     depth: 6.8,
     floors: 2,
     rotationY: -Math.PI / 2,
     style: 'cream_terracotta',
-    interiorType: 'classroom',
+    interiorType: 'admin',
     roomPrefix: 'A6',
     stairSide: 'right',
     roofType: 'hipped',
     signSides: ['front', 'back'],
-    boardSubject: 'GIẢNG ĐƯỜNG A6 · ĐÀO TẠO SAU ĐẠI HỌC',
+    boardSubject: 'NHÀ A6 · PHÒNG ĐÀO TẠO, KHẢO THÍ & CẤP BẢNG ĐIỂM',
     boardLines: [
-      'Hội thảo Nghiên cứu Khoa học & Phương pháp Giảng dạy',
-      '• Quy trình thiết kế đề tài nghiên cứu ứng dụng',
-      '• Thảo luận nhóm chuyên môn tầng 1 – 2',
+      'Hướng dẫn Thủ tục Học vụ, Cấp Bảng điểm & Chứng chỉ SV',
+      '• Cấp bảng điểm học kỳ, chứng nhận kết quả học tập & tốt nghiệp',
+      '• Hỗ trợ đăng ký tín chỉ, phúc khảo bài thi & chuẩn đầu ra',
     ],
   },
   {
@@ -1762,6 +1770,47 @@ export function getBuildingLayout(def: WalkableBuildingDef): BuildingLayoutInfo 
     floorColliders,
     floor1Colliders,
   };
+
+  if (isAdminOfficeBuilding(def)) {
+    rooms.forEach((rm) => {
+      const plan = getAdminRoomPlan(def, info, rm);
+      plan.cabinets.forEach((cab, cIdx) => {
+        floorColliders.push({
+          id: `${def.id}-adm-cab-${rm.roomIdx}-${cIdx}`,
+          type: 'box',
+          minX: cab.x - cab.width / 2,
+          maxX: cab.x + cab.width / 2,
+          minZ: cab.z - cab.depth / 2,
+          maxZ: cab.z + cab.depth / 2,
+          minY: 0,
+          maxY: topY,
+        });
+      });
+      floorColliders.push({
+        id: `${def.id}-adm-prt-${rm.roomIdx}`,
+        type: 'box',
+        minX: plan.printerX - plan.printerStandW / 2,
+        maxX: plan.printerX + plan.printerStandW / 2,
+        minZ: plan.printerZ - plan.printerStandD / 2,
+        maxZ: plan.printerZ + plan.printerStandD / 2,
+        minY: 0,
+        maxY: topY,
+      });
+      plan.workstations.forEach((ws, wIdx) => {
+        floorColliders.push({
+          id: `${def.id}-adm-dsk-${rm.roomIdx}-${wIdx}`,
+          type: 'box',
+          minX: ws.x - ws.width / 2,
+          maxX: ws.x + ws.width / 2,
+          minZ: ws.z - ws.depth / 2 - 0.18,
+          maxZ: ws.z + ws.depth / 2,
+          minY: 0,
+          maxY: topY,
+        });
+      });
+    });
+  }
+
   layoutCache.set(def.id, info);
   return info;
 }
@@ -1776,13 +1825,7 @@ export function getRoomLabelForDef(
     return 'Hội trường Lớn A1 · Khán phòng 1 tầng';
   }
   if (def.interiorType === 'admin') {
-    const names = [
-      'Phòng Tiếp nhận SV',
-      'Phòng Hành chính',
-      'Phòng Công tác SV',
-      'Phòng Hội đồng',
-    ];
-    return `${def.roomPrefix}.${num} · ${names[roomIdx % names.length]}`;
+    return getAdminDepartmentRoomName(def.id, def.roomPrefix, floorIdx, roomIdx);
   }
   if (def.interiorType === 'canteen') {
     const names = ['Quầy Đồ ăn & Nước', 'Khu Bàn ăn', 'Góc Cafe Sinh viên'];

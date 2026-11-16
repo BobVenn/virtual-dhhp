@@ -17,9 +17,14 @@ import {
 import { DetailLevel, useNearBuilding } from './BuildingLOD';
 import { BuildingSign } from './BuildingSign';
 import { AcademicClassroomsInterior } from './AcademicClassroomsInterior';
+import { AdminOfficesInterior } from './AdminOfficesInterior';
 import { CanteenInterior } from './CanteenInterior';
 import { ModelClassroomInterior } from './ModelClassroomInterior';
 import { TieredLectureHallInterior } from './TieredLectureHallInterior';
+import {
+  getAdminDoorSignShort,
+  isAdminOfficeBuilding,
+} from '../../data/adminOfficeLayout';
 import { isAcademicClassroomRoom } from '../../data/classroomLayout';
 import {
   getSkybridgeBalconyGaps,
@@ -564,10 +569,20 @@ export function WalkableCampusBuilding({
                     </group>
                   )}
 
-                  {/* Open Doorway Header + Swung-Open Door Leaves */}
+                  {/* Open Doorway Header + Office Door Plaque + Swung-Open Door Leaves */}
                   <mesh position={[r.centerX, 2.48 + (wallH - 2.48) / 2, corridorZMin]} material={wallMat}>
                     <boxGeometry args={[doorW + 0.12, wallH - 2.48, 0.14]} />
                   </mesh>
+                  {showDetailed && isAdminOfficeBuilding(def) && (
+                    <BuildingSign
+                      code={`${def.roomPrefix}.${fIdx + 1}0${rIdx + 1}`}
+                      sublabel={getAdminDoorSignShort(def.id, fIdx, rIdx)}
+                      position={[r.centerX, 2.74, corridorZMin + 0.09]}
+                      rotationY={0}
+                      width={Math.min(1.82, doorW + 0.28)}
+                      height={0.42}
+                    />
+                  )}
                   {showDetailed &&
                     (def.interiorType === 'canteen' ? (
                       <>
@@ -586,6 +601,14 @@ export function WalkableCampusBuilding({
                           <boxGeometry args={[0.05, 2.44, 0.92]} />
                         </mesh>
                       </>
+                    ) : isAdminOfficeBuilding(def) ? (
+                      <mesh
+                        position={[r.doorMinX + 0.06, 1.23, corridorZMin - 0.38]}
+                        rotation={[0, -0.2, 0]}
+                        material={SHARED_GLASS_CLEAR}
+                      >
+                        <boxGeometry args={[0.05, 2.42, 0.78]} />
+                      </mesh>
                     ) : def.id === 'bld-a1' && fIdx === 0 && rIdx === 0 ? (
                       <>
                         {/* Cửa đôi mở rộng vào Phòng học mẫu Tầng 1 Nhà A1 */}
@@ -631,6 +654,19 @@ export function WalkableCampusBuilding({
                         chalkboardTex={chalkboardTex}
                         castShad={castShad}
                       />
+                    )
+                  ) : isAdminOfficeBuilding(def) ? (
+                    showFurniture &&
+                    chalkboardTex &&
+                    rIdx === 0 &&
+                    fIdx === 0 && (
+                      <mesh
+                        position={[r.minX + 0.16, 1.56, (-halfD + corridorZMin) / 2]}
+                        rotation={[0, Math.PI / 2, 0]}
+                      >
+                        <planeGeometry args={[2.1, 1.0]} />
+                        <meshStandardMaterial map={chalkboardTex} roughness={0.52} />
+                      </mesh>
                     )
                   ) : isAcademicClassroomRoom(def, fIdx, rIdx) ? null : (
                     showFurniture && (
@@ -780,8 +816,9 @@ export function WalkableCampusBuilding({
         );
       })}
 
-      {/* Batched Academic Classrooms Furniture (< 30m LOD, excludes Military/GDQP zone) */}
+      {/* Batched Academic Classrooms & Administrative Offices Furniture (< 30m LOD) */}
       {showFurniture && <AcademicClassroomsInterior def={def} castShad={castShad} />}
+      {showFurniture && <AdminOfficesInterior def={def} castShad={castShad} />}
       {showFurniture && <TieredLectureHallInterior def={def} castShad={castShad} />}
 
       {/* 3. Continuous Vertical Colonnade Pillars along Open Front Corridor (truncated at Floor 1 if inside Floor 2 skybridge mouth) */}

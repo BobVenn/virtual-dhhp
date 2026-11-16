@@ -13,6 +13,11 @@ import {
 import { BENCH_POSITIONS } from '../components/three/CampusTerrain';
 import { getAcademicRoomPlan, isAcademicClassroomRoom } from './classroomLayout';
 import {
+  getAdminDepartmentRoomName,
+  getAdminRoomPlan,
+  isAdminOfficeBuilding,
+} from './adminOfficeLayout';
+import {
   getLectureHallOffsetX,
   isLectureHallBuilding,
   isTieredLectureHall,
@@ -423,11 +428,16 @@ function buildCampusInteractables(): WorldInteractable[] {
           cz,
           ry
         );
+        const isAdminBld = isAdminOfficeBuilding(def);
         items.push({
           id: `${def.id}-chalkboard`,
           kind: 'chalkboard',
-          title: `Bảng xanh ${def.code}.101`,
-          promptLabel: 'Đọc câu đố & Lịch sử ĐH Hải Phòng',
+          title: isAdminBld
+            ? `Bảng thủ tục hành chính ${def.code}.101`
+            : `Bảng xanh ${def.code}.101`,
+          promptLabel: isAdminBld
+            ? 'Xem hướng dẫn xin giấy tờ & Câu đố ĐHHP'
+            : 'Đọc câu đố & Lịch sử ĐH Hải Phòng',
           buildingId: def.id,
           floorIdx: 0,
           x: bx,
@@ -514,6 +524,51 @@ function buildCampusInteractables(): WorldInteractable[] {
                     seatPos: [sx, yFloor + 0.43, sz],
                     seatYaw: -Math.PI / 2 + ry,
                   });
+                });
+              });
+            } else if (isAdminOfficeBuilding(def)) {
+              const plan = getAdminRoomPlan(def, layout, rm);
+              const deptTitle = getAdminDepartmentRoomName(
+                def.id,
+                def.roomPrefix,
+                fIdx,
+                rIdx
+              );
+              const [prx, prz] = toWorld(
+                plan.printerX,
+                plan.printerZ + 0.14,
+                cx,
+                cz,
+                ry
+              );
+              items.push({
+                id: `${def.id}-f${fIdx}-r${rIdx}-office`,
+                kind: 'office_service',
+                title: `Máy in & Hồ sơ · ${deptTitle}`,
+                promptLabel: 'Xin giấy xác nhận & In hồ sơ SV',
+                buildingId: def.id,
+                floorIdx: fIdx,
+                x: prx,
+                y: yFloor,
+                z: prz,
+              });
+
+              plan.workstations.forEach((ws, wIdx) => {
+                const [sx, sz] = toWorld(ws.x, ws.visitorChairZ, cx, cz, ry);
+                items.push({
+                  id: `${def.id}-f${fIdx}-r${rIdx}-admin-seat-${wIdx}`,
+                  kind: 'seat',
+                  title: deptTitle,
+                  promptLabel: ws.hasGlassCounter
+                    ? 'Ngồi quầy Một cửa làm thủ tục / xin giấy tờ'
+                    : 'Ngồi bàn làm việc gặp cán bộ phụ trách',
+                  buildingId: def.id,
+                  floorIdx: fIdx,
+                  x: sx,
+                  y: yFloor,
+                  z: sz,
+                  seatPos: [sx, yFloor + 0.43, sz],
+                  seatYaw: Math.PI + ry,
                 });
               });
             } else if (fIdx < Math.min(2, def.floors)) {

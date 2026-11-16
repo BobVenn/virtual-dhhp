@@ -51,6 +51,7 @@ import {
   TV_CHANNELS,
 } from './data/interactables';
 import { FITNESS_STATION_BY_ID } from './data/fitnessEquipment';
+import { getAdminOfficeServiceToast } from './data/adminOfficeLayout';
 import { CAMPUS_NPCS, GATE_ONBOARDING_NPC_IDS } from './data/npcs';
 import {
   ACHIEVEMENT_BADGES,
@@ -429,6 +430,8 @@ export default function App() {
   const photoCaptureTimerRef = useRef<number | null>(null);
   const photoRestoreTimerRef = useRef<number | null>(null);
   const questStartMsRef = useRef<number | null>(null);
+  const claimedOfficeBuildingsRef = useRef<Set<string>>(new Set());
+  const officePrintStepRef = useRef<number>(0);
 
   const showTouchControls = useShowTouchControls(settings.touchControlsMode);
 
@@ -1593,10 +1596,37 @@ export default function App() {
           }
 
           playUiClick(settings.soundEnabled);
-          showNotice(
-            `Đang ngồi tại ${nearbyInteractable.title} · Nghỉ ngơi hồi năng lượng`,
-            'info'
+          if (nearbyInteractable.id.includes('-admin-seat-')) {
+            showNotice(
+              `Đang ngồi làm thủ tục tại ${nearbyInteractable.title} · Qua Máy in góc phòng bấm [E] để in & nhận giấy tờ!`,
+              'info'
+            );
+          } else {
+            showNotice(
+              `Đang ngồi tại ${nearbyInteractable.title} · Nghỉ ngơi hồi năng lượng`,
+              'info'
+            );
+          }
+          return;
+        }
+        if (nearbyInteractable.kind === 'office_service') {
+          const bldKey = nearbyInteractable.buildingId ?? 'bld-a2';
+          const docName = getAdminOfficeServiceToast(
+            bldKey,
+            officePrintStepRef.current++
           );
+          const isFirstClaimInBuilding = !claimedOfficeBuildingsRef.current.has(bldKey);
+          playInspectChime(settings.soundEnabled, isFirstClaimInBuilding);
+          if (isFirstClaimInBuilding) {
+            claimedOfficeBuildingsRef.current.add(bldKey);
+            grantReward({
+              coins: 10,
+              rep: 2,
+              notice: `🖨️ Đã in & đóng dấu: ${docName} (+10 Xu, +2 ĐRL)!`,
+            });
+          } else {
+            showNotice(`🖨️ Đã in bản sao: ${docName}!`, 'info');
+          }
           return;
         }
         if (nearbyInteractable.kind === 'fitness_equipment') {
