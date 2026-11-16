@@ -31,6 +31,7 @@ import { STARTER_GUESTBOOK_ENTRIES } from '../data/guestbook';
 import { FACULTIES, UNIFORM_OUTFITS } from '../data/studentProfile';
 import {
   AccessoryType,
+  BackpackType,
   ChatMessage,
   EmoteType,
   FacultyId,
@@ -120,7 +121,9 @@ export interface LocalSyncPayload {
   heldItem?: HeldItemType | null;
   diningDish?: HeldItemType | null;
   accessory?: AccessoryType;
+  backpack?: BackpackType;
   vehicle?: VehicleType;
+  ridingHostId?: string;
 }
 
 export interface MultiplayerCallbacks {
@@ -194,6 +197,11 @@ const VALID_ACCESSORIES = new Set<AccessoryType>([
   'sunglasses',
   'headphones',
   'grad_hat',
+  'bucket_hat',
+  'bunny_ears',
+  'cat_headphones',
+  'halo',
+  'crown',
 ]);
 
 function normalizeAccessory(raw: unknown): AccessoryType {
@@ -202,7 +210,30 @@ function normalizeAccessory(raw: unknown): AccessoryType {
     : 'none';
 }
 
-const VALID_VEHICLES = new Set<VehicleType>(['foot', 'skateboard', 'bike']);
+const VALID_BACKPACKS = new Set<BackpackType>([
+  'classic',
+  'none',
+  'sport_bag',
+  'bear_bag',
+  'guitar',
+  'angel_wings',
+  'jetpack',
+]);
+
+function normalizeBackpack(raw: unknown): BackpackType {
+  return typeof raw === 'string' && VALID_BACKPACKS.has(raw as BackpackType)
+    ? (raw as BackpackType)
+    : 'classic';
+}
+
+const VALID_VEHICLES = new Set<VehicleType>([
+  'foot',
+  'skateboard',
+  'scooter',
+  'bike',
+  'cruiser_bike',
+  'ebike',
+]);
 
 function normalizeVehicle(raw: unknown): VehicleType {
   return typeof raw === 'string' && VALID_VEHICLES.has(raw as VehicleType)
@@ -423,7 +454,12 @@ export class CampusMultiplayerClient {
               heldItem: normalizeHeldItem(raw.heldItem),
               diningDish: normalizeHeldItem(raw.diningDish),
               accessory: normalizeAccessory(raw.accessory),
+              backpack: normalizeBackpack(raw.backpack),
               vehicle: normalizeVehicle(raw.vehicle),
+              ridingHostId:
+                typeof raw.ridingHostId === 'string' && raw.ridingHostId.trim()
+                  ? raw.ridingHostId.trim().slice(0, 64)
+                  : undefined,
               updatedAt: updatedAt || now,
               chatMessage: activeBubbleText,
               chatAt: activeBubbleAt,
@@ -513,8 +549,10 @@ export class CampusMultiplayerClient {
     const heldItemStr = payload.heldItem ?? '';
     const diningDishStr = payload.diningDish ?? '';
     const accessoryStr = payload.accessory ?? 'none';
+    const backpackStr = payload.backpack ?? 'classic';
     const vehicleStr = payload.vehicle ?? 'foot';
-    const sig = `${rx}|${ry}|${rz}|${ryaw}|${payload.isFlying ? 1 : 0}|${seatIdStr}|${activityStr}|${heldItemStr}|${diningDishStr}|${accessoryStr}|${vehicleStr}|${payload.gender}|${payload.outfit}|${payload.facultyId}|${payload.name}|${classStr}`;
+    const ridingHostStr = (payload.ridingHostId ?? '').trim().slice(0, 64);
+    const sig = `${rx}|${ry}|${rz}|${ryaw}|${payload.isFlying ? 1 : 0}|${seatIdStr}|${activityStr}|${heldItemStr}|${diningDishStr}|${accessoryStr}|${backpackStr}|${vehicleStr}|${ridingHostStr}|${payload.gender}|${payload.outfit}|${payload.facultyId}|${payload.name}|${classStr}`;
 
     const now = Date.now();
     if (!force && sig === this.lastSyncedSignature && now - this.lastSyncAt < 15_000) {
@@ -539,7 +577,9 @@ export class CampusMultiplayerClient {
       heldItem: heldItemStr,
       diningDish: diningDishStr,
       accessory: accessoryStr,
+      backpack: backpackStr,
       vehicle: vehicleStr,
+      ridingHostId: ridingHostStr,
       updatedAt: now,
     };
 

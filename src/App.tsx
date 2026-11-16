@@ -37,9 +37,12 @@ import {
   DAILY_QUEST_DEFS,
   FOOD_SPEED_BUFF_MS,
   getTodayDateKey,
+  isHostEligibleForBikeRide,
+  isTwoSeaterVehicle,
   normalizeDailyQuests,
   parseVndPriceToCoins,
   SHOP_ACCESSORIES,
+  SHOP_BACKPACKS,
   SHOP_VEHICLES,
   STADIUM_TRACK_CHECKPOINTS,
   STARTING_COINS,
@@ -70,6 +73,7 @@ import {
 import { multiplayerClient } from './services/multiplayerService';
 import {
   AccessoryType,
+  BackpackType,
   CampusMemory,
   ChatChannel,
   ChatMessage,
@@ -106,6 +110,7 @@ import {
   resumeAudioOnGesture,
   updateAmbientAudio,
 } from './utils/audio';
+import { PILLION_DISMOUNT_SIDE_OFFSET } from './utils/bikeRideRuntime';
 import {
   isInAppWebView,
   shouldDefaultLowQuality,
@@ -270,9 +275,14 @@ export default function App() {
   const [ownedAccessories, setOwnedAccessories] = useState<AccessoryType[]>(
     () => savedProgress?.ownedAccessories ?? ['none']
   );
+  const [ownedBackpacks, setOwnedBackpacks] = useState<BackpackType[]>(
+    () => savedProgress?.ownedBackpacks ?? ['classic', 'none']
+  );
   const [ownedVehicles, setOwnedVehicles] = useState<VehicleType[]>(
     () => savedProgress?.ownedVehicles ?? ['foot']
   );
+  const [nearbyBikeHostId, setNearbyBikeHostId] = useState<string | null>(null);
+  const [ridingBikeHostId, setRidingBikeHostId] = useState<string | null>(null);
   const [dailyQuests, setDailyQuests] = useState<DailyQuestProgress>(() =>
     normalizeDailyQuests(savedProgress?.dailyQuests)
   );
@@ -389,7 +399,9 @@ export default function App() {
     facultyId: profile.facultyId,
     outfit: profile.outfit,
     accessory: profile.accessory ?? 'none',
+    backpack: profile.backpack ?? 'classic',
     vehicle: profile.vehicle ?? 'foot',
+    ridingHostId: ridingBikeHostId ?? '',
     isFlying,
     seatId: localSeatId,
     activity: localActivity,
@@ -403,7 +415,9 @@ export default function App() {
     facultyId: profile.facultyId,
     outfit: profile.outfit,
     accessory: profile.accessory ?? 'none',
+    backpack: profile.backpack ?? 'classic',
     vehicle: profile.vehicle ?? 'foot',
+    ridingHostId: ridingBikeHostId ?? '',
     isFlying,
     seatId: localSeatId,
     activity: localActivity,
@@ -506,7 +520,9 @@ export default function App() {
         facultyId: meta.facultyId,
         outfit: meta.outfit,
         accessory: meta.accessory,
+        backpack: meta.backpack,
         vehicle: meta.vehicle,
+        ridingHostId: meta.ridingHostId,
         x: pos.x,
         y: pos.y,
         z: pos.z,
@@ -542,7 +558,9 @@ export default function App() {
         facultyId: m.facultyId,
         outfit: m.outfit,
         accessory: m.accessory,
+        backpack: m.backpack,
         vehicle: m.vehicle,
+        ridingHostId: m.ridingHostId,
         x: p.x,
         y: p.y,
         z: p.z,
@@ -561,7 +579,7 @@ export default function App() {
     };
   }, [isInWorldSession]);
 
-  // Immediate sync when outfit, accessory, vehicle, gender, name, classGroup, faculty, seat/workout, food, or flight state changes
+  // Immediate sync when outfit, accessory, backpack, vehicle, ridingHostId, gender, name, classGroup, faculty, seat/workout, food, or flight state changes
   useEffect(() => {
     if (!isInWorldSession) return;
     const p = playerPosRef.current;
@@ -572,7 +590,9 @@ export default function App() {
       facultyId: profile.facultyId,
       outfit: profile.outfit,
       accessory: profile.accessory ?? 'none',
+      backpack: profile.backpack ?? 'classic',
       vehicle: profile.vehicle ?? 'foot',
+      ridingHostId: ridingBikeHostId ?? '',
       x: p.x,
       y: p.y,
       z: p.z,
@@ -591,12 +611,14 @@ export default function App() {
     localDiningDish,
     localSeatId,
     profile.accessory,
+    profile.backpack,
     profile.classGroup,
     profile.facultyId,
     profile.gender,
     profile.name,
     profile.outfit,
     profile.vehicle,
+    ridingBikeHostId,
   ]);
 
   // Subscribe & publish Live Server Leaderboard
@@ -658,6 +680,21 @@ export default function App() {
         ? INTERACTABLE_BY_ID.get(nearbyInteractableId) ?? null
         : null,
     [nearbyInteractableId]
+  );
+
+  const nearbyBikeHost = useMemo(() => {
+    if (!nearbyBikeHostId) return null;
+    const candidate = remotePlayers.find((p) => p.id === nearbyBikeHostId);
+    if (!candidate) return null;
+    return isHostEligibleForBikeRide(candidate, remotePlayers) ? candidate : null;
+  }, [nearbyBikeHostId, remotePlayers]);
+
+  const ridingBikeHost = useMemo(
+    () =>
+      ridingBikeHostId
+        ? remotePlayers.find((p) => p.id === ridingBikeHostId) ?? null
+        : null,
+    [remotePlayers, ridingBikeHostId]
   );
 
   const inspectingLandmark = useMemo(
@@ -929,6 +966,7 @@ export default function App() {
       goalsScored,
       bestLapSec,
       ownedAccessories,
+      ownedBackpacks,
       ownedVehicles,
       dailyQuests,
       discoveredSecrets,
@@ -948,6 +986,7 @@ export default function App() {
     goalsScored,
     hasStudentCard,
     ownedAccessories,
+    ownedBackpacks,
     ownedVehicles,
     profile,
     purchasedItems,
@@ -1386,6 +1425,33 @@ export default function App() {
     [coins, ownedAccessories, settings.soundEnabled, showNotice]
   );
 
+  const handleBuyOrEquipBackpack = useCallback(
+    (id: BackpackType) => {
+      const def = SHOP_BACKPACKS.find((b) => b.id === id);
+      if (!def) return;
+      const owned = def.price === 0 || ownedBackpacks.includes(id);
+      if (!owned) {
+        if (coins < def.price) {
+          showNotice(`Cần thêm ${def.price - coins} Xu để mua ${def.name}.`, 'info');
+          return;
+        }
+        setCoins((c) => Math.max(0, c - def.price));
+        setOwnedBackpacks((prev) => (prev.includes(id) ? prev : [...prev, id]));
+        setProfile((prev) => ({ ...prev, backpack: id }));
+        playQuestCompleteDing(settings.soundEnabled);
+        showNotice(`Đã mua & đeo ${def.name}!`, 'energy');
+        return;
+      }
+      playUiClick(settings.soundEnabled);
+      setProfile((prev) => ({ ...prev, backpack: id }));
+      showNotice(
+        id === 'none' ? 'Đã tháo balo.' : `Đang đeo ${def.name}!`,
+        'info'
+      );
+    },
+    [coins, ownedBackpacks, settings.soundEnabled, showNotice]
+  );
+
   const handleBuyOrEquipVehicle = useCallback(
     (id: VehicleType) => {
       const def = SHOP_VEHICLES.find((v) => v.id === id);
@@ -1410,6 +1476,93 @@ export default function App() {
     [coins, ownedVehicles, settings.soundEnabled, showNotice]
   );
 
+  const handleDismountBike = useCallback(
+    (noticeText?: string) => {
+      setRidingBikeHostId((prev) => {
+        if (!prev) return null;
+        const yaw = playerYawRef.current;
+        playerPosRef.current.x = THREE.MathUtils.clamp(
+          playerPosRef.current.x + Math.cos(yaw) * PILLION_DISMOUNT_SIDE_OFFSET,
+          CAMPUS_BOUNDS.minX + 1,
+          CAMPUS_BOUNDS.maxX - 1
+        );
+        playerPosRef.current.z = THREE.MathUtils.clamp(
+          playerPosRef.current.z - Math.sin(yaw) * PILLION_DISMOUNT_SIDE_OFFSET,
+          CAMPUS_BOUNDS.minZ + 1,
+          CAMPUS_BOUNDS.maxZ - 1
+        );
+        playerPosRef.current.y = 0;
+        return null;
+      });
+      if (noticeText) {
+        showNotice(noticeText, 'info');
+      }
+    },
+    [showNotice]
+  );
+
+  const handleBoardBike = useCallback(() => {
+    if (
+      gamePhase !== 'playing' ||
+      isFlying ||
+      seatedInteractable ||
+      ridingBikeHostId ||
+      !nearbyBikeHost
+    ) {
+      return;
+    }
+    if (interiorLocation.buildingId !== null || playerPosRef.current.y >= 0.35) {
+      return;
+    }
+    playUiClick(settings.soundEnabled);
+    setRidingBikeHostId(nearbyBikeHost.id);
+    showNotice(
+      `Đang ngồi sau xe của ${nearbyBikeHost.name} · Bấm [E] hoặc [Space] để xuống xe.`,
+      'info'
+    );
+  }, [
+    gamePhase,
+    interiorLocation.buildingId,
+    isFlying,
+    nearbyBikeHost,
+    ridingBikeHostId,
+    seatedInteractable,
+    settings.soundEnabled,
+    showNotice,
+  ]);
+
+  useEffect(() => {
+    if (!ridingBikeHostId) return;
+    const host = remotePlayers.find((p) => p.id === ridingBikeHostId);
+    if (
+      !host ||
+      !isTwoSeaterVehicle(host.vehicle) ||
+      host.isFlying ||
+      host.y >= 0.35 ||
+      (host.activity && host.activity !== 'idle') ||
+      host.heldItem ||
+      host.ridingHostId
+    ) {
+      handleDismountBike('Người lái đã xuống xe hoặc rời đi — bạn đã xuống khỏi yên sau.');
+      return;
+    }
+    const rival = remotePlayers.find(
+      (r) =>
+        r.id !== sessionIdRef.current &&
+        r.ridingHostId === ridingBikeHostId &&
+        r.id < sessionIdRef.current
+    );
+    if (rival) {
+      handleDismountBike('Yên sau xe vừa có bạn khác ngồi trước rồi!');
+    }
+  }, [handleDismountBike, remotePlayers, ridingBikeHostId]);
+
+  useEffect(() => {
+    if (seatedInteractable && ridingBikeHostId) {
+      setRidingBikeHostId(null);
+    }
+  }, [ridingBikeHostId, seatedInteractable]);
+
   const handleRestartQuests = useCallback(() => {
     playUiClick(settings.soundEnabled);
     setQuestStep(1);
@@ -1417,6 +1570,7 @@ export default function App() {
     setJustReceivedCard(false);
     setQuestElapsedSeconds(0);
     questStartMsRef.current = Date.now();
+    setRidingBikeHostId(null);
     setSeatedInteractable(null);
     setDiningOrder(null);
     setDiningWaitSeconds(0);
@@ -1468,6 +1622,12 @@ export default function App() {
       playUiClick(settings.soundEnabled);
       setInspectingId(null);
       setGamePhase('playing');
+      return;
+    }
+
+    if (gamePhase === 'playing' && ridingBikeHostId) {
+      playUiClick(settings.soundEnabled);
+      handleDismountBike('Đã xuống khỏi yên sau xe đạp.');
       return;
     }
 
@@ -1710,6 +1870,16 @@ export default function App() {
         }
       }
 
+      if (
+        nearbyBikeHost &&
+        !seatedInteractable &&
+        interiorLocation.buildingId === null &&
+        playerPosRef.current.y < 0.35
+      ) {
+        handleBoardBike();
+        return;
+      }
+
       if (nearbyNpcId) {
         if (questStep === 1 && GATE_ONBOARDING_NPC_IDS.has(nearbyNpcId)) {
           setHasStudentCard(true);
@@ -1748,9 +1918,13 @@ export default function App() {
     diningOrder,
     gamePhase,
     grantReward,
+    handleBoardBike,
+    handleDismountBike,
     handleStandUp,
+    interiorLocation.buildingId,
     isFlying,
     markVisited,
+    nearbyBikeHost,
     nearbyGuestbookId,
     nearbyInteractable,
     nearbyLandmarkId,
@@ -1761,6 +1935,7 @@ export default function App() {
     questStep,
     refMapOpen,
     rewardsModalTab,
+    ridingBikeHostId,
     seatedInteractable,
     settings.soundEnabled,
     settingsOpen,
@@ -1837,7 +2012,10 @@ export default function App() {
       setGoalsScored(0);
       setBestLapSec(null);
       setOwnedAccessories(['none']);
+      setOwnedBackpacks(['classic', 'none']);
       setOwnedVehicles(['foot']);
+      setNearbyBikeHostId(null);
+      setRidingBikeHostId(null);
       const freshDaily = createFreshDailyQuests();
       setDailyQuests(freshDaily);
       setDiscoveredSecrets([]);
@@ -1863,6 +2041,7 @@ export default function App() {
         goalsScored: 0,
         bestLapSec: null,
         ownedAccessories: ['none'],
+        ownedBackpacks: ['classic', 'none'],
         ownedVehicles: ['foot'],
         dailyQuests: freshDaily,
         discoveredSecrets: [],
@@ -1907,7 +2086,10 @@ export default function App() {
       setGoalsScored(savedProgress.goalsScored ?? 0);
       setBestLapSec(savedProgress.bestLapSec ?? null);
       setOwnedAccessories(savedProgress.ownedAccessories ?? ['none']);
+      setOwnedBackpacks(savedProgress.ownedBackpacks ?? ['classic', 'none']);
       setOwnedVehicles(savedProgress.ownedVehicles ?? ['foot']);
+      setNearbyBikeHostId(null);
+      setRidingBikeHostId(null);
       setDailyQuests(normalizeDailyQuests(savedProgress.dailyQuests));
       const savedSecrets = savedProgress.discoveredSecrets ?? [];
       setDiscoveredSecrets(savedSecrets);
@@ -1947,7 +2129,10 @@ export default function App() {
     setGoalsScored(0);
     setBestLapSec(null);
     setOwnedAccessories(['none']);
+    setOwnedBackpacks(['classic', 'none']);
     setOwnedVehicles(['foot']);
+    setNearbyBikeHostId(null);
+    setRidingBikeHostId(null);
     setDailyQuests(createFreshDailyQuests());
     setDiscoveredSecrets([]);
     discoveredSecretsRef.current = [];
@@ -2078,6 +2263,7 @@ export default function App() {
 
   const handleToggleFly = useCallback(() => {
     playUiClick(settings.soundEnabled);
+    setRidingBikeHostId(null);
     setSeatedInteractable(null);
     setIsFlying((prev) => {
       const next = !prev;
@@ -2094,6 +2280,7 @@ export default function App() {
   const handleReturnToGate = useCallback(() => {
     playUiClick(settings.soundEnabled);
     setIsFlying(false);
+    setRidingBikeHostId(null);
     setSeatedInteractable(null);
     setNearbyLandmarkId(null);
     setNearbyNpcId(null);
@@ -2115,6 +2302,7 @@ export default function App() {
       setSavedProgress(snap);
     }
     setIsFlying(false);
+    setRidingBikeHostId(null);
     setSeatedInteractable(null);
     teleportTargetRef.current = [...PLAYER_SPAWN];
     cameraYawRef.current = 0;
@@ -2135,6 +2323,7 @@ export default function App() {
     (landmark: LandmarkData) => {
       playUiClick(settings.soundEnabled);
       setIsFlying(false);
+      setRidingBikeHostId(null);
       setSeatedInteractable(null);
       setDiningOrder((prev) => (prev?.status === 'eating' ? null : prev));
       teleportTargetRef.current = [...landmark.spawnFocusPosition];
@@ -2152,6 +2341,7 @@ export default function App() {
   const handleTeleportToPlayer = useCallback(
     (friend: RemotePlayerState) => {
       playUiClick(settings.soundEnabled);
+      setRidingBikeHostId(null);
       setSeatedInteractable(null);
       setDiningOrder((prev) => (prev?.status === 'eating' ? null : prev));
       setIsFlying(friend.y > 4.0);
@@ -2353,7 +2543,11 @@ export default function App() {
     !settingsOpen &&
     !refMapOpen;
   const hasInteractTarget = Boolean(
-    nearbyInteractable || nearbyNpcId || nearbyGuestbookId || nearbyLandmarkId
+    nearbyInteractable ||
+      nearbyBikeHost ||
+      nearbyNpcId ||
+      nearbyGuestbookId ||
+      nearbyLandmarkId
   );
   const interactHintLabel = nearbyInteractable
     ? (nearbyInteractable.kind === 'seat' ||
@@ -2361,6 +2555,8 @@ export default function App() {
       occupiedSeatIds.has(nearbyInteractable.id)
       ? 'Đang có người dùng'
       : nearbyInteractable.promptLabel
+    : nearbyBikeHost
+    ? 'Ngồi sau'
     : nearbyNpc
     ? 'Nói chuyện'
     : nearbyGuestbook
@@ -2437,17 +2633,25 @@ export default function App() {
         onNearbyNpcChange={setNearbyNpcId}
         onNearbyInteractableChange={setNearbyInteractableId}
         onNearbyGuestbookChange={setNearbyGuestbookId}
+        onNearbyBikeHostChange={setNearbyBikeHostId}
+        onDismountBike={() => {
+          playUiClick(settings.soundEnabled);
+          handleDismountBike('Đã xuống khỏi yên sau xe đạp.');
+        }}
         onInteriorLocationChange={setInteriorLocation}
         onStandUp={handleStandUp}
         onInteract={handleInteract}
         onToggleFly={handleToggleFly}
         playerName={profile.name}
+        localSessionId={sessionIdRef.current}
         multiplayerStatus={multiplayerStatus}
         shootTriggerRef={shootBallTriggerRef}
         resetMatchTriggerRef={resetMatchTriggerRef}
         onFootballHUDChange={setFootballHUD}
         accessory={gamePhase === 'start' ? 'none' : profile.accessory ?? 'none'}
+        backpack={gamePhase === 'start' ? 'classic' : profile.backpack ?? 'classic'}
         vehicle={gamePhase === 'start' ? 'foot' : profile.vehicle ?? 'foot'}
+        ridingBikeHostId={ridingBikeHostId}
         foodBuffUntil={foodBuffUntil}
         trackRaceActive={trackRace.active}
         trackCheckpointIdx={trackRace.checkpointIdx}
@@ -2499,6 +2703,8 @@ export default function App() {
           nearbyNpc={nearbyNpc}
           nearbyGuestbook={nearbyGuestbook}
           nearbyInteractable={effectiveNearbyInteractable}
+          nearbyBikeHost={nearbyBikeHost}
+          ridingBikeHost={ridingBikeHost}
           seatedInteractable={seatedInteractable}
           diningOrder={diningOrder}
           diningWaitSeconds={diningWaitSeconds}
@@ -2513,6 +2719,11 @@ export default function App() {
           showChatPanel={showChatPanel}
           showStatusPanel={showStatusPanel}
           onInspect={handleInteract}
+          onBoardBike={handleBoardBike}
+          onDismountBike={() => {
+            playUiClick(settings.soundEnabled);
+            handleDismountBike('Đã xuống khỏi yên sau xe đạp.');
+          }}
           onStandUp={handleStandUp}
           onOpenSeatOrderMenu={handleOpenSeatOrderMenu}
           onFinishEating={handleStandUp}
@@ -2639,6 +2850,7 @@ export default function App() {
           visible={showTouchControls && !photoMode}
           isFlying={isFlying}
           isSeated={Boolean(seatedInteractable)}
+          isRidingBike={Boolean(ridingBikeHost)}
           isEating={Boolean(
             seatedInteractable?.id.startsWith(BANH_DA_CUA_SEAT_PREFIX) &&
               diningOrder?.status === 'eating'
@@ -2825,12 +3037,15 @@ export default function App() {
           localStudentId={profile.studentId}
           localStudentName={profile.name}
           equippedAccessory={profile.accessory ?? 'none'}
+          equippedBackpack={profile.backpack ?? 'classic'}
           equippedVehicle={profile.vehicle ?? 'foot'}
           ownedAccessories={ownedAccessories}
+          ownedBackpacks={ownedBackpacks}
           ownedVehicles={ownedVehicles}
           dailyQuests={dailyQuests}
           leaderboardEntries={leaderboardEntries}
           onBuyOrEquipAccessory={handleBuyOrEquipAccessory}
+          onBuyOrEquipBackpack={handleBuyOrEquipBackpack}
           onBuyOrEquipVehicle={handleBuyOrEquipVehicle}
           onClose={() => {
             playUiClick(settings.soundEnabled);

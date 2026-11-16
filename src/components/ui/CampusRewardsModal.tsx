@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Award,
+  Backpack,
   Bike,
   CheckCircle2,
   Coins,
@@ -13,16 +14,19 @@ import {
   Sparkles,
   Timer,
   Trophy,
+  Users,
   X,
 } from 'lucide-react';
 import {
   DAILY_QUEST_DEFS,
   SHOP_ACCESSORIES,
+  SHOP_BACKPACKS,
   SHOP_VEHICLES,
 } from '../../data/campusShop';
 import { FACULTIES } from '../../data/studentProfile';
 import {
   AccessoryType,
+  BackpackType,
   DailyQuestProgress,
   LeaderboardEntry,
   VehicleType,
@@ -39,12 +43,15 @@ interface CampusRewardsModalProps {
   localStudentId: string;
   localStudentName: string;
   equippedAccessory: AccessoryType;
+  equippedBackpack: BackpackType;
   equippedVehicle: VehicleType;
   ownedAccessories: AccessoryType[];
+  ownedBackpacks: BackpackType[];
   ownedVehicles: VehicleType[];
   dailyQuests: DailyQuestProgress;
   leaderboardEntries: LeaderboardEntry[];
   onBuyOrEquipAccessory: (id: AccessoryType) => void;
+  onBuyOrEquipBackpack: (id: BackpackType) => void;
   onBuyOrEquipVehicle: (id: VehicleType) => void;
   onClose: () => void;
 }
@@ -58,12 +65,15 @@ export function CampusRewardsModal({
   localStudentId,
   localStudentName,
   equippedAccessory,
+  equippedBackpack,
   equippedVehicle,
   ownedAccessories,
+  ownedBackpacks,
   ownedVehicles,
   dailyQuests,
   leaderboardEntries,
   onBuyOrEquipAccessory,
+  onBuyOrEquipBackpack,
   onBuyOrEquipVehicle,
   onClose,
 }: CampusRewardsModalProps) {
@@ -214,11 +224,19 @@ export function CampusRewardsModal({
                               </div>
                             </div>
                           </div>
-                          {veh.speedBonusPct > 0 && (
-                            <span className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">
-                              <Sparkles className="w-3 h-3" />+{veh.speedBonusPct}% tốc độ chạy
-                            </span>
-                          )}
+                          <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                            {veh.speedBonusPct > 0 && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-bold">
+                                <Sparkles className="w-3 h-3" />+{veh.speedBonusPct}% tốc độ chạy
+                              </span>
+                            )}
+                            {veh.seats === 2 && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-300 text-amber-800 text-[11px] font-bold">
+                                <Users className="w-3 h-3" />
+                                Chở 2 người
+                              </span>
+                            )}
+                          </div>
                           <p className="text-xs text-slate-600 mt-2 leading-relaxed">
                             {veh.description}
                           </p>
@@ -333,6 +351,86 @@ export function CampusRewardsModal({
                                 <Lock className="w-3.5 h-3.5" />
                               )}
                               <span>Mua · {acc.price} Xu</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Backpacks & Back Props */}
+              <section>
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <h3 className="font-display text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <Backpack className="w-4 h-4 text-emerald-600" />
+                    <span>Balo & Phụ kiện lưng 3D</span>
+                  </h3>
+                  <span className="text-[11px] text-slate-500">
+                    Đeo đi học, dạo sân trường hoặc bay tự do
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {SHOP_BACKPACKS.map((bp) => {
+                    const owned = bp.price === 0 || ownedBackpacks.includes(bp.id);
+                    const equipped = equippedBackpack === bp.id;
+                    const canAfford = coins >= bp.price;
+
+                    return (
+                      <div
+                        key={bp.id}
+                        className={`rounded-xl p-3.5 border flex flex-col justify-between gap-3 transition-all ${
+                          equipped
+                            ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20'
+                            : 'bg-white border-stone-200'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="w-3 h-3 rounded-full shrink-0"
+                              style={{ backgroundColor: bp.accentHex }}
+                            />
+                            <div className="font-semibold text-xs sm:text-sm text-slate-900 leading-tight">
+                              {bp.name}
+                            </div>
+                          </div>
+                          <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+                            {bp.description}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={!owned && !canAfford}
+                          onClick={() => onBuyOrEquipBackpack(bp.id)}
+                          className={`w-full py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                            equipped
+                              ? 'bg-emerald-600 text-white'
+                              : owned
+                              ? 'bg-slate-900 hover:bg-slate-800 text-white'
+                              : canAfford
+                              ? 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                              : 'bg-stone-200 text-stone-500 cursor-not-allowed'
+                          }`}
+                        >
+                          {equipped ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Đang đeo</span>
+                            </>
+                          ) : owned ? (
+                            <span>Đeo ngay</span>
+                          ) : (
+                            <>
+                              {canAfford ? (
+                                <Coins className="w-3.5 h-3.5" />
+                              ) : (
+                                <Lock className="w-3.5 h-3.5" />
+                              )}
+                              <span>Mua · {bp.price} Xu</span>
                             </>
                           )}
                         </button>

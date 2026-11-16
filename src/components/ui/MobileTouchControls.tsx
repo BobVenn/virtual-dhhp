@@ -6,6 +6,7 @@ interface MobileTouchControlsProps {
   visible: boolean;
   isFlying: boolean;
   isSeated: boolean;
+  isRidingBike?: boolean;
   isEating?: boolean;
   hasInteractTarget: boolean;
   interactHintLabel?: string | null;
@@ -24,6 +25,7 @@ export function MobileTouchControls({
   visible,
   isFlying,
   isSeated,
+  isRidingBike = false,
   isEating = false,
   hasInteractTarget,
   interactHintLabel,
@@ -238,7 +240,7 @@ export function MobileTouchControls({
     touchInputRef.current[key] = pressed;
   };
 
-  const canInteractNow = !isFlying && (hasInteractTarget || isSeated);
+  const canInteractNow = !isFlying && (hasInteractTarget || isSeated || isRidingBike);
 
   return (
     <>
@@ -474,7 +476,9 @@ export function MobileTouchControls({
               </span>
             </div>
             <span className="text-[10px] font-bold leading-tight max-w-[58px] truncate">
-              {isSeated
+              {isRidingBike
+                ? 'Xuống xe'
+                : isSeated
                 ? isEating
                   ? 'Ăn xong'
                   : 'Đứng dậy'

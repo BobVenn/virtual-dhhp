@@ -4,6 +4,7 @@ import {
   Award,
   Backpack,
   BatteryCharging,
+  Bike,
   BookMarked,
   BookOpen,
   Camera,
@@ -91,6 +92,8 @@ interface GameHUDProps {
   nearbyNpc: CampusNpcDef | null;
   nearbyGuestbook: GuestbookHotspot | null;
   nearbyInteractable: WorldInteractable | null;
+  nearbyBikeHost?: RemotePlayerState | null;
+  ridingBikeHost?: RemotePlayerState | null;
   seatedInteractable: WorldInteractable | null;
   diningOrder?: DiningOrderState | null;
   diningWaitSeconds?: number;
@@ -105,6 +108,8 @@ interface GameHUDProps {
   showChatPanel: boolean;
   showStatusPanel: boolean;
   onInspect: () => void;
+  onBoardBike?: () => void;
+  onDismountBike?: () => void;
   onStandUp: () => void;
   onOpenSeatOrderMenu?: () => void;
   onFinishEating?: () => void;
@@ -169,6 +174,8 @@ export function GameHUD({
   nearbyNpc,
   nearbyGuestbook,
   nearbyInteractable,
+  nearbyBikeHost = null,
+  ridingBikeHost = null,
   seatedInteractable,
   diningOrder = null,
   diningWaitSeconds = 0,
@@ -183,6 +190,8 @@ export function GameHUD({
   showChatPanel,
   showStatusPanel,
   onInspect,
+  onBoardBike,
+  onDismountBike,
   onStandUp,
   onOpenSeatOrderMenu,
   onFinishEating,
@@ -259,16 +268,35 @@ export function GameHUD({
   }
 
   const insideBuilding = interiorLocation.buildingId !== null;
-  const activeInteractablePrompt = !isFlying && !seatedInteractable ? nearbyInteractable : null;
-  const activeNpcPrompt = !isFlying && !seatedInteractable && !activeInteractablePrompt ? nearbyNpc : null;
+  const activeInteractablePrompt =
+    !isFlying && !seatedInteractable && !ridingBikeHost ? nearbyInteractable : null;
+  const activeBikePrompt =
+    !isFlying && !seatedInteractable && !ridingBikeHost && !activeInteractablePrompt
+      ? nearbyBikeHost
+      : null;
+  const activeNpcPrompt =
+    !isFlying &&
+    !seatedInteractable &&
+    !ridingBikeHost &&
+    !activeInteractablePrompt &&
+    !activeBikePrompt
+      ? nearbyNpc
+      : null;
   const activeGuestbookPrompt =
-    !isFlying && !seatedInteractable && !activeInteractablePrompt && !activeNpcPrompt
+    !isFlying &&
+    !seatedInteractable &&
+    !ridingBikeHost &&
+    !activeInteractablePrompt &&
+    !activeBikePrompt &&
+    !activeNpcPrompt
       ? nearbyGuestbook
       : null;
   const activeLandmarkPrompt =
     !isFlying &&
     !seatedInteractable &&
+    !ridingBikeHost &&
     !activeInteractablePrompt &&
+    !activeBikePrompt &&
     !activeNpcPrompt &&
     !activeGuestbookPrompt
       ? nearbyLandmark
@@ -287,11 +315,11 @@ export function GameHUD({
 
   const renderInteractOverlays = () => (
     <>
-      {!isFlying && !seatedInteractable && (
+      {!isFlying && !seatedInteractable && !ridingBikeHost && (
         <div className="fixed inset-0 pointer-events-none flex items-center justify-center">
           <div
             className={`w-2 h-2 rounded-full border border-white/80 transition-transform duration-150 ${
-              activeInteractablePrompt
+              activeInteractablePrompt || activeBikePrompt
                 ? 'bg-amber-400 scale-150 shadow-[0_0_10px_rgba(251,191,36,0.95)]'
                 : 'bg-white/60 scale-100'
             }`}
@@ -311,6 +339,48 @@ export function GameHUD({
               : 'bottom-12'
           }`}
         >
+          {ridingBikeHost && (
+            <button
+              type="button"
+              onClick={onDismountBike ?? onStandUp}
+              className="pointer-events-auto flex items-center gap-2 sm:gap-2.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-sky-950/92 text-white border border-sky-400/70 shadow-2xl hover:bg-sky-900 active:scale-[0.98] transition-all cursor-pointer"
+            >
+              <Bike className="w-4 h-4 text-sky-300 shrink-0" />
+              <div className="text-left text-[11px] sm:text-xs">
+                <span className="font-semibold">
+                  Đang ngồi sau xe của <strong className="text-amber-300">{ridingBikeHost.name}</strong>
+                </span>
+                <span className="text-sky-200 ml-1.5 hidden sm:inline">
+                  · Bấm Space hoặc E để xuống xe
+                </span>
+              </div>
+            </button>
+          )}
+
+          {activeBikePrompt && (
+            <button
+              type="button"
+              onClick={onBoardBike ?? onInspect}
+              className="pointer-events-auto flex items-center gap-2 sm:gap-2.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-slate-950/92 text-white border border-amber-400/75 shadow-2xl hover:bg-slate-900 active:scale-[0.98] transition-all cursor-pointer"
+            >
+              <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 rounded-md bg-amber-400 text-slate-950 text-xs font-bold shrink-0">
+                E
+              </span>
+              <div className="text-left min-w-0">
+                <div className="text-xs sm:text-sm font-semibold leading-tight flex items-center gap-1.5">
+                  <Bike className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span className="truncate">
+                    Ngồi sau xe của {activeBikePrompt.name}
+                  </span>
+                </div>
+                <div className="text-[10px] sm:text-[11px] text-slate-300 mt-0.5 truncate">
+                  {activeBikePrompt.classGroup
+                    ? `${activeBikePrompt.classGroup} · Chở 2 dạo quanh ĐHHP`
+                    : 'Cùng dạo quanh sân trường ĐHHP'}
+                </div>
+              </div>
+            </button>
+          )}
           {activeInteractablePrompt && (
             <button
               onClick={onInspect}

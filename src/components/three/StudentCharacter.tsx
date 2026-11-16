@@ -18,6 +18,7 @@ import { GUESTBOOK_HOTSPOTS } from '../../data/guestbook';
 import { NPC_RUNTIME_POSITIONS } from '../../data/npcs';
 import {
   AccessoryType,
+  BackpackType,
   CameraInteriorHint,
   EmoteType,
   GamePhase,
@@ -26,21 +27,25 @@ import {
   HeldItemType,
   InteriorLocationState,
   OutfitType,
+  RemotePlayerState,
   TouchInputState,
   VehicleType,
   WorldInteractable,
 } from '../../types/campus';
 import {
   FOOD_SPEED_MULTIPLIER,
+  isBikeStyleVehicle,
+  isHostEligibleForBikeRide,
   SHOP_VEHICLES,
 } from '../../data/campusShop';
 import { playFootstep } from '../../utils/audio';
+import { REMOTE_LIVE_POSES, setPillionWorldPosition } from '../../utils/bikeRideRuntime';
 import {
   createChatBubbleTexture,
   createEmoteBubbleTexture,
 } from '../../utils/canvasSprites';
 import { FoodDishMesh } from './FoodDishMesh';
-import { GroundVehicleMesh, HeadAccessoryMesh } from './PlayerWearables';
+import { BackAccessoryMesh, GroundVehicleMesh, HeadAccessoryMesh } from './PlayerWearables';
 import { getContactShadowTexture } from '../../utils/textures';
 
 interface StudentCharacterProps {
@@ -58,7 +63,10 @@ interface StudentCharacterProps {
   heldItem: HeldItemType | null;
   diningDish?: HeldItemType | null;
   accessory?: AccessoryType;
+  backpack?: BackpackType;
   vehicle?: VehicleType;
+  remotePlayers?: RemotePlayerState[];
+  ridingBikeHostId?: string | null;
   foodBuffUntil?: number;
   energyFlashAt: number;
   playerPosRef: MutableRefObject<THREE.Vector3>;
@@ -73,6 +81,8 @@ interface StudentCharacterProps {
   onNearbyNpcChange: (npcId: string | null) => void;
   onNearbyInteractableChange: (interactableId: string | null) => void;
   onNearbyGuestbookChange?: (hotspotId: string | null) => void;
+  onNearbyBikeHostChange?: (hostId: string | null) => void;
+  onDismountBike?: () => void;
   onInteriorLocationChange: (loc: InteriorLocationState) => void;
   onStandUp: () => void;
   onInteract: () => void;
@@ -113,7 +123,10 @@ export function StudentCharacter({
   heldItem,
   diningDish = null,
   accessory = 'none',
+  backpack = 'classic',
   vehicle = 'foot',
+  remotePlayers = [],
+  ridingBikeHostId = null,
   foodBuffUntil = 0,
   energyFlashAt,
   playerPosRef,
@@ -128,6 +141,8 @@ export function StudentCharacter({
   onNearbyNpcChange,
   onNearbyInteractableChange,
   onNearbyGuestbookChange,
+  onNearbyBikeHostChange,
+  onDismountBike,
   onInteriorLocationChange,
   onStandUp,
   onInteract,
@@ -164,6 +179,11 @@ export function StudentCharacter({
   const lastNearbyNpcIdRef = useRef<string | null>(null);
   const lastNearbyInteractableIdRef = useRef<string | null>(null);
   const lastNearbyGuestbookIdRef = useRef<string | null>(null);
+  const lastNearbyBikeHostIdRef = useRef<string | null>(null);
+  const ridingBikeHostRef = useRef<string | null>(ridingBikeHostId);
+  ridingBikeHostRef.current = ridingBikeHostId;
+  const onDismountBikeRef = useRef(onDismountBike);
+  onDismountBikeRef.current = onDismountBike;
   const preSeatPosRef = useRef<THREE.Vector3 | null>(null);
   const wasSeatedRef = useRef(false);
   const wasFlyingRef = useRef(false);
@@ -215,6 +235,10 @@ export function StudentCharacter({
       if (code === 'Space') {
         e.preventDefault();
         keysRef.current.jump = true;
+        if (ridingBikeHostRef.current && !e.repeat && gamePhase === 'playing') {
+          onDismountBikeRef.current?.();
+          return;
+        }
         if (!isFlying && !e.repeat && gamePhase === 'playing' && isGroundedRef.current) {
           vyRef.current = JUMP_VELOCITY;
           isGroundedRef.current = false;
@@ -457,6 +481,38 @@ export function StudentCharacter({
             vyRef.current = 0;
             isGroundedRef.current = true;
           }
+        }
+      } else if (ridingBikeHostId) {
+        if (wantJump && interactCooldownRef.current <= 0) {
+          interactCooldownRef.current = 0.25;
+          onDismountBike?.();
+        }
+        const livePose = REMOTE_LIVE_POSES.get(ridingBikeHostId);
+        const fallbackHost = remotePlayers.find((p) => p.id === ridingBikeHostId);
+        const hostX = livePose?.x ?? fallbackHost?.x;
+        const hostY = livePose?.y ?? fallbackHost?.y;
+        const hostZ = livePose?.z ?? fallbackHost?.z;
+        const hostYaw = livePose?.yaw ?? fallbackHost?.yaw;
+        if (
+          typeof hostX === 'number' &&
+          typeof hostY === 'number' &&
+          typeof hostZ === 'number' &&
+          typeof hostYaw === 'number'
+        ) {
+          setPillionWorldPosition(playerPosRef.current, hostX, hostY, hostZ, hostYaw);
+          facingYawRef.current = hostYaw;
+        }
+        supportYRef.current = hostY ?? 0;
+        vyRef.current = 0;
+        isGroundedRef.current = true;
+        cameraInteriorHintRef.current = {
+          insideBuilding: false,
+          ceilingY: null,
+          inClosedRoom: false,
+        };
+        if (lastInteriorLocRef.current.buildingId !== null) {
+          lastInteriorLocRef.current = EMPTY_LOCATION;
+          onInteriorLocationChange(EMPTY_LOCATION);
         }
       } else if (isFlying) {
         sprinting = wantSprint;
@@ -713,7 +769,9 @@ export function StudentCharacter({
     const isExercise = seatedInteractable?.kind === 'fitness_equipment';
     const exType = isExercise ? seatedInteractable?.exerciseType : undefined;
     const isChairSeated = Boolean(seatedInteractable) && !isExercise;
+    const isRidingPassenger = Boolean(ridingBikeHostId);
     const activeGroundRide: VehicleType | null =
+      !isRidingPassenger &&
       vehicle &&
       vehicle !== 'foot' &&
       !isFlying &&
@@ -723,6 +781,8 @@ export function StudentCharacter({
       !heldItem
         ? vehicle
         : null;
+    const isDriverOnBike = isBikeStyleVehicle(activeGroundRide ?? undefined);
+    const isOnScooter = activeGroundRide === 'scooter';
 
     const camHeadDist = Math.hypot(
       threeCamera.position.x - playerPosRef.current.x,
@@ -751,9 +811,13 @@ export function StudentCharacter({
     const wPhase = workoutPhaseRef.current;
 
     const swing =
-      isChairSeated || isExercise || activeGroundRide === 'skateboard'
+      isChairSeated ||
+      isExercise ||
+      isRidingPassenger ||
+      activeGroundRide === 'skateboard' ||
+      isOnScooter
         ? 0
-        : activeGroundRide === 'bike'
+        : isDriverOnBike
         ? moving
           ? Math.sin(walkCycleRef.current) * 0.35
           : 0
@@ -788,9 +852,15 @@ export function StudentCharacter({
       targetBodyRotX = diningDish
         ? 0.1 + ((Math.sin(performance.now() * 0.0052) + 1) * 0.5) * 0.04
         : 0.04;
-    } else if (activeGroundRide === 'bike') {
+    } else if (isRidingPassenger) {
+      targetBodyY = 0.16;
+      targetBodyRotX = 0.12;
+    } else if (isDriverOnBike) {
       targetBodyY = 0.18;
       targetBodyRotX = moving ? 0.22 : 0.14;
+    } else if (isOnScooter) {
+      targetBodyY = 0.14;
+      targetBodyRotX = moving ? 0.08 : 0.03;
     } else if (activeGroundRide === 'skateboard') {
       targetBodyY = 0.1;
       targetBodyRotX = moving ? (sprinting ? 0.14 : 0.08) : 0.02;
@@ -853,18 +923,28 @@ export function StudentCharacter({
 
     let targetLeftLegX = isChairSeated
       ? -Math.PI / 2
-      : activeGroundRide === 'bike'
+      : isRidingPassenger
+      ? -0.78
+      : isDriverOnBike
       ? -0.72 + swing
+      : isOnScooter
+      ? -0.06
       : isFlying
       ? 0.28
       : swing;
     let targetRightLegX = isChairSeated
       ? -Math.PI / 2
-      : activeGroundRide === 'bike'
+      : isRidingPassenger
+      ? -0.78
+      : isDriverOnBike
       ? -0.72 - swing
+      : isOnScooter
+      ? -0.06
       : isFlying
       ? 0.12
       : -swing;
+    const targetLeftLegZ = isRidingPassenger ? 0.22 : 0;
+    const targetRightLegZ = isRidingPassenger ? -0.22 : 0;
     let targetLeftLegY = 0.72;
     let targetRightLegY = 0.72;
 
@@ -897,6 +977,18 @@ export function StudentCharacter({
         18,
         dt
       );
+      leftLegRef.current.rotation.z = THREE.MathUtils.damp(
+        leftLegRef.current.rotation.z,
+        targetLeftLegZ,
+        16,
+        dt
+      );
+      rightLegRef.current.rotation.z = THREE.MathUtils.damp(
+        rightLegRef.current.rotation.z,
+        targetRightLegZ,
+        16,
+        dt
+      );
       leftLegRef.current.position.y = THREE.MathUtils.damp(
         leftLegRef.current.position.y,
         targetLeftLegY,
@@ -924,7 +1016,9 @@ export function StudentCharacter({
       ? -0.68
       : isEatingNow
       ? -0.66
-      : activeGroundRide === 'bike'
+      : isRidingPassenger
+      ? -0.72
+      : isDriverOnBike || isOnScooter
       ? -0.96
       : isChairSeated
       ? -0.45
@@ -937,7 +1031,9 @@ export function StudentCharacter({
       ? -0.68
       : isEatingNow
       ? -0.82 - eatWave * 0.82
-      : activeGroundRide === 'bike'
+      : isRidingPassenger
+      ? -0.72
+      : isDriverOnBike || isOnScooter
       ? -0.96
       : isChairSeated
       ? -0.45
@@ -983,6 +1079,8 @@ export function StudentCharacter({
         ? -0.35
         : isEatingNow
         ? -0.22 - eatWave * 0.14
+        : isRidingPassenger
+        ? -0.16
         : 0;
     const targetLeftArmZ =
       localEmote === 'celebrate'
@@ -991,6 +1089,8 @@ export function StudentCharacter({
         ? 0.35
         : isEatingNow
         ? 0.18
+        : isRidingPassenger
+        ? 0.16
         : 0;
 
     if (leftArmRef.current && rightArmRef.current) {
@@ -1040,9 +1140,36 @@ export function StudentCharacter({
     let closestNpcId: string | null = null;
     let closestInteractableId: string | null = null;
     let closestGuestbookId: string | null = null;
+    let closestBikeHostId: string | null = null;
     const px = playerPosRef.current.x;
     const py = playerPosRef.current.y;
     const pz = playerPosRef.current.z;
+
+    if (
+      !isFlying &&
+      !seatedInteractable &&
+      !isRidingPassenger &&
+      !cameraInteriorHintRef.current.insideBuilding &&
+      py < 0.35
+    ) {
+      let bestBikeDistSq = 2.9 * 2.9;
+      for (let i = 0; i < remotePlayers.length; i++) {
+        const rp = remotePlayers[i];
+        if (!isHostEligibleForBikeRide(rp, remotePlayers)) continue;
+        const livePose = REMOTE_LIVE_POSES.get(rp.id);
+        const rx = livePose?.x ?? rp.x;
+        const ry = livePose?.y ?? rp.y;
+        const rz = livePose?.z ?? rp.z;
+        if (Math.abs(ry - py) > 0.6) continue;
+        const dx = rx - px;
+        const dz = rz - pz;
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= bestBikeDistSq) {
+          bestBikeDistSq = dSq;
+          closestBikeHostId = rp.id;
+        }
+      }
+    }
 
     // Only show [E] interaction prompts when the player has landed (not in flight mode)
     if (!isFlying) {
@@ -1143,6 +1270,10 @@ export function StudentCharacter({
     if (closestGuestbookId !== lastNearbyGuestbookIdRef.current) {
       lastNearbyGuestbookIdRef.current = closestGuestbookId;
       onNearbyGuestbookChange?.(closestGuestbookId);
+    }
+    if (closestBikeHostId !== lastNearbyBikeHostIdRef.current) {
+      lastNearbyBikeHostIdRef.current = closestBikeHostId;
+      onNearbyBikeHostChange?.(closestBikeHostId);
     }
   });
 
@@ -1418,15 +1549,8 @@ export function StudentCharacter({
             />
           </mesh>
 
-          {/* Student Backpack */}
-          <mesh position={[0, 1.07, -0.2]} scale={[1.05, 1.0, 0.56]} castShadow={castShad}>
-            <capsuleGeometry args={[0.19, 0.24, 6, 12]} />
-            <meshStandardMaterial color={outfit === 'military' ? '#3b522e' : '#334155'} roughness={0.82} />
-          </mesh>
-          <mesh position={[0, 0.96, -0.28]} castShadow={castShad}>
-            <boxGeometry args={[0.28, 0.18, 0.07]} />
-            <meshStandardMaterial color={outfit === 'military' ? '#2c3d22' : '#1e293b'} roughness={0.85} />
-          </mesh>
+          {/* 3D Equipped Backpack / Back Accessory */}
+          <BackAccessoryMesh backpack={backpack} outfit={outfit} castShadow={castShad} />
 
           {/* Sculpted Left Arm */}
           <group ref={leftArmRef} position={[-0.3, 1.3, 0]}>

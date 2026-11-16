@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { isBikeStyleVehicle } from '../../data/campusShop';
 import { FACULTIES } from '../../data/studentProfile';
 import { WORKOUT_RUNTIME } from '../../data/fitnessEquipment';
 import {
@@ -10,13 +11,22 @@ import {
   RemotePlayerState,
 } from '../../types/campus';
 import {
+  LiveRemotePose,
+  REMOTE_LIVE_POSES,
+  setPillionWorldPosition,
+} from '../../utils/bikeRideRuntime';
+import {
   createChatBubbleTexture,
   createEmoteBubbleTexture,
   createNameplateTexture,
 } from '../../utils/canvasSprites';
 import { isMobileGpuDevice } from '../../utils/mobile';
 import { FoodDishMesh } from './FoodDishMesh';
-import { GroundVehicleMesh, HeadAccessoryMesh } from './PlayerWearables';
+import {
+  BackAccessoryMesh,
+  GroundVehicleMesh,
+  HeadAccessoryMesh,
+} from './PlayerWearables';
 
 import type { MutableRefObject } from 'react';
 
@@ -24,6 +34,8 @@ interface RemotePlayersProps {
   players: RemotePlayerState[];
   quality: QualityPreset;
   localPlayerPosRef?: MutableRefObject<THREE.Vector3>;
+  localPlayerYawRef?: MutableRefObject<number>;
+  localSessionId?: string;
 }
 
 interface OutfitMaterials {
@@ -152,9 +164,12 @@ interface RemotePlayerActorProps {
   castShad: boolean;
   maxCullDist: number;
   localPlayerPosRef?: MutableRefObject<THREE.Vector3>;
+  localPlayerYawRef?: MutableRefObject<number>;
+  localSessionId?: string;
 }
 
 const _camPos = new THREE.Vector3();
+const _pillionPos = new THREE.Vector3();
 const NEARBY_BUBBLE_MAX_DIST = 28;
 const NEARBY_BUBBLE_FADE_START = 22;
 
@@ -164,6 +179,8 @@ function RemotePlayerActor({
   castShad,
   maxCullDist,
   localPlayerPosRef,
+  localPlayerYawRef,
+  localSessionId,
 }: RemotePlayerActorProps) {
   const rootRef = useRef<THREE.Group>(null);
   const vehicleGroupRef = useRef<THREE.Group>(null);
@@ -193,6 +210,20 @@ function RemotePlayerActor({
     isFlying: player.isFlying,
     walkPhase: 0,
   });
+  const livePoseRef = useRef<LiveRemotePose>({
+    x: player.x,
+    y: player.y,
+    z: player.z,
+    yaw: player.yaw,
+    horizSpeed: 0,
+  });
+
+  useEffect(() => {
+    REMOTE_LIVE_POSES.set(player.id, livePoseRef.current);
+    return () => {
+      REMOTE_LIVE_POSES.delete(player.id);
+    };
+  }, [player.id]);
 
   useEffect(() => {
     const st = interpRef.current;
@@ -311,13 +342,62 @@ function RemotePlayerActor({
     const horizSpeed = dt > 0 ? Math.hypot(st.x - prevX, st.z - prevZ) / dt : 0;
     const isMoving = horizSpeed > 0.35 && !st.isFlying;
 
+    const ridingHostId = player.ridingHostId;
+    let renderX = st.x;
+    let renderY = st.y;
+    let renderZ = st.z;
+    let renderYaw = st.yaw;
+    const isRidingPillion = Boolean(ridingHostId && !st.isFlying);
+
+    if (isRidingPillion && ridingHostId) {
+      if (
+        localSessionId &&
+        ridingHostId === localSessionId &&
+        localPlayerPosRef &&
+        localPlayerYawRef
+      ) {
+        setPillionWorldPosition(
+          _pillionPos,
+          localPlayerPosRef.current.x,
+          localPlayerPosRef.current.y,
+          localPlayerPosRef.current.z,
+          localPlayerYawRef.current
+        );
+        renderX = _pillionPos.x;
+        renderY = _pillionPos.y;
+        renderZ = _pillionPos.z;
+        renderYaw = localPlayerYawRef.current;
+      } else {
+        const hostPose = REMOTE_LIVE_POSES.get(ridingHostId);
+        if (hostPose) {
+          setPillionWorldPosition(
+            _pillionPos,
+            hostPose.x,
+            hostPose.y,
+            hostPose.z,
+            hostPose.yaw
+          );
+          renderX = _pillionPos.x;
+          renderY = _pillionPos.y;
+          renderZ = _pillionPos.z;
+          renderYaw = hostPose.yaw;
+        }
+      }
+    }
+
+    livePoseRef.current.x = renderX;
+    livePoseRef.current.y = renderY;
+    livePoseRef.current.z = renderZ;
+    livePoseRef.current.yaw = renderYaw;
+    livePoseRef.current.horizSpeed = horizSpeed;
+
     if (rootRef.current) {
-      rootRef.current.position.set(st.x, st.y, st.z);
+      rootRef.current.position.set(renderX, renderY, renderZ);
     }
 
     // Distance LOD & Nameplate Fade
     _camPos.copy(state.camera.position);
-    const camDist = Math.hypot(_camPos.x - st.x, _camPos.y - st.y, _camPos.z - st.z);
+    const camDist = Math.hypot(_camPos.x - renderX, _camPos.y - renderY, _camPos.z - renderZ);
     if (rootRef.current) {
       rootRef.current.visible = camDist <= maxCullDist;
     }
@@ -337,7 +417,7 @@ function RemotePlayerActor({
     if (chatSpriteRef.current && chatMatRef.current) {
       const lp = localPlayerPosRef?.current;
       const nearbyDist = lp
-        ? Math.hypot(lp.x - st.x, lp.z - st.z)
+        ? Math.hypot(lp.x - renderX, lp.z - renderZ)
         : camDist;
       if (nearbyDist > NEARBY_BUBBLE_MAX_DIST) {
         chatSpriteRef.current.visible = false;
@@ -356,8 +436,8 @@ function RemotePlayerActor({
     }
 
     if (shadowRef.current) {
-      shadowRef.current.position.set(0, Math.max(0.03 - st.y, -st.y + 0.03), 0);
-      shadowRef.current.visible = st.y < 14 && camDist < 55;
+      shadowRef.current.position.set(0, Math.max(0.03 - renderY, -renderY + 0.03), 0);
+      shadowRef.current.visible = renderY < 14 && camDist < 55;
     }
 
     const emoteT = performance.now() * 0.008;
@@ -368,15 +448,17 @@ function RemotePlayerActor({
     const activeRemoteRide =
       player.vehicle &&
       player.vehicle !== 'foot' &&
+      !isRidingPillion &&
       !st.isFlying &&
       !isChairSeated &&
       !exType &&
       !player.heldItem
         ? player.vehicle
         : null;
+    const isBikeDriver = isBikeStyleVehicle(activeRemoteRide ?? undefined);
     if (vehicleGroupRef.current) {
       vehicleGroupRef.current.visible = Boolean(activeRemoteRide);
-      vehicleGroupRef.current.rotation.y = st.yaw;
+      vehicleGroupRef.current.rotation.y = renderYaw;
     }
 
     const wPhase = performance.now() * (exType === 'exercise_bike' ? 0.0052 : 0.0044);
@@ -386,6 +468,9 @@ function RemotePlayerActor({
     if (st.isFlying) {
       targetBodyY = Math.sin(performance.now() * 0.004) * 0.06;
       targetBodyRotX = 0.22;
+    } else if (isRidingPillion) {
+      targetBodyY = 0.16;
+      targetBodyRotX = 0.12;
     } else if (exType === 'air_walker') {
       targetBodyY = Math.abs(Math.sin(wPhase)) * 0.035;
       targetBodyRotX = 0.06;
@@ -404,9 +489,12 @@ function RemotePlayerActor({
         activity === 'eating'
           ? 0.1 + ((Math.sin(performance.now() * 0.0052) + 1) * 0.5) * 0.04
           : 0.04;
-    } else if (activeRemoteRide === 'bike') {
+    } else if (isBikeDriver) {
       targetBodyY = 0.18;
       targetBodyRotX = isMoving ? 0.22 : 0.14;
+    } else if (activeRemoteRide === 'scooter') {
+      targetBodyY = 0.14;
+      targetBodyRotX = isMoving ? 0.08 : 0.03;
     } else if (activeRemoteRide === 'skateboard') {
       targetBodyY = 0.1;
       targetBodyRotX = isMoving ? 0.08 : 0.02;
@@ -419,7 +507,7 @@ function RemotePlayerActor({
     }
 
     if (bodyRef.current) {
-      bodyRef.current.rotation.y = st.yaw;
+      bodyRef.current.rotation.y = renderYaw;
       bodyRef.current.position.y = THREE.MathUtils.damp(
         bodyRef.current.position.y,
         targetBodyY,
@@ -463,14 +551,14 @@ function RemotePlayerActor({
 
     const legSwing = st.isFlying
       ? 0.28
-      : activeRemoteRide === 'skateboard'
+      : activeRemoteRide === 'skateboard' || activeRemoteRide === 'scooter' || isRidingPillion
       ? 0
       : isMoving && !activity
       ? Math.sin(st.walkPhase) * 0.62
       : 0;
     const armSwing = st.isFlying
       ? -0.35
-      : activeRemoteRide
+      : activeRemoteRide || isRidingPillion
       ? 0
       : isMoving && !activity
       ? Math.sin(st.walkPhase) * 0.52
@@ -478,18 +566,24 @@ function RemotePlayerActor({
 
     let targetLeftLegX = isChairSeated
       ? -Math.PI / 2
-      : activeRemoteRide === 'bike'
+      : isRidingPillion
+      ? -0.78
+      : isBikeDriver
       ? -0.72 + (isMoving ? Math.sin(st.walkPhase) * 0.35 : 0)
       : st.isFlying
       ? 0.28
       : legSwing;
     let targetRightLegX = isChairSeated
       ? -Math.PI / 2
-      : activeRemoteRide === 'bike'
+      : isRidingPillion
+      ? -0.78
+      : isBikeDriver
       ? -0.72 - (isMoving ? Math.sin(st.walkPhase) * 0.35 : 0)
       : st.isFlying
       ? 0.12
       : -legSwing;
+    const targetLeftLegZ = isRidingPillion ? 0.22 : 0;
+    const targetRightLegZ = isRidingPillion ? -0.22 : 0;
     let targetLeftLegY = 0.72;
     let targetRightLegY = 0.72;
 
@@ -522,8 +616,12 @@ function RemotePlayerActor({
       ? -0.68
       : isEatingNow
       ? -0.66
-      : activeRemoteRide === 'bike'
+      : isRidingPillion
+      ? -0.72
+      : isBikeDriver
       ? -0.96
+      : activeRemoteRide === 'scooter'
+      ? -0.92
       : isChairSeated
       ? -0.45
       : -armSwing;
@@ -531,13 +629,17 @@ function RemotePlayerActor({
       ? -0.68
       : isEatingNow
       ? -0.82 - eatWave * 0.82
-      : activeRemoteRide === 'bike'
+      : isRidingPillion
+      ? -0.72
+      : isBikeDriver
       ? -0.96
+      : activeRemoteRide === 'scooter'
+      ? -0.92
       : isChairSeated
       ? -0.45
       : armSwing;
-    let targetLeftArmZ = isEatingNow ? 0.18 : 0;
-    let targetRightArmZ = isEatingNow ? -0.22 - eatWave * 0.14 : 0;
+    let targetLeftArmZ = isEatingNow ? 0.18 : isRidingPillion ? -0.16 : 0;
+    let targetRightArmZ = isEatingNow ? -0.22 - eatWave * 0.14 : isRidingPillion ? 0.16 : 0;
 
     if (exType === 'air_walker') {
       targetLeftArmX = -0.82 - Math.sin(wPhase) * 0.44;
@@ -577,6 +679,18 @@ function RemotePlayerActor({
       rightLegRef.current.rotation.x = THREE.MathUtils.damp(
         rightLegRef.current.rotation.x,
         targetRightLegX,
+        18,
+        dt
+      );
+      leftLegRef.current.rotation.z = THREE.MathUtils.damp(
+        leftLegRef.current.rotation.z,
+        targetLeftLegZ,
+        18,
+        dt
+      );
+      rightLegRef.current.rotation.z = THREE.MathUtils.damp(
+        rightLegRef.current.rotation.z,
+        targetRightLegZ,
         18,
         dt
       );
@@ -768,11 +882,10 @@ function RemotePlayerActor({
             </>
           )}
 
-          {/* Backpack */}
-          <mesh
-            geometry={shared.backpackGeo}
-            material={shared.backpackMat}
-            position={[0, 1.08, -0.19]}
+          {/* Customizable Backpack / Back Prop */}
+          <BackAccessoryMesh
+            backpack={player.backpack}
+            outfit={player.outfit}
             castShadow={castShad}
           />
         </group>
@@ -910,6 +1023,8 @@ export function RemotePlayers({
   players,
   quality,
   localPlayerPosRef,
+  localPlayerYawRef,
+  localSessionId,
 }: RemotePlayersProps) {
   const shared = useMemo(() => createRemoteSharedResources(), []);
   const isMobile = useMemo(() => isMobileGpuDevice(), []);
@@ -981,6 +1096,8 @@ export function RemotePlayers({
           castShad={castShad}
           maxCullDist={maxCullDist}
           localPlayerPosRef={localPlayerPosRef}
+          localPlayerYawRef={localPlayerYawRef}
+          localSessionId={localSessionId}
         />
       ))}
     </group>

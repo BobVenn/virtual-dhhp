@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   AccessoryType,
+  BackpackType,
   CameraInteriorHint,
   DiningOrderState,
   EmoteType,
@@ -73,17 +74,22 @@ interface CampusSceneProps {
   onNearbyNpcChange: (id: string | null) => void;
   onNearbyInteractableChange: (id: string | null) => void;
   onNearbyGuestbookChange?: (id: string | null) => void;
+  onNearbyBikeHostChange?: (hostId: string | null) => void;
+  onDismountBike?: () => void;
   onInteriorLocationChange: (loc: InteriorLocationState) => void;
   onStandUp: () => void;
   onInteract: () => void;
   onToggleFly: () => void;
   playerName: string;
+  localSessionId?: string;
   multiplayerStatus: MultiplayerStatus;
   shootTriggerRef: MutableRefObject<(() => void) | null>;
   resetMatchTriggerRef: MutableRefObject<(() => void) | null>;
   onFootballHUDChange: (hud: FootballHUDState) => void;
   accessory?: AccessoryType;
+  backpack?: BackpackType;
   vehicle?: VehicleType;
+  ridingBikeHostId?: string | null;
   foodBuffUntil?: number;
   trackRaceActive?: boolean;
   trackCheckpointIdx?: number;
@@ -453,17 +459,22 @@ export function CampusScene({
   onNearbyNpcChange,
   onNearbyInteractableChange,
   onNearbyGuestbookChange,
+  onNearbyBikeHostChange,
+  onDismountBike,
   onInteriorLocationChange,
   onStandUp,
   onInteract,
   onToggleFly,
   playerName,
+  localSessionId,
   multiplayerStatus,
   shootTriggerRef,
   resetMatchTriggerRef,
   onFootballHUDChange,
   accessory = 'none',
+  backpack = 'classic',
   vehicle = 'foot',
+  ridingBikeHostId = null,
   foodBuffUntil = 0,
   trackRaceActive = false,
   trackCheckpointIdx = 0,
@@ -748,6 +759,8 @@ export function CampusScene({
             players={remotePlayers}
             quality={effectiveQuality}
             localPlayerPosRef={playerPosRef}
+            localPlayerYawRef={playerYawRef}
+            localSessionId={localSessionId}
           />
           <StudentCharacter
             gamePhase={gamePhase}
@@ -764,7 +777,10 @@ export function CampusScene({
             heldItem={heldItem}
             diningDish={diningOrder?.status === 'eating' ? diningOrder.dishId : null}
             accessory={accessory}
+            backpack={backpack}
             vehicle={vehicle}
+            remotePlayers={remotePlayers}
+            ridingBikeHostId={ridingBikeHostId}
             foodBuffUntil={foodBuffUntil}
             energyFlashAt={energyFlashAt}
             playerPosRef={playerPosRef}
@@ -779,6 +795,8 @@ export function CampusScene({
             onNearbyNpcChange={onNearbyNpcChange}
             onNearbyInteractableChange={onNearbyInteractableChange}
             onNearbyGuestbookChange={onNearbyGuestbookChange}
+            onNearbyBikeHostChange={onNearbyBikeHostChange}
+            onDismountBike={onDismountBike}
             onInteriorLocationChange={onInteriorLocationChange}
             onStandUp={onStandUp}
             onInteract={onInteract}

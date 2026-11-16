@@ -57,9 +57,34 @@ export type GenderType = 'male' | 'female';
 
 export type EmoteType = 'wave' | 'celebrate' | 'heart';
 
-export type AccessoryType = 'none' | 'cap' | 'sunglasses' | 'headphones' | 'grad_hat';
+export type AccessoryType =
+  | 'none'
+  | 'cap'
+  | 'sunglasses'
+  | 'headphones'
+  | 'grad_hat'
+  | 'bucket_hat'
+  | 'bunny_ears'
+  | 'cat_headphones'
+  | 'halo'
+  | 'crown';
 
-export type VehicleType = 'foot' | 'skateboard' | 'bike';
+export type BackpackType =
+  | 'classic'
+  | 'none'
+  | 'sport_bag'
+  | 'bear_bag'
+  | 'guitar'
+  | 'angel_wings'
+  | 'jetpack';
+
+export type VehicleType =
+  | 'foot'
+  | 'skateboard'
+  | 'scooter'
+  | 'bike'
+  | 'cruiser_bike'
+  | 'ebike';
 
 export type DailyQuestId = 'daily_eat' | 'daily_study' | 'daily_sport';
 
@@ -100,6 +125,7 @@ export interface StudentProfile {
   facultyId: FacultyId;
   outfit: OutfitType;
   accessory?: AccessoryType;
+  backpack?: BackpackType;
   vehicle?: VehicleType;
   createdAt: number;
 }
@@ -128,6 +154,7 @@ export interface SavedProgressData {
   goalsScored?: number;
   bestLapSec?: number | null;
   ownedAccessories?: AccessoryType[];
+  ownedBackpacks?: BackpackType[];
   ownedVehicles?: VehicleType[];
   dailyQuests?: DailyQuestProgress;
   discoveredSecrets?: string[];
@@ -346,7 +373,9 @@ export interface RemotePlayerState {
   heldItem?: HeldItemType | null;
   diningDish?: HeldItemType | null;
   accessory?: AccessoryType;
+  backpack?: BackpackType;
   vehicle?: VehicleType;
+  ridingHostId?: string;
   updatedAt: number;
   chatMessage?: string;
   chatAt?: number;

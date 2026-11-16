@@ -3,12 +3,14 @@ import {
   createFreshDailyQuests,
   normalizeDailyQuests,
   SHOP_ACCESSORIES,
+  SHOP_BACKPACKS,
   SHOP_VEHICLES,
   STARTING_COINS,
 } from './campusShop';
 import {
   AccessoryType,
   AchievementBadgeDef,
+  BackpackType,
   FacultyId,
   GenderType,
   HeldItemType,
@@ -226,6 +228,7 @@ export function createDefaultProfile(
     facultyId: overrides?.facultyId ?? 'cntt',
     outfit: overrides?.outfit ?? 'windbreaker',
     accessory: overrides?.accessory ?? 'none',
+    backpack: overrides?.backpack ?? 'classic',
     vehicle: overrides?.vehicle ?? 'foot',
     createdAt: overrides?.createdAt ?? Date.now(),
   };
@@ -318,6 +321,7 @@ export function loadSavedProgress(): SavedProgressData | null {
       parsed.profile.gender === 'female' ? 'female' : 'male';
 
     const validAccessorySet = new Set<AccessoryType>(SHOP_ACCESSORIES.map((a) => a.id));
+    const validBackpackSet = new Set<BackpackType>(SHOP_BACKPACKS.map((b) => b.id));
     const validVehicleSet = new Set<VehicleType>(SHOP_VEHICLES.map((v) => v.id));
 
     const ownedAccessories: AccessoryType[] = Array.from(
@@ -326,6 +330,17 @@ export function loadSavedProgress(): SavedProgressData | null {
         ...(Array.isArray(parsed.ownedAccessories)
           ? parsed.ownedAccessories.filter((a): a is AccessoryType =>
               validAccessorySet.has(a as AccessoryType)
+            )
+          : []),
+      ])
+    );
+    const ownedBackpacks: BackpackType[] = Array.from(
+      new Set<BackpackType>([
+        'classic',
+        'none',
+        ...(Array.isArray(parsed.ownedBackpacks)
+          ? parsed.ownedBackpacks.filter((b): b is BackpackType =>
+              validBackpackSet.has(b as BackpackType)
             )
           : []),
       ])
@@ -345,6 +360,10 @@ export function loadSavedProgress(): SavedProgressData | null {
       parsed.profile.accessory && ownedAccessories.includes(parsed.profile.accessory)
         ? parsed.profile.accessory
         : 'none';
+    const activeBackpack: BackpackType =
+      parsed.profile.backpack && ownedBackpacks.includes(parsed.profile.backpack)
+        ? parsed.profile.backpack
+        : 'classic';
     const activeVehicle: VehicleType =
       parsed.profile.vehicle && ownedVehicles.includes(parsed.profile.vehicle)
         ? parsed.profile.vehicle
@@ -384,6 +403,7 @@ export function loadSavedProgress(): SavedProgressData | null {
         facultyId: validFaculty,
         outfit: validOutfit,
         accessory: activeAccessory,
+        backpack: activeBackpack,
         vehicle: activeVehicle,
         createdAt: parsed.profile.createdAt ?? Date.now(),
       },
@@ -404,6 +424,7 @@ export function loadSavedProgress(): SavedProgressData | null {
       goalsScored,
       bestLapSec,
       ownedAccessories,
+      ownedBackpacks,
       ownedVehicles,
       dailyQuests,
       playerPos,
