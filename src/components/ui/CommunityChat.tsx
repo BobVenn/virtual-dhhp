@@ -284,7 +284,7 @@ export function CommunityChat({
       {channel === 'nearby' ? (
         <div className="px-2.5 py-1.5 text-[10.5px] leading-snug text-slate-100 space-y-1 [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
           <div>
-            Hiện <strong className="text-amber-300">trên đầu 6s</strong> (~28m),{' '}
+            Hiện <strong className="text-amber-300">trên đầu 15s</strong> (~28m),{' '}
             <strong className="text-white">không lưu lịch sử</strong>.
           </div>
           {activeNearbyBubble && (
@@ -358,7 +358,7 @@ export function CommunityChat({
           }}
           placeholder={
             channel === 'nearby'
-              ? 'Nói với người ở gần (6s · Tab đổi kênh)...'
+              ? 'Nói với người ở gần (15s · Tab đổi kênh)...'
               : 'Nhắn toàn trường (Tab đổi kênh)...'
           }
           className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-900/45 focus:bg-slate-900/65 border border-white/20 text-xs text-white placeholder:text-slate-300/80 focus:outline-none focus:ring-1 transition-colors ${

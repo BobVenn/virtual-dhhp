@@ -377,9 +377,9 @@ export class CampusMultiplayerClient {
             if (rawChatText && rawChatAt > 0) {
               const prevSeen = this.seenChatAtByPlayer.get(id);
               if (!prevSeen || prevSeen.remoteAt !== rawChatAt) {
-                // Only pop fresh messages (or within 6s of send) on initial appearance
+                // Only pop fresh messages (or within 18s of send) on initial appearance
                 const isFreshOnConnect =
-                  prevSeen !== undefined || Math.abs(now - rawChatAt) < 10_000;
+                  prevSeen !== undefined || Math.abs(now - rawChatAt) < 18_000;
                 if (isFreshOnConnect) {
                   this.seenChatAtByPlayer.set(id, {
                     remoteAt: rawChatAt,
@@ -393,7 +393,7 @@ export class CampusMultiplayerClient {
                 }
               }
               const tracked = this.seenChatAtByPlayer.get(id);
-              if (tracked && tracked.localSeenAt > 0 && now - tracked.localSeenAt <= 6_200) {
+              if (tracked && tracked.localSeenAt > 0 && now - tracked.localSeenAt <= 15_500) {
                 activeBubbleText = rawChatText.slice(0, 100);
                 activeBubbleAt = tracked.localSeenAt;
               }
@@ -583,7 +583,7 @@ export class CampusMultiplayerClient {
       updatedAt: now,
     };
 
-    if (this.activeChatRef && now - this.activeChatRef.at <= 6_200) {
+    if (this.activeChatRef && now - this.activeChatRef.at <= 15_500) {
       record.chatMessage = this.activeChatRef.text;
       record.chatAt = this.activeChatRef.at;
     } else if (this.activeChatRef) {
@@ -657,7 +657,7 @@ export class CampusMultiplayerClient {
             })
             .catch(() => {});
         }
-      }, 6400);
+      }, 15_800);
 
       return true;
     } catch {

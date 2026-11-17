@@ -275,7 +275,7 @@ function RemotePlayerActor({
       return;
     }
     const elapsed = Date.now() - player.chatAt;
-    const remaining = 6000 - elapsed;
+    const remaining = 15000 - elapsed;
     if (remaining <= 0) {
       setVisibleChatText(null);
       return;

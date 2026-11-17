@@ -2495,7 +2495,7 @@ export default function App() {
       playUiClick(settings.soundEnabled);
 
       if (channel === 'nearby') {
-        // Ephemeral overhead bubble (6s, visible to nearby players only, never saved to history)
+        // Ephemeral overhead bubble (15s, visible to nearby players only, never saved to history)
         setLocalChatBubble(text);
         if (localBubbleTimerRef.current !== null) {
           window.clearTimeout(localBubbleTimerRef.current);
@@ -2503,7 +2503,7 @@ export default function App() {
         localBubbleTimerRef.current = window.setTimeout(() => {
           setLocalChatBubble(null);
           localBubbleTimerRef.current = null;
-        }, 6000);
+        }, 15000);
 
         if (multiplayerStatus === 'online') {
           void multiplayerClient.sendNearbyChatMessage(text);
