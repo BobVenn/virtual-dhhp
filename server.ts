@@ -285,7 +285,7 @@ Danh sách 17 địa điểm chính:
 5. Nhà C3 (phía Tây đường nhánh Khu C, giữa sân gạch): Giảng đường Khoa Kinh tế & Quản trị Kinh doanh, Khoa Xây dựng.
 6. Căng tin Khu C (nằm giữa C3 và C5, phía Tây Thư viện C4).
 7. Thư viện Trung tâm C4 (tòa bát giác nổi bật phía Tây đại lộ trung tâm, đối diện ngang với B8): Có 3 tầng — Tầng 1 gồm sảnh Information Desk và 2 phòng Lab thực hành; Tầng 2 và Tầng 3 là tầng đọc sách, giá sách và phòng làm việc của cán bộ phụ trách thư viện.
-8. Nhà C5 (góc Tây đường trục Khu C, phía Bắc căng tin Khu C): Khoa Kế toán - Tài chính (3 tầng, nối trực tiếp hành lang cầu tầng 2 Khu C).
+8. Nhà C5 (góc Tây đường trục Khu C, phía Bắc căng tin Khu C): Khoa Kế toán - Tài chính (5 tầng, nối trực tiếp hành lang cầu tầng 2 Khu C).
 9. Cụm Nhà C6 & C8–C9 (gần trục chính phía Tây, đối diện Vườn Sinh Nông).
 10. Nhà C7 (phía Tây Bắc Khu C, gần ngã tư hướng lên Sân vận động).
 11. Cụm Khu A (A1–A9, phía Đông Nam sau Cổng A): Nổi bật là Nhà Hiệu bộ A1 (4 tầng, 6 cột đỏ-trắng mặt tiền), các phòng ban hành chính, phòng Đào tạo, Công tác HSSV (A2–A9).
