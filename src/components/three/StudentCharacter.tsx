@@ -1550,7 +1550,12 @@ export function StudentCharacter({
           </mesh>
 
           {/* 3D Equipped Backpack / Back Accessory */}
-          <BackAccessoryMesh backpack={backpack} outfit={outfit} castShadow={castShad} />
+          <BackAccessoryMesh
+            backpack={backpack}
+            outfit={outfit}
+            isFlying={isFlying}
+            castShadow={castShad}
+          />
 
           {/* Sculpted Left Arm */}
           <group ref={leftArmRef} position={[-0.3, 1.3, 0]}>

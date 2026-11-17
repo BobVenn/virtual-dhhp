@@ -1,3 +1,5 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   AccessoryType,
@@ -132,7 +134,10 @@ const SHARED = (() => {
     jetTankGeo: new THREE.CylinderGeometry(0.075, 0.075, 0.36, 10),
     jetCapGeo: new THREE.SphereGeometry(0.075, 10, 8),
     jetNozzleGeo: new THREE.CylinderGeometry(0.045, 0.068, 0.09, 10),
-    jetFlameGeo: new THREE.ConeGeometry(0.05, 0.14, 8),
+    jetFlameGeo: new THREE.ConeGeometry(0.046, 0.14, 8),
+    jetAuraGeo: new THREE.ConeGeometry(0.078, 0.2, 8),
+    jetCoreGeo: new THREE.CylinderGeometry(0.042, 0.042, 0.04, 12),
+    jetNozzleRingGeo: new THREE.TorusGeometry(0.056, 0.012, 6, 12),
     jetBridgeGeo: new THREE.BoxGeometry(0.24, 0.16, 0.09),
 
     // Ground Vehicles
@@ -335,13 +340,165 @@ export function HeadAccessoryMesh({ accessory }: { accessory?: AccessoryType }) 
   );
 }
 
+function JetpackBackMesh({
+  isFlying = false,
+  castShadow = false,
+}: {
+  isFlying?: boolean;
+  castShadow?: boolean;
+}) {
+  const coreRef = useRef<THREE.Mesh>(null);
+  const leftFlameRef = useRef<THREE.Mesh>(null);
+  const rightFlameRef = useRef<THREE.Mesh>(null);
+  const leftAuraRef = useRef<THREE.Mesh>(null);
+  const rightAuraRef = useRef<THREE.Mesh>(null);
+  const phaseRef = useRef(0);
+
+  const mats = useMemo(() => {
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: '#67e8f9',
+      emissive: '#06b6d4',
+      emissiveIntensity: 1.0,
+      roughness: 0.2,
+      metalness: 0.1,
+    });
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: '#67e8f9',
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+    });
+    return { coreMat, auraMat };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      mats.coreMat.dispose();
+      mats.auraMat.dispose();
+    };
+  }, [mats]);
+
+  useFrame((_, delta) => {
+    phaseRef.current += Math.min(delta, 0.05);
+    const t = phaseRef.current;
+
+    if (isFlying) {
+      const surge = 0.5 + 0.5 * Math.sin(t * 24.0);
+      const shimmer = 0.5 + 0.5 * Math.cos(t * 17.0);
+      mats.coreMat.emissiveIntensity = 1.55 + surge * 0.65;
+      mats.auraMat.opacity = 0.34 + shimmer * 0.22;
+
+      const coreScale = 1.06 + surge * 0.12;
+      coreRef.current?.scale.set(coreScale, 1, coreScale);
+
+      const flameY = 1.2 + surge * 0.38;
+      const flameXZ = 1.06 + shimmer * 0.14;
+      leftFlameRef.current?.scale.set(flameXZ, flameY, flameXZ);
+      rightFlameRef.current?.scale.set(flameXZ, flameY, flameXZ);
+
+      const auraY = 1.28 + shimmer * 0.34;
+      const auraXZ = 1.12 + surge * 0.16;
+      leftAuraRef.current?.scale.set(auraXZ, auraY, auraXZ);
+      rightAuraRef.current?.scale.set(auraXZ, auraY, auraXZ);
+    } else {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 3.6);
+      mats.coreMat.emissiveIntensity = 0.72 + pulse * 0.58;
+      mats.auraMat.opacity = 0.15 + pulse * 0.15;
+
+      const coreScale = 0.96 + pulse * 0.12;
+      coreRef.current?.scale.set(coreScale, 1, coreScale);
+
+      const flameY = 0.52 + pulse * 0.16;
+      const flameXZ = 0.88 + pulse * 0.08;
+      leftFlameRef.current?.scale.set(flameXZ, flameY, flameXZ);
+      rightFlameRef.current?.scale.set(flameXZ, flameY, flameXZ);
+
+      const auraY = 0.68 + pulse * 0.18;
+      const auraXZ = 0.9 + pulse * 0.14;
+      leftAuraRef.current?.scale.set(auraXZ, auraY, auraXZ);
+      rightAuraRef.current?.scale.set(auraXZ, auraY, auraXZ);
+    }
+  });
+
+  return (
+    <group position={[0, 1.08, -0.2]}>
+      <mesh
+        geometry={SHARED.jetBridgeGeo}
+        material={SHARED.mats.royalBlueMat}
+        position={[0, 0.04, 0.03]}
+      />
+      <mesh
+        ref={coreRef}
+        geometry={SHARED.jetCoreGeo}
+        material={mats.coreMat}
+        position={[0, 0.04, -0.025]}
+        rotation={[Math.PI / 2, 0, 0]}
+      />
+
+      <group position={[-0.11, 0, -0.02]}>
+        <mesh geometry={SHARED.jetTankGeo} material={SHARED.mats.silverMat} castShadow={castShadow} />
+        <mesh geometry={SHARED.jetCapGeo} material={SHARED.mats.redMat} position={[0, 0.18, 0]} />
+        <mesh geometry={SHARED.jetNozzleGeo} material={SHARED.mats.darkMat} position={[0, -0.21, 0]} />
+        <mesh
+          geometry={SHARED.jetNozzleRingGeo}
+          material={mats.coreMat}
+          position={[0, -0.255, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+        />
+        <mesh
+          ref={leftFlameRef}
+          geometry={SHARED.jetFlameGeo}
+          material={mats.coreMat}
+          position={[0, -0.31, 0]}
+          rotation={[Math.PI, 0, 0]}
+        />
+        <mesh
+          ref={leftAuraRef}
+          geometry={SHARED.jetAuraGeo}
+          material={mats.auraMat}
+          position={[0, -0.33, 0]}
+          rotation={[Math.PI, 0, 0]}
+        />
+      </group>
+
+      <group position={[0.11, 0, -0.02]}>
+        <mesh geometry={SHARED.jetTankGeo} material={SHARED.mats.silverMat} castShadow={castShadow} />
+        <mesh geometry={SHARED.jetCapGeo} material={SHARED.mats.redMat} position={[0, 0.18, 0]} />
+        <mesh geometry={SHARED.jetNozzleGeo} material={SHARED.mats.darkMat} position={[0, -0.21, 0]} />
+        <mesh
+          geometry={SHARED.jetNozzleRingGeo}
+          material={mats.coreMat}
+          position={[0, -0.255, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+        />
+        <mesh
+          ref={rightFlameRef}
+          geometry={SHARED.jetFlameGeo}
+          material={mats.coreMat}
+          position={[0, -0.31, 0]}
+          rotation={[Math.PI, 0, 0]}
+        />
+        <mesh
+          ref={rightAuraRef}
+          geometry={SHARED.jetAuraGeo}
+          material={mats.auraMat}
+          position={[0, -0.33, 0]}
+          rotation={[Math.PI, 0, 0]}
+        />
+      </group>
+    </group>
+  );
+}
+
 export function BackAccessoryMesh({
   backpack = 'classic',
   outfit = 'windbreaker',
+  isFlying = false,
   castShadow = false,
 }: {
   backpack?: BackpackType;
   outfit?: OutfitType;
+  isFlying?: boolean;
   castShadow?: boolean;
 }) {
   if (backpack === 'none') return null;
@@ -445,23 +602,7 @@ export function BackAccessoryMesh({
   }
 
   if (backpack === 'jetpack') {
-    return (
-      <group position={[0, 1.08, -0.2]}>
-        <mesh geometry={SHARED.jetBridgeGeo} material={SHARED.mats.royalBlueMat} position={[0, 0.04, 0.03]} />
-        <group position={[-0.11, 0, -0.02]}>
-          <mesh geometry={SHARED.jetTankGeo} material={SHARED.mats.silverMat} castShadow={castShadow} />
-          <mesh geometry={SHARED.jetCapGeo} material={SHARED.mats.redMat} position={[0, 0.18, 0]} />
-          <mesh geometry={SHARED.jetNozzleGeo} material={SHARED.mats.darkMat} position={[0, -0.21, 0]} />
-          <mesh geometry={SHARED.jetFlameGeo} material={SHARED.mats.cyanGlowMat} position={[0, -0.31, 0]} rotation={[Math.PI, 0, 0]} />
-        </group>
-        <group position={[0.11, 0, -0.02]}>
-          <mesh geometry={SHARED.jetTankGeo} material={SHARED.mats.silverMat} castShadow={castShadow} />
-          <mesh geometry={SHARED.jetCapGeo} material={SHARED.mats.redMat} position={[0, 0.18, 0]} />
-          <mesh geometry={SHARED.jetNozzleGeo} material={SHARED.mats.darkMat} position={[0, -0.21, 0]} />
-          <mesh geometry={SHARED.jetFlameGeo} material={SHARED.mats.cyanGlowMat} position={[0, -0.31, 0]} rotation={[Math.PI, 0, 0]} />
-        </group>
-      </group>
-    );
+    return <JetpackBackMesh isFlying={isFlying} castShadow={castShadow} />;
   }
 
   // 'classic' default ĐHHP backpack

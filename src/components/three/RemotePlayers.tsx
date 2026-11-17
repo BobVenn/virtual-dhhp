@@ -886,6 +886,7 @@ function RemotePlayerActor({
           <BackAccessoryMesh
             backpack={player.backpack}
             outfit={player.outfit}
+            isFlying={player.isFlying}
             castShadow={castShad}
           />
         </group>

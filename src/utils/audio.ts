@@ -284,6 +284,99 @@ export function playSurprisePop(enabled: boolean): void {
   });
 }
 
+export function playJetpackEquipSound(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+
+  // Soft turbine power-up hum
+  const hum = ctx.createOscillator();
+  const humGain = ctx.createGain();
+  hum.type = 'triangle';
+  hum.frequency.setValueAtTime(140, now);
+  hum.frequency.exponentialRampToValueAtTime(420, now + 0.22);
+  humGain.gain.setValueAtTime(0.001, now);
+  humGain.gain.linearRampToValueAtTime(0.045, now + 0.04);
+  humGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+  hum.connect(humGain);
+  humGain.connect(ctx.destination);
+  hum.start(now);
+  hum.stop(now + 0.28);
+
+  // Subtle cyan plasma harmonic chime
+  [659.25, 987.77].forEach((freq, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const t = now + 0.04 + idx * 0.055;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.036, t + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.26);
+  });
+}
+
+export function playJetpackBoostSound(enabled: boolean, takingOff: boolean): void {
+  if (!enabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+
+  filter.type = 'lowpass';
+  osc.type = 'sawtooth';
+
+  if (takingOff) {
+    osc.frequency.setValueAtTime(115, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.24);
+    filter.frequency.setValueAtTime(420, now);
+    filter.frequency.exponentialRampToValueAtTime(1600, now + 0.24);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.042, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.32);
+
+    const chime = ctx.createOscillator();
+    const chimeGain = ctx.createGain();
+    chime.type = 'sine';
+    chime.frequency.setValueAtTime(523.25, now + 0.03);
+    chime.frequency.exponentialRampToValueAtTime(783.99, now + 0.18);
+    chimeGain.gain.setValueAtTime(0.001, now + 0.03);
+    chimeGain.gain.linearRampToValueAtTime(0.035, now + 0.06);
+    chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    chime.connect(chimeGain);
+    chimeGain.connect(ctx.destination);
+    chime.start(now + 0.03);
+    chime.stop(now + 0.27);
+  } else {
+    osc.frequency.setValueAtTime(280, now);
+    osc.frequency.exponentialRampToValueAtTime(92, now + 0.22);
+    filter.frequency.setValueAtTime(1200, now);
+    filter.frequency.exponentialRampToValueAtTime(320, now + 0.22);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.035, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.26);
+  }
+}
+
 export type AmbientZone = 'outdoor' | 'indoor' | 'stadium';
 
 interface AmbientNodes {

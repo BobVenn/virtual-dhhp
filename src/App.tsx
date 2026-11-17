@@ -104,6 +104,8 @@ import {
   AmbientZone,
   playCameraShutter,
   playInspectChime,
+  playJetpackBoostSound,
+  playJetpackEquipSound,
   playQuestCompleteDing,
   playSurprisePop,
   playUiClick,
@@ -1439,10 +1441,17 @@ export default function App() {
         setOwnedBackpacks((prev) => (prev.includes(id) ? prev : [...prev, id]));
         setProfile((prev) => ({ ...prev, backpack: id }));
         playQuestCompleteDing(settings.soundEnabled);
+        if (id === 'jetpack') {
+          playJetpackEquipSound(settings.soundEnabled);
+        }
         showNotice(`Đã mua & đeo ${def.name}!`, 'energy');
         return;
       }
-      playUiClick(settings.soundEnabled);
+      if (id === 'jetpack') {
+        playJetpackEquipSound(settings.soundEnabled);
+      } else {
+        playUiClick(settings.soundEnabled);
+      }
       setProfile((prev) => ({ ...prev, backpack: id }));
       if (isFlying && id !== 'jetpack') {
         setIsFlying(false);
@@ -2278,14 +2287,15 @@ export default function App() {
   }, [canFly, isFlying]);
 
   const handleToggleFly = useCallback(() => {
-    playUiClick(settings.soundEnabled);
     if (!isFlying && !canFly) {
+      playUiClick(settings.soundEnabled);
       showNotice(
         'Cần mua và đeo Balo Tên lửa Khoa học (250 Xu) trong Cửa hàng để bay tự do!',
         'info'
       );
       return;
     }
+    playJetpackBoostSound(settings.soundEnabled, !isFlying);
     setRidingBikeHostId(null);
     setSeatedInteractable(null);
     setIsFlying((prev) => {
