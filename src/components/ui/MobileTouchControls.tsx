@@ -127,6 +127,10 @@ export function MobileTouchControls({
       if (activeTouchId !== null) return;
       const touch = e.changedTouches[0];
       if (!touch) return;
+      const activeEl = document.activeElement;
+      if (activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement) {
+        activeEl.blur();
+      }
       e.preventDefault();
       e.stopPropagation();
 
@@ -190,6 +194,10 @@ export function MobileTouchControls({
       if (activeTouchId !== null) return;
       const touch = e.changedTouches[0];
       if (!touch) return;
+      const activeEl = document.activeElement;
+      if (activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement) {
+        activeEl.blur();
+      }
       e.preventDefault();
       activeTouchId = touch.identifier;
       lastX = touch.clientX;

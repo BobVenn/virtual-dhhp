@@ -65,6 +65,10 @@ export function ThirdPersonCamera({
 
     const handleMouseDown = (e: MouseEvent) => {
       if (gamePhase !== 'playing') return;
+      const activeEl = document.activeElement;
+      if (activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement) {
+        activeEl.blur();
+      }
       if (settings.cameraMode === 'pointerlock' && !photoMode) {
         if (document.pointerLockElement !== dom) {
           try {

@@ -103,11 +103,18 @@ export function CommunityChat({
     }, 1500);
   };
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
+  const focusInput = () => {
+    const el = inputRef.current;
+    if (!el) return;
+    if (document.activeElement !== el) {
+      el.focus({ preventScroll: true });
+    }
+  };
+
+  const submitCurrentDraft = () => {
     const clean = draft.trim().slice(0, 100);
     if (!clean) {
-      inputRef.current?.blur();
+      focusInput();
       return;
     }
 
@@ -115,10 +122,19 @@ export function CommunityChat({
     if (res.ok) {
       setDraft('');
       setCooldownHint(null);
-      inputRef.current?.blur();
     } else if (res.reason) {
       showTempHint(res.reason);
     }
+
+    focusInput();
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus({ preventScroll: true });
+    });
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    submitCurrentDraft();
   };
 
   const positionClass = showTouchControls
@@ -127,10 +143,15 @@ export function CommunityChat({
 
   if (!expanded) {
     return (
-      <div className={`fixed ${positionClass} z-20 pointer-events-auto`}>
+      <div className={`fixed ${positionClass} z-25 pointer-events-auto`}>
         <button
           type="button"
-          onClick={() => setExpanded(true)}
+          onClick={() => {
+            setExpanded(true);
+            window.setTimeout(() => {
+              inputRef.current?.focus({ preventScroll: true });
+            }, 30);
+          }}
           className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/90 text-white border border-white/15 hover:bg-slate-900 shadow-lg text-xs font-semibold transition-all cursor-pointer"
         >
           <MessageCircle
@@ -155,7 +176,7 @@ export function CommunityChat({
 
   return (
     <div
-      className={`fixed ${positionClass} z-20 pointer-events-auto w-[276px] sm:w-[324px] rounded-2xl bg-slate-950/92 text-white border border-white/15 shadow-2xl overflow-hidden flex flex-col`}
+      className={`fixed ${positionClass} z-25 pointer-events-auto w-[276px] sm:w-[324px] rounded-2xl bg-slate-950/92 text-white border border-white/15 shadow-2xl overflow-hidden flex flex-col`}
     >
       {/* Header */}
       <div className="px-3 py-2 bg-slate-900/90 border-b border-white/10 flex items-center justify-between gap-2">
@@ -192,7 +213,10 @@ export function CommunityChat({
 
         <button
           type="button"
-          onClick={() => setExpanded(false)}
+          onClick={() => {
+            inputRef.current?.blur();
+            setExpanded(false);
+          }}
           aria-label="Thu gọn khung chat"
           title="Thu gọn"
           className="p-1 rounded-lg hover:bg-white/10 text-slate-300 transition-colors cursor-pointer"
@@ -205,9 +229,16 @@ export function CommunityChat({
       <div className="px-2 pt-2 pb-1.5 bg-slate-900/55 border-b border-white/10 grid grid-cols-2 gap-1.5">
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onTouchStart={(e) => e.preventDefault()}
+          onTouchEnd={(e) => {
+            e.preventDefault();
+            setChannel('nearby');
+            focusInput();
+          }}
           onClick={() => {
             setChannel('nearby');
-            inputRef.current?.focus();
+            focusInput();
           }}
           className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
             channel === 'nearby'
@@ -220,10 +251,18 @@ export function CommunityChat({
         </button>
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onTouchStart={(e) => e.preventDefault()}
+          onTouchEnd={(e) => {
+            e.preventDefault();
+            setChannel('global');
+            setUnreadGlobalCount(0);
+            focusInput();
+          }}
           onClick={() => {
             setChannel('global');
             setUnreadGlobalCount(0);
-            inputRef.current?.focus();
+            focusInput();
           }}
           className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
             channel === 'global'
@@ -304,6 +343,9 @@ export function CommunityChat({
         <input
           ref={inputRef}
           type="text"
+          enterKeyHint="send"
+          autoComplete="off"
+          autoCorrect="off"
           maxLength={100}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -332,8 +374,22 @@ export function CommunityChat({
         <button
           type="submit"
           aria-label="Gửi tin nhắn"
-          disabled={!draft.trim()}
-          className={`p-1.5 rounded-lg text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0 ${
+          aria-disabled={!draft.trim()}
+          onMouseDown={(e) => {
+            e.preventDefault();
+          }}
+          onTouchStart={(e) => {
+            e.preventDefault();
+          }}
+          onTouchEnd={(e) => {
+            e.preventDefault();
+            submitCurrentDraft();
+          }}
+          className={`p-1.5 rounded-lg text-slate-950 transition-colors shrink-0 ${
+            !draft.trim()
+              ? 'opacity-40 cursor-not-allowed'
+              : 'cursor-pointer'
+          } ${
             channel === 'nearby'
               ? 'bg-amber-400 hover:bg-amber-300'
               : 'bg-sky-500 hover:bg-sky-400'

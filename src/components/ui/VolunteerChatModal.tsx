@@ -87,7 +87,10 @@ export function VolunteerChatModal({
 
   const sendMessage = (textToSend: string) => {
     const trimmed = textToSend.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      inputRef.current?.focus({ preventScroll: true });
+      return;
+    }
 
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -105,6 +108,10 @@ export function VolunteerChatModal({
 
     setMessages((prev) => [...prev, userMsg, modelMsg]);
     setInput('');
+    inputRef.current?.focus({ preventScroll: true });
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus({ preventScroll: true });
+    });
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -275,6 +282,8 @@ export function VolunteerChatModal({
           <input
             ref={inputRef}
             type="text"
+            enterKeyHint="send"
+            autoComplete="off"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Hỏi đường hoặc thông tin trường ĐHHP (vd: Thư viện C4 ở đâu?)"
@@ -282,8 +291,16 @@ export function VolunteerChatModal({
           />
           <button
             type="submit"
-            disabled={!input.trim()}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-sky-700 text-white text-sm font-semibold hover:bg-sky-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+            aria-disabled={!input.trim()}
+            onMouseDown={(e) => e.preventDefault()}
+            onTouchStart={(e) => e.preventDefault()}
+            onTouchEnd={(e) => {
+              e.preventDefault();
+              sendMessage(input);
+            }}
+            className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-sky-700 text-white text-sm font-semibold hover:bg-sky-600 transition-colors shrink-0 ${
+              !input.trim() ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+            }`}
           >
             <Send className="w-4 h-4" />
             <span className="hidden sm:inline">Gửi</span>
