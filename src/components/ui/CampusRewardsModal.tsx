@@ -368,7 +368,7 @@ export function CampusRewardsModal({
                     <span>Balo & Phụ kiện lưng 3D</span>
                   </h3>
                   <span className="text-[11px] text-slate-500">
-                    Đeo đi học, dạo sân trường hoặc bay tự do
+                    Đeo đi học, dạo sân trường (Balo Tên lửa mở khóa bay [V])
                   </span>
                 </div>
 

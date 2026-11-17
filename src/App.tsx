@@ -1444,12 +1444,20 @@ export default function App() {
       }
       playUiClick(settings.soundEnabled);
       setProfile((prev) => ({ ...prev, backpack: id }));
+      if (isFlying && id !== 'jetpack') {
+        setIsFlying(false);
+        showNotice(
+          `Đã hạ cánh và chuyển sang ${id === 'none' ? 'không đeo balo' : def.name}.`,
+          'info'
+        );
+        return;
+      }
       showNotice(
         id === 'none' ? 'Đã tháo balo.' : `Đang đeo ${def.name}!`,
         'info'
       );
     },
-    [coins, ownedBackpacks, settings.soundEnabled, showNotice]
+    [coins, isFlying, ownedBackpacks, settings.soundEnabled, showNotice]
   );
 
   const handleBuyOrEquipVehicle = useCallback(
@@ -2261,11 +2269,27 @@ export default function App() {
     setGamePhase('playing');
   }, [settings.soundEnabled]);
 
+  const canFly = profile.backpack === 'jetpack';
+
+  useEffect(() => {
+    if (!canFly && isFlying) {
+      setIsFlying(false);
+    }
+  }, [canFly, isFlying]);
+
   const handleToggleFly = useCallback(() => {
     playUiClick(settings.soundEnabled);
+    if (!isFlying && !canFly) {
+      showNotice(
+        'Cần mua và đeo Balo Tên lửa Khoa học (250 Xu) trong Cửa hàng để bay tự do!',
+        'info'
+      );
+      return;
+    }
     setRidingBikeHostId(null);
     setSeatedInteractable(null);
     setIsFlying((prev) => {
+      if (!prev && !canFly) return false;
       const next = !prev;
       if (next) {
         setInspectingId(null);
@@ -2275,7 +2299,7 @@ export default function App() {
       }
       return next;
     });
-  }, [settings.soundEnabled]);
+  }, [canFly, isFlying, settings.soundEnabled, showNotice]);
 
   const handleReturnToGate = useCallback(() => {
     playUiClick(settings.soundEnabled);
@@ -2344,7 +2368,8 @@ export default function App() {
       setRidingBikeHostId(null);
       setSeatedInteractable(null);
       setDiningOrder((prev) => (prev?.status === 'eating' ? null : prev));
-      setIsFlying(friend.y > 4.0);
+      const shouldFly = canFly && friend.y > 4.0;
+      setIsFlying(shouldFly);
       const tx = THREE.MathUtils.clamp(
         friend.x + 1.4,
         CAMPUS_BOUNDS.minX + 1,
@@ -2355,7 +2380,11 @@ export default function App() {
         CAMPUS_BOUNDS.minZ + 1,
         CAMPUS_BOUNDS.maxZ - 1
       );
-      const ty = Math.max(0, friend.y);
+      const ty = shouldFly
+        ? Math.max(0, friend.y)
+        : friend.y <= 4.0
+        ? Math.max(0, friend.y)
+        : 0;
       teleportTargetRef.current = [tx, ty, tz];
       setInspectingId(null);
       setChattingNpcId(null);
@@ -2365,7 +2394,7 @@ export default function App() {
       setGamePhase('playing');
       showNotice(`Đã dịch chuyển tới cạnh ${friend.name}!`, 'info');
     },
-    [settings.soundEnabled, showNotice]
+    [canFly, settings.soundEnabled, showNotice]
   );
 
   useEffect(() => {
@@ -2691,6 +2720,7 @@ export default function App() {
           onlineCount={1 + remotePlayers.length}
           remotePlayers={remotePlayers}
           showTouchControls={showTouchControls}
+          canFly={canFly}
           isFlying={isFlying}
           energy={energy}
           heldItem={heldItem}
@@ -2848,6 +2878,7 @@ export default function App() {
       {isActiveGameplay && (
         <MobileTouchControls
           visible={showTouchControls && !photoMode}
+          canFly={canFly}
           isFlying={isFlying}
           isSeated={Boolean(seatedInteractable)}
           isRidingBike={Boolean(ridingBikeHost)}

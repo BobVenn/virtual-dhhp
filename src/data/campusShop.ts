@@ -159,14 +159,15 @@ export const SHOP_BACKPACKS: ShopBackpackDef[] = [
     id: 'angel_wings',
     name: 'Đôi cánh Thiên thần',
     price: 200,
-    description: 'Đôi cánh trắng viền vàng rực rỡ khi chạy bộ hay bay tự do.',
+    description: 'Đôi cánh trắng viền vàng rực rỡ nổi bật khi chạy bộ và chụp ảnh check-in.',
     accentHex: '#0ea5e9',
   },
   {
     id: 'jetpack',
     name: 'Balo Tên lửa Khoa học',
     price: 250,
-    description: 'Động cơ phản lực mini phát sáng xanh cyan siêu ngầu từ Khoa Kỹ thuật.',
+    description:
+      'Động cơ phản lực mini phát sáng xanh cyan từ Khoa Kỹ thuật — mở khóa tính năng bay tự do [V]!',
     accentHex: '#0284c7',
   },
 ];

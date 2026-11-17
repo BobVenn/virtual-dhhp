@@ -80,6 +80,7 @@ interface GameHUDProps {
   onlineCount: number;
   remotePlayers: RemotePlayerState[];
   showTouchControls: boolean;
+  canFly?: boolean;
   isFlying: boolean;
   energy: number;
   heldItem: HeldItemType | null;
@@ -162,6 +163,7 @@ export function GameHUD({
   onlineCount,
   remotePlayers,
   showTouchControls,
+  canFly = false,
   isFlying,
   energy,
   heldItem,
@@ -1037,18 +1039,20 @@ export function GameHUD({
                     <span className="truncate">17 Địa điểm</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={onToggleFly}
-                    className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-xs font-semibold text-left cursor-pointer transition-colors ${
-                      isFlying
-                        ? 'bg-sky-400 text-slate-950 border-white'
-                        : 'bg-white/8 hover:bg-white/15 border-white/10 text-white'
-                    }`}
-                  >
-                    <Wind className={`w-3.5 h-3.5 shrink-0 ${isFlying ? 'text-slate-950' : 'text-sky-400'}`} />
-                    <span className="truncate">{isFlying ? 'Hạ cánh (V)' : 'Bay tự do (V)'}</span>
-                  </button>
+                  {(canFly || isFlying) && (
+                    <button
+                      type="button"
+                      onClick={onToggleFly}
+                      className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-xs font-semibold text-left cursor-pointer transition-colors ${
+                        isFlying
+                          ? 'bg-sky-400 text-slate-950 border-white'
+                          : 'bg-white/8 hover:bg-white/15 border-white/10 text-white'
+                      }`}
+                    >
+                      <Wind className={`w-3.5 h-3.5 shrink-0 ${isFlying ? 'text-slate-950' : 'text-sky-400'}`} />
+                      <span className="truncate">{isFlying ? 'Hạ cánh (V)' : 'Bay tự do (V)'}</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -1441,6 +1445,14 @@ export function GameHUD({
                   <span>
                     <strong className="font-mono-key text-white">U</strong> Ẩn UI
                   </span>
+                  {canFly && (
+                    <>
+                      <span className="text-slate-500" aria-hidden="true">·</span>
+                      <span>
+                        <strong className="font-mono-key text-sky-300">V</strong> Bay
+                      </span>
+                    </>
+                  )}
                 </>
               )}
             </div>

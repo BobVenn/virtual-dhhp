@@ -145,5 +145,5 @@ export function getStaticNpcReply(
     ? `Bạn đang đứng gần khu vực ${playerContext.nearbyLandmarkName}.`
     : 'Bạn đang trên trục đường khuôn viên 171 Phan Đăng Lưu.';
 
-  return `${npc.name} đây! ${locNote}\nBạn có thể bấm các nút câu hỏi gợi ý phía trên để mình chỉ đường nhanh tới Thư viện C4, Căng-tin, Nhà Hiệu bộ A1, Khu GDQP&AN hoặc Sân vận động nhé! (Mẹo: bấm [V] để bay tự do ngắm toàn trường từ trên cao).`;
+  return `${npc.name} đây! ${locNote}\nBạn có thể bấm các nút câu hỏi gợi ý phía trên để mình chỉ đường nhanh tới Thư viện C4, Căng-tin, Nhà Hiệu bộ A1, Khu GDQP&AN hoặc Sân vận động nhé! (Mẹo: mua và đeo Balo Tên lửa Khoa học trong Cửa hàng để bấm [V] bay tự do ngắm toàn trường).`;
 }

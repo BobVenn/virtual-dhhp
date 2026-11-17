@@ -4,6 +4,7 @@ import { TouchInputState } from '../../types/campus';
 
 interface MobileTouchControlsProps {
   visible: boolean;
+  canFly?: boolean;
   isFlying: boolean;
   isSeated: boolean;
   isRidingBike?: boolean;
@@ -23,6 +24,7 @@ const JOYSTICK_DEADZONE = 0.1;
 
 export function MobileTouchControls({
   visible,
+  canFly = false,
   isFlying,
   isSeated,
   isRidingBike = false,
@@ -423,31 +425,33 @@ export function MobileTouchControls({
             </button>
           )}
 
-          <button
-            type="button"
-            aria-label={isFlying ? 'Hạ cánh (V)' : 'Bay tự do (V)'}
-            onTouchStart={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onToggleFly();
-            }}
-            onClick={(e) => {
-              // Prevent duplicate trigger when touchstart already handled on touch screens
-              if (e.detail === 0) return;
-              if ('ontouchstart' in window && navigator.maxTouchPoints > 0) return;
-              onToggleFly();
-            }}
-            className={`w-12 h-12 rounded-2xl border-2 shadow-xl flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
-              isFlying
-                ? 'bg-sky-400 text-slate-950 border-white font-bold'
-                : 'bg-slate-950/82 text-white border-white/25 active:bg-slate-800'
-            }`}
-          >
-            <Wind className={`w-4 h-4 ${isFlying ? 'text-slate-950' : 'text-sky-400'}`} />
-            <span className="text-[9px] font-bold leading-none">
-              {isFlying ? 'Hạ cánh' : 'Bay (V)'}
-            </span>
-          </button>
+          {(canFly || isFlying) && (
+            <button
+              type="button"
+              aria-label={isFlying ? 'Hạ cánh (V)' : 'Bay tự do (V)'}
+              onTouchStart={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onToggleFly();
+              }}
+              onClick={(e) => {
+                // Prevent duplicate trigger when touchstart already handled on touch screens
+                if (e.detail === 0) return;
+                if ('ontouchstart' in window && navigator.maxTouchPoints > 0) return;
+                onToggleFly();
+              }}
+              className={`w-12 h-12 rounded-2xl border-2 shadow-xl flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
+                isFlying
+                  ? 'bg-sky-400 text-slate-950 border-white font-bold'
+                  : 'bg-slate-950/82 text-white border-white/25 active:bg-slate-800'
+              }`}
+            >
+              <Wind className={`w-4 h-4 ${isFlying ? 'text-slate-950' : 'text-sky-400'}`} />
+              <span className="text-[9px] font-bold leading-none">
+                {isFlying ? 'Hạ cánh' : 'Bay (V)'}
+              </span>
+            </button>
+          )}
 
           {/* Interact E Button */}
           <button
