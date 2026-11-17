@@ -152,7 +152,7 @@ export function CommunityChat({
               inputRef.current?.focus({ preventScroll: true });
             }, 30);
           }}
-          className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/90 text-white border border-white/15 hover:bg-slate-900 shadow-lg text-xs font-semibold transition-all cursor-pointer"
+          className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/45 text-white border border-white/20 hover:bg-slate-950/65 shadow-lg text-xs font-semibold [text-shadow:0_1px_2px_rgba(0,0,0,0.8)] transition-all cursor-pointer"
         >
           <MessageCircle
             className={`w-4 h-4 shrink-0 ${
@@ -160,7 +160,7 @@ export function CommunityChat({
             }`}
           />
           <span>{channel === 'nearby' ? 'Chat gần' : 'Chat chung'}</span>
-          <span className="hidden md:inline text-[10px] text-slate-400 font-normal">
+          <span className="hidden md:inline text-[10px] text-slate-300 font-normal">
             (Enter)
           </span>
           {unreadGlobalCount > 0 && (
@@ -168,7 +168,7 @@ export function CommunityChat({
               {unreadGlobalCount}
             </span>
           )}
-          <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+          <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
         </button>
       </div>
     );
@@ -176,10 +176,10 @@ export function CommunityChat({
 
   return (
     <div
-      className={`fixed ${positionClass} z-25 pointer-events-auto w-[276px] sm:w-[324px] rounded-2xl bg-slate-950/92 text-white border border-white/15 shadow-2xl overflow-hidden flex flex-col`}
+      className={`fixed ${positionClass} z-25 pointer-events-auto w-[264px] sm:w-[316px] rounded-2xl bg-slate-950/38 hover:bg-slate-950/48 text-white border border-white/20 shadow-lg overflow-hidden flex flex-col transition-colors`}
     >
       {/* Header */}
-      <div className="px-3 py-2 bg-slate-900/90 border-b border-white/10 flex items-center justify-between gap-2">
+      <div className="px-2.5 py-1.5 bg-slate-900/28 border-b border-white/12 flex items-center justify-between gap-2 [text-shadow:0_1px_2px_rgba(0,0,0,0.85)]">
         <div className="flex items-center gap-1.5 min-w-0">
           <MessageCircle
             className={`w-3.5 h-3.5 shrink-0 ${
@@ -226,7 +226,7 @@ export function CommunityChat({
       </div>
 
       {/* Channel Switcher */}
-      <div className="px-2 pt-2 pb-1.5 bg-slate-900/55 border-b border-white/10 grid grid-cols-2 gap-1.5">
+      <div className="px-2 pt-1.5 pb-1.5 bg-slate-900/20 border-b border-white/12 grid grid-cols-2 gap-1.5">
         <button
           type="button"
           onMouseDown={(e) => e.preventDefault()}
@@ -240,10 +240,10 @@ export function CommunityChat({
             setChannel('nearby');
             focusInput();
           }}
-          className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+          className={`flex items-center justify-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
             channel === 'nearby'
-              ? 'bg-amber-400 text-slate-950 shadow'
-              : 'bg-white/6 text-slate-300 hover:bg-white/12'
+              ? 'bg-amber-400/85 text-slate-950 shadow'
+              : 'bg-white/10 text-slate-100 hover:bg-white/18 [text-shadow:0_1px_2px_rgba(0,0,0,0.85)]'
           }`}
         >
           <UserRound className="w-3 h-3 shrink-0" />
@@ -264,10 +264,10 @@ export function CommunityChat({
             setUnreadGlobalCount(0);
             focusInput();
           }}
-          className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+          className={`flex items-center justify-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
             channel === 'global'
-              ? 'bg-sky-400 text-slate-950 shadow'
-              : 'bg-white/6 text-slate-300 hover:bg-white/12'
+              ? 'bg-sky-400/85 text-slate-950 shadow'
+              : 'bg-white/10 text-slate-100 hover:bg-white/18 [text-shadow:0_1px_2px_rgba(0,0,0,0.85)]'
           }`}
         >
           <Globe className="w-3 h-3 shrink-0" />
@@ -282,15 +282,14 @@ export function CommunityChat({
 
       {/* Body */}
       {channel === 'nearby' ? (
-        <div className="px-3 py-2.5 text-[11px] leading-relaxed text-slate-300 space-y-1.5">
+        <div className="px-2.5 py-1.5 text-[10.5px] leading-snug text-slate-100 space-y-1 [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
           <div>
-            Chữ chỉ hiện <strong className="text-amber-300">trên đầu nhân vật 6 giây</strong> cho
-            người đứng gần (~28m) xem rồi tự biến mất,{' '}
+            Hiện <strong className="text-amber-300">trên đầu 6s</strong> (~28m),{' '}
             <strong className="text-white">không lưu lịch sử</strong>.
           </div>
           {activeNearbyBubble && (
-            <div className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[11px] truncate">
-              Đang hiện trên đầu: &ldquo;{activeNearbyBubble}&rdquo;
+            <div className="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10.5px] truncate">
+              Đang hiện: &ldquo;{activeNearbyBubble}&rdquo;
             </div>
           )}
         </div>
@@ -298,7 +297,7 @@ export function CommunityChat({
         <div
           ref={listRef}
           data-allow-scroll="true"
-          className="px-3 py-2 space-y-1.5 max-h-32 sm:max-h-40 overflow-y-auto text-xs"
+          className="px-2.5 py-1.5 space-y-1 max-h-28 sm:max-h-36 overflow-y-auto text-xs [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]"
         >
           {messages.length === 0 ? (
             <div className="text-[11px] text-slate-400 py-2 text-center">
@@ -338,7 +337,7 @@ export function CommunityChat({
       {/* Input Bar */}
       <form
         onSubmit={handleSubmit}
-        className="p-2 bg-slate-900/75 border-t border-white/10 flex items-center gap-1.5"
+        className="p-1.5 bg-slate-900/28 border-t border-white/12 flex items-center gap-1.5"
       >
         <input
           ref={inputRef}
@@ -362,7 +361,7 @@ export function CommunityChat({
               ? 'Nói với người ở gần (6s · Tab đổi kênh)...'
               : 'Nhắn toàn trường (Tab đổi kênh)...'
           }
-          className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-white/15 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 ${
+          className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-900/45 focus:bg-slate-900/65 border border-white/20 text-xs text-white placeholder:text-slate-300/80 focus:outline-none focus:ring-1 transition-colors ${
             channel === 'nearby' ? 'focus:ring-amber-400' : 'focus:ring-sky-400'
           }`}
         />
