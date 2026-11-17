@@ -126,11 +126,14 @@ export function DailyRetentionProps({
     const py = playerPosRef.current.y;
     const pz = playerPosRef.current.z;
 
-    if (!isFlying && py < 1.25) {
+    if (!isFlying) {
       const pickupSq = TREASURE_PICKUP_RADIUS * TREASURE_PICKUP_RADIUS;
       for (let i = 0; i < treasures.length; i++) {
         const spot = treasures[i];
         if (collectedSet.has(spot.id) || pickedLocalRef.current.has(spot.id)) {
+          continue;
+        }
+        if (Math.abs(py - spot.position[1]) >= 1.35) {
           continue;
         }
         const dx = px - spot.position[0];

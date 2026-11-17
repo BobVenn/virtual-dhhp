@@ -1,5 +1,5 @@
 import { MutableRefObject, useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Map as MapIcon, Navigation, Users, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Map as MapIcon, Users, X } from 'lucide-react';
 import * as THREE from 'three';
 import { LANDMARKS } from '../../data/campusData';
 import { HO_HANH_PHUC_LANDMARK_PREVIEW } from '../three/HoHanhPhucComingSoon';
@@ -22,7 +22,6 @@ interface CampusMinimapProps {
   nearbyCheckinSpotId?: string | null;
   onOpenReferenceMap: () => void;
   onFastTravelLandmark: (landmark: LandmarkData) => void;
-  onTeleportToPlayer: (player: RemotePlayerState) => void;
   onHide?: () => void;
 }
 
@@ -45,7 +44,6 @@ export function CampusMinimap({
   nearbyCheckinSpotId = null,
   onOpenReferenceMap,
   onFastTravelLandmark,
-  onTeleportToPlayer,
   onHide,
 }: CampusMinimapProps) {
   const playerMarkerRef = useRef<SVGGElement>(null);
@@ -407,17 +405,15 @@ export function CampusMinimap({
               <g
                 key={`rp-dot-${rp.id}`}
                 transform={`translate(${rx.toFixed(1)}, ${ry.toFixed(1)})`}
-                className="cursor-pointer"
-                onClick={() => onTeleportToPlayer(rp)}
                 onMouseEnter={() =>
                   setHoveredTarget({
                     label: `[${tag}] ${rp.name}`,
-                    hint: 'Chấm vàng · Click để tới cạnh bạn',
+                    hint: 'Đang online tại khu vực này',
                   })
                 }
                 onMouseLeave={() => setHoveredTarget(null)}
               >
-                <title>{`[${tag}] ${rp.name} — Click để tới gặp`}</title>
+                <title>{`[${tag}] ${rp.name}`}</title>
                 <circle r={7.2} fill="rgba(250, 204, 21, 0.34)">
                   <animate
                     attributeName="r"
@@ -530,7 +526,7 @@ export function CampusMinimap({
           </span>
         </div>
 
-        {/* Online Friends List & One-Click Teleport */}
+        {/* Online Friends List (read-only) */}
         <div className="mt-1.5 pt-1.5 border-t border-white/10">
           <button
             type="button"
@@ -564,19 +560,18 @@ export function CampusMinimap({
                   const fac = FACULTIES.find((f) => f.id === rp.facultyId);
                   const tag = rp.classGroup?.trim() || fac?.shortName || 'SV';
                   return (
-                    <button
+                    <div
                       key={`rp-list-${rp.id}`}
-                      type="button"
-                      onClick={() => onTeleportToPlayer(rp)}
-                      title={`Dịch chuyển ngay tới cạnh ${rp.name}`}
-                      className="w-full flex items-center justify-between gap-1.5 px-1.5 py-1 rounded bg-slate-900/90 hover:bg-amber-400/20 border border-white/10 text-left text-[10px] transition-colors cursor-pointer"
+                      className="w-full flex items-center justify-between gap-1.5 px-1.5 py-1 rounded bg-slate-900/90 border border-white/10 text-left text-[10px]"
                     >
-                      <span className="truncate text-slate-100">
-                        <strong className="text-amber-300">[{tag}]</strong>{' '}
-                        {rp.name}
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
+                        <span className="w-2 h-2 rounded-full bg-yellow-400 shrink-0" />
+                        <span className="truncate text-slate-100">
+                          <strong className="text-amber-300">[{tag}]</strong>{' '}
+                          {rp.name}
+                        </span>
                       </span>
-                      <Navigation className="w-2.5 h-2.5 text-sky-300 shrink-0" />
-                    </button>
+                    </div>
                   );
                 })
               )}

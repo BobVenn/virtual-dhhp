@@ -228,8 +228,8 @@ export const TREASURE_CANDIDATE_SPOTS: DailyTreasureSpot[] = [
   {
     id: 'tr_be_boi_ngoai',
     label: 'Huy hiệu Bể bơi SVĐ',
-    zoneHint: 'Sân trước Nhà thi đấu & Bể bơi',
-    position: [-33.0, 0, -40.0],
+    zoneHint: 'Hành lang đá bên trong Bể bơi ĐHHP',
+    position: [-36.9, 0.5, -39.5],
   },
   {
     id: 'tr_banh_da_cua',

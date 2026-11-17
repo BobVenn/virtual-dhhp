@@ -1,5 +1,5 @@
 import { MutableRefObject, useEffect, useRef, useState } from 'react';
-import { MapPin, Navigation, Users, X } from 'lucide-react';
+import { MapPin, Users, X } from 'lucide-react';
 import * as THREE from 'three';
 import {
   AERIAL_MAP_URL,
@@ -24,7 +24,6 @@ interface ReferenceMapModalProps {
   dailyTreasures?: DailyTreasureSpot[];
   collectedTreasureIds?: string[];
   onFastTravelLandmark?: (landmark: LandmarkData) => void;
-  onTeleportToPlayer?: (player: RemotePlayerState) => void;
   onClose: () => void;
 }
 
@@ -45,7 +44,6 @@ export function ReferenceMapModal({
   dailyTreasures = [],
   collectedTreasureIds = [],
   onFastTravelLandmark,
-  onTeleportToPlayer,
   onClose,
 }: ReferenceMapModalProps) {
   const collectedTreasureSet = new Set(collectedTreasureIds);
@@ -379,14 +377,7 @@ export function ReferenceMapModal({
                     <g
                       key={`full-rp-${rp.id}`}
                       transform={`translate(${rx.toFixed(1)}, ${ry.toFixed(1)})`}
-                      className="cursor-pointer"
-                      onClick={() => {
-                        if (onTeleportToPlayer) {
-                          onTeleportToPlayer(rp);
-                          onClose();
-                        }
-                      }}
-                      onMouseEnter={() => setHoveredName(`[${tag}] ${rp.name} · Click để tới gặp`)}
+                      onMouseEnter={() => setHoveredName(`[${tag}] ${rp.name}`)}
                       onMouseLeave={() => setHoveredName(null)}
                     >
                       <circle r={7.5} fill="rgba(250, 204, 21, 0.35)">
@@ -509,7 +500,7 @@ export function ReferenceMapModal({
                 </div>
                 <div className="flex items-center gap-2 text-xs text-slate-300">
                   <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Click bất kỳ khu vực hoặc chấm vàng để dịch chuyển nhanh.</span>
+                  <span>Click vào địa điểm hoặc tòa nhà trên bản đồ để dịch chuyển nhanh.</span>
                 </div>
               </div>
 
@@ -531,16 +522,9 @@ export function ReferenceMapModal({
                       const fac = FACULTIES.find((f) => f.id === rp.facultyId);
                       const tag = rp.classGroup?.trim() || fac?.shortName || 'SV';
                       return (
-                        <button
+                        <div
                           key={`ref-rp-${rp.id}`}
-                          type="button"
-                          onClick={() => {
-                            if (onTeleportToPlayer) {
-                              onTeleportToPlayer(rp);
-                              onClose();
-                            }
-                          }}
-                          className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-slate-800/90 hover:bg-yellow-400/20 border border-white/10 text-left text-xs transition-colors cursor-pointer"
+                          className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-slate-800/90 border border-white/10 text-left text-xs"
                         >
                           <span className="inline-flex items-center gap-2 min-w-0">
                             <span className="w-2.5 h-2.5 rounded-full bg-yellow-400 shrink-0" />
@@ -549,8 +533,7 @@ export function ReferenceMapModal({
                               {rp.name}
                             </span>
                           </span>
-                          <Navigation className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                        </button>
+                        </div>
                       );
                     })}
                   </div>

@@ -600,20 +600,112 @@ export function NorthSportsZone({ quality, gamePhase, playerPosRef }: ZoneProps)
               </mesh>
             </group>
 
-            {/* BỂ BƠI ĐHHP (x = -33, z = -43) */}
+            {/* BỂ BƠI ĐHHP (x = -33, z = -43) — Có cổng chính phía Nam & cửa phụ phía Tây đi vào được */}
             <group position={[-33, 0, -43]} rotation={[0, -Math.PI / 2, 0]}>
+              {/* Sàn đá khuôn viên bể bơi (topY = 0.50m) */}
               <mesh position={[0, 0.25, 0]} material={mats.pavingStone} receiveShadow={castShad}>
                 <boxGeometry args={[14.8, 0.5, 11.4]} />
               </mesh>
-              <mesh position={[0, 1.35, 5.3]} material={mats.stuccoWarm} castShadow={castShad}>
-                <boxGeometry args={[14.8, 2.2, 0.7]} />
+
+              {/* Tường Tây (lz = +5.3, worldX = -38.3) tách làm 2 đoạn chừa Cửa Tây rộng 2.7m tại lx ∈ [2.20, 4.90] */}
+              <mesh position={[-2.6, 1.35, 5.3]} material={mats.stuccoWarm} castShadow={castShad} receiveShadow={castShad}>
+                <boxGeometry args={[9.6, 2.2, 0.7]} />
               </mesh>
-              <mesh position={[-7.05, 1.35, 0]} material={mats.stuccoWarm} castShadow={castShad}>
-                <boxGeometry args={[0.7, 2.2, 11.2]} />
+              <mesh position={[6.15, 1.35, 5.3]} material={mats.stuccoWarm} castShadow={castShad} receiveShadow={castShad}>
+                <boxGeometry args={[2.5, 2.2, 0.7]} />
               </mesh>
-              <mesh position={[7.05, 1.35, 0]} material={mats.stuccoWarm} castShadow={castShad}>
-                <boxGeometry args={[0.7, 2.2, 11.2]} />
+
+              {/* Cổng Phụ Phía Tây (lx = 3.55, lz = 5.3 -> worldX = -38.3, worldZ = -39.45) */}
+              <group position={[3.55, 0, 5.3]}>
+                {/* Hai trụ cửa trắng & lanh-tô mái vòm */}
+                <mesh position={[-1.42, 1.48, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                  <boxGeometry args={[0.3, 2.96, 0.88]} />
+                </mesh>
+                <mesh position={[1.42, 1.48, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                  <boxGeometry args={[0.3, 2.96, 0.88]} />
+                </mesh>
+                <mesh position={[0, 2.8, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                  <boxGeometry args={[3.14, 0.34, 0.92]} />
+                </mesh>
+                <mesh position={[0, 3.02, 0.22]} material={mats.roofCobaltBlue} castShadow={castShad}>
+                  <boxGeometry args={[3.36, 0.14, 1.38]} />
+                </mesh>
+                {/* Hai cánh cửa kính khung nhôm mở rộng vào trong */}
+                {[
+                  [-1.24, 1, 1.15],
+                  [1.24, -1, -1.15],
+                ].map(([hingeX, dir, rot], idx) => (
+                  <group key={idx} position={[hingeX, 0.5, -0.18]} rotation={[0, rot, 0]}>
+                    <mesh position={[dir * 0.56, 1.04, 0]} material={mats.metalDark}>
+                      <boxGeometry args={[1.12, 2.08, 0.06]} />
+                    </mesh>
+                    <mesh position={[dir * 0.56, 1.04, 0]} material={mats.glassTeal}>
+                      <boxGeometry args={[0.96, 1.88, 0.08]} />
+                    </mesh>
+                  </group>
+                ))}
+                {/* Bậc tam cấp đá ngoài cửa Tây (topY = 0.25m + thảm đá chân bậc) */}
+                <mesh position={[0, 0.125, 0.78]} material={mats.pavingStone} receiveShadow={castShad}>
+                  <boxGeometry args={[3.0, 0.25, 0.88]} />
+                </mesh>
+                <mesh position={[0, 0.02, 1.32]} material={mats.stuccoWhite} receiveShadow={castShad}>
+                  <boxGeometry args={[3.24, 0.04, 1.15]} />
+                </mesh>
+                <BuildingSign code="CỬA BỂ BƠI" sublabel="LỐI VÀO" position={[0, 2.8, 0.48]} rotationY={0} width={2.1} />
+              </group>
+
+              {/* Tường Bắc (lx = -7.05, worldZ = -50.05) */}
+              <mesh position={[-7.05, 1.35, 0]} material={mats.stuccoWarm} castShadow={castShad} receiveShadow={castShad}>
+                <boxGeometry args={[0.7, 2.2, 11.3]} />
               </mesh>
+
+              {/* Tường Nam (lx = +7.05, worldZ = -35.95) tách làm 2 đoạn chừa Cổng Chính rộng 2.8m tại lz ∈ [-0.20, 2.60] */}
+              <mesh position={[7.05, 1.35, -2.9]} material={mats.stuccoWarm} castShadow={castShad} receiveShadow={castShad}>
+                <boxGeometry args={[0.7, 2.2, 5.4]} />
+              </mesh>
+              <mesh position={[7.05, 1.35, 4.125]} material={mats.stuccoWarm} castShadow={castShad} receiveShadow={castShad}>
+                <boxGeometry args={[0.7, 2.2, 3.05]} />
+              </mesh>
+
+              {/* Cổng Chính Phía Nam hướng ra trục đường nhựa (lx = 7.05, lz = 1.2 -> worldX = -34.2, worldZ = -35.95) */}
+              <group position={[7.05, 0, 1.2]}>
+                <mesh position={[0, 1.54, -1.52]} material={mats.stuccoWhite} castShadow={castShad}>
+                  <boxGeometry args={[0.92, 3.08, 0.34]} />
+                </mesh>
+                <mesh position={[0, 1.54, 1.52]} material={mats.stuccoWhite} castShadow={castShad}>
+                  <boxGeometry args={[0.92, 3.08, 0.34]} />
+                </mesh>
+                <mesh position={[0, 2.88, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                  <boxGeometry args={[0.96, 0.38, 3.38]} />
+                </mesh>
+                <mesh position={[0.24, 3.12, 0]} material={mats.roofCobaltBlue} castShadow={castShad}>
+                  <boxGeometry args={[1.48, 0.15, 3.64]} />
+                </mesh>
+                {/* Hai cánh cửa kính khung nhôm mở đón khách */}
+                {[
+                  [-1.32, 1, -1.18],
+                  [1.32, -1, 1.18],
+                ].map(([hingeZ, dir, rot], idx) => (
+                  <group key={idx} position={[-0.18, 0.5, hingeZ]} rotation={[0, rot, 0]}>
+                    <mesh position={[0, 1.06, dir * 0.6]} material={mats.metalDark}>
+                      <boxGeometry args={[0.06, 2.12, 1.2]} />
+                    </mesh>
+                    <mesh position={[0, 1.06, dir * 0.6]} material={mats.glassTeal}>
+                      <boxGeometry args={[0.08, 1.92, 1.02]} />
+                    </mesh>
+                  </group>
+                ))}
+                {/* Bậc tam cấp đá & lối dẫn nối ra đường nhựa phía Nam */}
+                <mesh position={[0.78, 0.125, 0]} material={mats.pavingStone} receiveShadow={castShad}>
+                  <boxGeometry args={[0.88, 0.25, 3.16]} />
+                </mesh>
+                <mesh position={[1.42, 0.02, 0]} material={mats.stuccoWhite} receiveShadow={castShad}>
+                  <boxGeometry args={[1.45, 0.04, 3.46]} />
+                </mesh>
+                <BuildingSign code="BỂ BƠI ĐHHP" sublabel="CỔNG CHÍNH" position={[0.5, 2.88, 0]} rotationY={Math.PI / 2} width={2.45} />
+              </group>
+
+              {/* Hai tháp kỹ thuật trắng (Tây & Bắc) */}
               {[
                 [0, 5.35],
                 [-7.05, 0],
@@ -622,8 +714,13 @@ export function NorthSportsZone({ quality, gamePhase, playerPosRef }: ZoneProps)
                   <boxGeometry args={[1.6, 4.2, 1.6]} />
                 </mesh>
               ))}
-              <mesh position={[0, 0.52, 0.55]} rotation={[-Math.PI / 2, 0, 0]}>
-                <planeGeometry args={[12.2, 6.6]} />
+
+              {/* Thành bể gạch men trắng & mặt nước xanh trong (chừa lối đi bộ lát đá rộng quanh 4 phía) */}
+              <mesh position={[0, 0.515, 0.65]} material={mats.stuccoWhite} receiveShadow={castShad}>
+                <boxGeometry args={[10.84, 0.05, 5.64]} />
+              </mesh>
+              <mesh position={[0, 0.535, 0.65]} rotation={[-Math.PI / 2, 0, 0]}>
+                <planeGeometry args={[10.4, 5.2]} />
                 <meshPhysicalMaterial
                   color="#0ea5d9"
                   roughness={0.06}
@@ -633,16 +730,45 @@ export function NorthSportsZone({ quality, gamePhase, playerPosRef }: ZoneProps)
                   envMapIntensity={1.6}
                 />
               </mesh>
-              {lod !== 'low' &&
-                [-1.7, -0.5, 0.7, 1.9, 3.1].map((lz, i) => (
-                  <mesh key={i} position={[0, 0.535, lz]} rotation={[-Math.PI / 2, 0, 0]}>
-                    <planeGeometry args={[11.6, 0.08]} />
-                    <meshStandardMaterial color="#f8fafc" roughness={0.4} />
-                  </mesh>
-                ))}
+              {lod !== 'low' && (
+                <>
+                  {[-1.1, -0.22, 0.65, 1.52, 2.4].map((lz, i) => (
+                    <mesh key={i} position={[0, 0.548, lz]} rotation={[-Math.PI / 2, 0, 0]}>
+                      <planeGeometry args={[10.1, 0.07]} />
+                      <meshStandardMaterial color={i % 2 === 0 ? '#f8fafc' : '#38bdf8'} roughness={0.35} />
+                    </mesh>
+                  ))}
+                  {/* 4 bục xuất phát đầu bể phía Bắc */}
+                  {[-0.66, 0.22, 1.1, 1.98].map((bz, bi) => (
+                    <group key={bi} position={[-5.42, 0.52, bz]}>
+                      <mesh position={[0, 0.18, 0]} material={mats.stuccoWhite} castShadow={castShad}>
+                        <boxGeometry args={[0.42, 0.36, 0.44]} />
+                      </mesh>
+                      <mesh position={[0.04, 0.38, 0]} rotation={[0, 0, -0.14]} material={mats.poolSeatBlue}>
+                        <boxGeometry args={[0.5, 0.05, 0.48]} />
+                      </mesh>
+                    </group>
+                  ))}
+                  {/* 2 thang inox lên xuống thành bể phía Tây */}
+                  {[-2.6, 2.8].map((lxPos, li) => (
+                    <group key={li} position={[lxPos, 0.52, 3.22]}>
+                      {[-0.2, 0.2].map((dz, ri) => (
+                        <mesh key={ri} position={[0, 0.34, dz]} material={mats.metalSteel}>
+                          <cylinderGeometry args={[0.025, 0.025, 0.68, 8]} />
+                        </mesh>
+                      ))}
+                      <mesh position={[0, 0.66, 0.1]} material={mats.metalSteel}>
+                        <boxGeometry args={[0.05, 0.05, 0.46]} />
+                      </mesh>
+                    </group>
+                  ))}
+                </>
+              )}
+
+              {/* Khán đài mái che phía Đông bể bơi */}
               <group position={[0, 0, -4.1]}>
                 <mesh position={[0, 1.2, 0]} material={mats.stuccoWarm} castShadow={castShad}>
-                  <boxGeometry args={[13.6, 2.4, 2.6]} />
+                  <boxGeometry args={[14.4, 2.4, 2.6]} />
                 </mesh>
                 <mesh position={[0, 2.1, 0.3]} material={mats.poolSeatBlue} castShadow={castShad}>
                   <boxGeometry args={[12.0, 1.2, 1.7]} />

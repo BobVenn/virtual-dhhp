@@ -2651,41 +2651,6 @@ export default function App() {
     [settings.soundEnabled, showNotice]
   );
 
-  const handleTeleportToPlayer = useCallback(
-    (friend: RemotePlayerState) => {
-      playUiClick(settings.soundEnabled);
-      setRidingBikeHostId(null);
-      setSeatedInteractable(null);
-      setDiningOrder((prev) => (prev?.status === 'eating' ? null : prev));
-      const shouldFly = canFly && friend.y > 4.0;
-      setIsFlying(shouldFly);
-      const tx = THREE.MathUtils.clamp(
-        friend.x + 1.4,
-        CAMPUS_BOUNDS.minX + 1,
-        CAMPUS_BOUNDS.maxX - 1
-      );
-      const tz = THREE.MathUtils.clamp(
-        friend.z + 1.4,
-        CAMPUS_BOUNDS.minZ + 1,
-        CAMPUS_BOUNDS.maxZ - 1
-      );
-      const ty = shouldFly
-        ? Math.max(0, friend.y)
-        : friend.y <= 4.0
-        ? Math.max(0, friend.y)
-        : 0;
-      teleportTargetRef.current = [tx, ty, tz];
-      setInspectingId(null);
-      setChattingNpcId(null);
-      setActiveCanteenInteractable(null);
-      setActiveQuizInteractable(null);
-      setActiveGuestbookId(null);
-      setGamePhase('playing');
-      showNotice(`Đã dịch chuyển tới cạnh ${friend.name}!`, 'info');
-    },
-    [canFly, settings.soundEnabled, showNotice]
-  );
-
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -3082,7 +3047,6 @@ export default function App() {
           }}
           onTriggerEmote={handleTriggerEmote}
           onFastTravelLandmark={handleTeleportToLandmark}
-          onTeleportToPlayer={handleTeleportToPlayer}
           onToggleHudHidden={() => {
             playUiClick(settings.soundEnabled);
             setToolboxOpen(false);
@@ -3425,7 +3389,6 @@ export default function App() {
           dailyTreasures={dailyTreasures}
           collectedTreasureIds={dailyTreasure.collectedIds}
           onFastTravelLandmark={handleTeleportToLandmark}
-          onTeleportToPlayer={handleTeleportToPlayer}
           onClose={() => {
             playUiClick(settings.soundEnabled);
             setRefMapOpen(false);

@@ -900,11 +900,15 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
     maxY: 8.5,
   })),
 
-  // Bể bơi ĐHHP (-33, -43), Nhà thi đấu Đa năng (12, -44) & Khu Sân Tennis (15, -73)
-  { id: 'col-be-boi', type: 'box', minX: -38.8, maxX: -27.2, minZ: -50.5, maxZ: -35.5, minY: 0, maxY: 2.5 },
-  { id: 'col-be-boi-stand', type: 'box', minX: -30.3, maxX: -27.5, minZ: -49.9, maxZ: -36.1, minY: 0, maxY: 3.7 },
+  // Bể bơi ĐHHP (-33, -43 — mở Cổng Chính phía Nam & Cửa Phụ phía Tây để đi bộ vào trong), Nhà thi đấu Đa năng (12, -44) & Khu Sân Tennis (15, -73)
+  { id: 'col-be-boi-wall-n', type: 'box', minX: -38.7, maxX: -27.4, minZ: -50.45, maxZ: -49.7, minY: 0, maxY: 2.55 },
+  { id: 'col-be-boi-wall-wn', type: 'box', minX: -38.7, maxX: -37.95, minZ: -50.45, maxZ: -40.8, minY: 0, maxY: 2.55 },
+  { id: 'col-be-boi-wall-ws', type: 'box', minX: -38.7, maxX: -37.95, minZ: -38.1, maxZ: -35.6, minY: 0, maxY: 2.55 },
+  { id: 'col-be-boi-wall-se', type: 'box', minX: -32.8, maxX: -27.4, minZ: -36.3, maxZ: -35.6, minY: 0, maxY: 2.55 },
+  { id: 'col-be-boi-wall-sw', type: 'box', minX: -38.7, maxX: -35.6, minZ: -36.3, maxZ: -35.6, minY: 0, maxY: 2.55 },
+  { id: 'col-be-boi-stand', type: 'box', minX: -30.3, maxX: -27.4, minZ: -50.4, maxZ: -35.6, minY: 0, maxY: 3.7 },
   { id: 'col-be-boi-t1', type: 'box', minX: -39.15, maxX: -37.55, minZ: -43.8, maxZ: -42.2, minY: 0, maxY: 4.9 },
-  { id: 'col-be-boi-t2', type: 'box', minX: -33.8, maxX: -32.2, minZ: -36.75, maxZ: -35.15, minY: 0, maxY: 4.9 },
+  { id: 'col-be-boi-t2', type: 'box', minX: -33.8, maxX: -32.2, minZ: -50.85, maxZ: -49.25, minY: 0, maxY: 4.9 },
 
   { id: 'col-nha-thidau', type: 'box', minX: 5.5, maxX: 18.5, minZ: -50.8, maxZ: -37.2, minY: 0, maxY: 7.4 },
   { id: 'col-nha-thidau-t1', type: 'circle', x: 6.4, z: -50.2, radius: 2.42, minY: 0, maxY: 7.83 },

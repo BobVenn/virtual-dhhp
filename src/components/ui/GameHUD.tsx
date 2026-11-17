@@ -135,7 +135,6 @@ interface GameHUDProps {
   onExitPhotoMode: () => void;
   onTriggerEmote: (emote: EmoteType) => void;
   onFastTravelLandmark: (landmark: LandmarkData) => void;
-  onTeleportToPlayer: (player: RemotePlayerState) => void;
   onToggleHudHidden: () => void;
   onToggleToolbox: () => void;
   onCloseToolbox: () => void;
@@ -230,7 +229,6 @@ export function GameHUD({
   onExitPhotoMode,
   onTriggerEmote,
   onFastTravelLandmark,
-  onTeleportToPlayer,
   onToggleHudHidden,
   onToggleToolbox,
   onCloseToolbox,
@@ -1438,7 +1436,6 @@ export function GameHUD({
                 nearbyCheckinSpotId={nearbyCheckinSpot?.id ?? null}
                 onOpenReferenceMap={onOpenReferenceMap}
                 onFastTravelLandmark={onFastTravelLandmark}
-                onTeleportToPlayer={onTeleportToPlayer}
                 onHide={onToggleMinimap}
               />
             </div>
@@ -1635,7 +1632,6 @@ export function GameHUD({
               nearbyCheckinSpotId={nearbyCheckinSpot?.id ?? null}
               onOpenReferenceMap={onOpenReferenceMap}
               onFastTravelLandmark={onFastTravelLandmark}
-              onTeleportToPlayer={onTeleportToPlayer}
               onHide={onToggleMinimap}
             />
           </div>
