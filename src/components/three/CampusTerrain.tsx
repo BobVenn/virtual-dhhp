@@ -35,6 +35,13 @@ const LAMP_POSITIONS: [number, number][] = [
   [32.7, 20],
   [27.7, -22],
   [32.7, -22],
+  // Vườn hoa Hồ Hạnh Phúc perimeter streetlamps
+  [-30.5, 138],
+  [-30.5, 162],
+  [-71.9, 138],
+  [-71.9, 162],
+  [-42.0, 172.3],
+  [-60.4, 172.3],
 ];
 
 // Stone & avenue classic park benches placed along avenues, Vườn Sinh Nông & courtyards
@@ -63,13 +70,19 @@ export const BENCH_POSITIONS: { x: number; z: number; ry: number }[] = [
   { x: 14.0, z: 61.6, ry: 0 },
   { x: -4.0, z: 112.0, ry: Math.PI },
   { x: 6.0, z: 112.0, ry: Math.PI },
+  // Vườn hoa Hồ Hạnh Phúc promenade benches
+  { x: -43.0, z: 130.8, ry: Math.PI },
+  { x: -59.4, z: 130.8, ry: Math.PI },
+  { x: -31.2, z: 145.0, ry: Math.PI / 2 },
+  { x: -71.2, z: 145.0, ry: -Math.PI / 2 },
 ];
 
 // Surrounding Kiến An urban blocks beyond campus boundary walls (realistic skyline context)
 const SURROUNDING_CONTEXT: { x: number; z: number; w: number; h: number; d: number; color: string }[] = [
   { x: -95, z: 141, w: 18, h: 9, d: 12, color: '#dcd4c5' },
-  { x: -62, z: 142, w: 22, h: 11, d: 12, color: '#e3dcd0' },
-  { x: -30, z: 143.5, w: 18, h: 8, d: 10, color: '#d6cfc2' },
+  { x: -92, z: 162, w: 14, h: 10, d: 22, color: '#dfd7c8' },
+  { x: -64, z: 187.5, w: 24, h: 11, d: 12, color: '#e3dcd0' },
+  { x: -36, z: 187.0, w: 22, h: 9, d: 11, color: '#d6cfc2' },
   { x: 18, z: 143, w: 24, h: 10, d: 10, color: '#e0d8c8' },
   { x: 64, z: 141, w: 20, h: 9, d: 12, color: '#d8d0c2' },
   { x: -92, z: 80, w: 14, h: 10, d: 24, color: '#ded6c7' },
@@ -157,6 +170,43 @@ const WHITE_GROUND_STRIPES: { x: number; y: number; z: number; w: number; d: num
     z: 119.8,
     w: 0.55,
     d: 7.2,
+  })),
+  // Crosswalks across Phan Đăng Lưu to Vườn hoa Hồ Hạnh Phúc (opposite Cổng C & East Park corner)
+  ...[-2.4, -1.2, 0, 1.2, 2.4].map((ox) => ({
+    x: -63.5 + ox,
+    y: 0.032,
+    z: 120.0,
+    w: 0.55,
+    d: 7.6,
+  })),
+  ...[-2.4, -1.2, 0, 1.2, 2.4].map((ox) => ({
+    x: -35.0 + ox,
+    y: 0.032,
+    z: 120.0,
+    w: 0.55,
+    d: 7.6,
+  })),
+  // Dashed lane centerlines for the 3 new loop roads around Vườn hoa Hồ Hạnh Phúc
+  ...[132, 142, 152, 162, 170].map((rz) => ({
+    x: -27.4,
+    y: 0.038,
+    z: rz,
+    w: 0.15,
+    d: 3.0,
+  })),
+  ...[132, 142, 152, 162, 170].map((rz) => ({
+    x: -75.8,
+    y: 0.038,
+    z: rz,
+    w: 0.15,
+    d: 3.0,
+  })),
+  ...[-68, -58, -48, -38].map((rx) => ({
+    x: rx,
+    y: 0.038,
+    z: 175.6,
+    w: 3.0,
+    d: 0.15,
   })),
   // C-zone fenced parking car & motorbike bay stripes (group at [-29.125, 0, 83.6])
   ...[-8.8, -6.4].map((pz) => ({
@@ -560,26 +610,38 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         userData={{ noCastShadow: true }}
       />
 
-      {/* Vỉa hè phía Nam đường Phan Đăng Lưu (đối diện cổng trường) */}
-      <mesh position={[10, 0.034, 127.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
-        <planeGeometry args={[230, 5.0]} />
-        <meshStandardMaterial {...makePavingProps(230, 5.0)} color="#cfc9bd" />
+      {/* Vỉa hè phía Nam đường Phan Đăng Lưu (đối diện cổng trường — phía Đông đường bao Hồ Hạnh Phúc) */}
+      <mesh position={[50.2, 0.034, 127.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[149.6, 5.0]} />
+        <meshStandardMaterial {...makePavingProps(149.6, 5.0)} color="#cfc9bd" />
       </mesh>
-      {/* Sân vỉa hè lát gạch rộng khu vực Quán Bánh Đa Cua đối diện Cổng B */}
-      <mesh position={[-16.0, 0.037, 130.4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
-        <planeGeometry args={[23.5, 10.6]} />
-        <meshStandardMaterial {...makePavingProps(23.5, 10.6)} color="#d5cfc3" />
+      {/* Sân vỉa hè lát gạch rộng khu vực Quán Bánh Đa Cua đối diện Cổng B (gọn phía Đông đường bao X=-27.4) */}
+      <mesh position={[-14.2, 0.037, 130.4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[19.6, 10.6]} />
+        <meshStandardMaterial {...makePavingProps(19.6, 10.6)} color="#d5cfc3" />
       </mesh>
-      {/* Bó vỉa hè phía Nam */}
-      <mesh position={[10, 0.04, 125.12]} receiveShadow={receiveShad}>
-        <boxGeometry args={[230, 0.08, 0.24]} />
+      {/* Bó vỉa hè phía Nam từ cạnh Đông đường bao Hồ Hạnh Phúc (X = -24.6) sang phía Đông */}
+      <mesh position={[50.2, 0.04, 125.12]} receiveShadow={receiveShad}>
+        <boxGeometry args={[149.6, 0.08, 0.24]} />
         <meshStandardMaterial color="#b5afa3" roughness={0.86} />
       </mesh>
 
-      {/* Đường Đại Hồng Môn (West perimeter) */}
-      <mesh position={[-76, 0.02, -4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
-        <planeGeometry args={[6.8, 256]} />
-        <meshStandardMaterial {...makeAsphaltProps(6.8, 256)} color="#9aa1aa" />
+      {/* Đường Đại Hồng Môn (West perimeter — kéo dài qua phía Tây Vườn hoa Hồ Hạnh Phúc tới Z = 178.4) */}
+      <mesh position={[-75.8, 0.025, 23.2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[6.8, 310.4]} />
+        <meshStandardMaterial {...makeAsphaltProps(6.8, 310.4)} color="#9aa1aa" />
+      </mesh>
+
+      {/* Đường bao phía Đông Vườn hoa Hồ Hạnh Phúc (nối từ Phan Đăng Lưu Z=124.8 xuống Z=178.4) */}
+      <mesh position={[-27.4, 0.026, 151.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[5.6, 53.6]} />
+        <meshStandardMaterial {...makeAsphaltProps(5.6, 53.6)} color="#9aa1aa" />
+      </mesh>
+
+      {/* Đường bao phía Nam Vườn hoa Hồ Hạnh Phúc (nối thông đường Tây X=-79.2 sang đường Đông X=-24.6) */}
+      <mesh position={[-51.9, 0.026, 175.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[54.6, 5.6]} />
+        <meshStandardMaterial {...makeAsphaltProps(54.6, 5.6)} color="#9aa1aa" />
       </mesh>
 
       {/* Đường Khúc Trì (East perimeter shifted East for wider campus & expanded GDQP) */}

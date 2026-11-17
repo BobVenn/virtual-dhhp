@@ -7,6 +7,7 @@ import {
 import { OUTDOOR_FITNESS_COLLIDERS } from './fitnessEquipment';
 import { BANH_DA_CUA_COLLIDERS } from './banhDaCuaStall';
 import { getSkybridgeStaticColliders } from './cZoneLayout';
+import { HO_HANH_PHUC_COLLIDERS } from '../components/three/HoHanhPhucComingSoon';
 
 export const REFERENCE_MAP_URL = '/assets/aistudio/image_c6631ba9.png';
 export const AERIAL_MAP_URL = '/assets/aistudio/image_cd28afe9.png';
@@ -24,10 +25,10 @@ export const DEFAULT_SETTINGS: GameSettings = {
 };
 
 export const CAMPUS_BOUNDS = {
-  minX: -78,
+  minX: -79.2,
   maxX: 114,
   minZ: -134,
-  maxZ: 134.4,
+  maxZ: 179.6,
 };
 
 // Spawn right outside Cổng Chính (Cổng B) on Đường Phan Đăng Lưu facing north along Central Avenue (x = -18)
@@ -684,6 +685,16 @@ export const TREE_PLACEMENTS: TreePlacement[] = [
   { id: 'ns-4', x: -4, z: -120, scale: 1.2, variant: 'oak', zone: 'north_sports' },
   { id: 'ns-5', x: 27, z: -96, scale: 1.15, variant: 'pine', zone: 'north_sports' },
   { id: 'ns-6', x: 25, z: -60, scale: 1.18, variant: 'oak', zone: 'north_sports' },
+
+  // Vườn hoa Hồ Hạnh Phúc outer sidewalk shade trees (clear of surrounding roads & benches)
+  { id: 'hhp-t1', x: -32.2, z: 128.2, scale: 1.05, variant: 'oak', zone: 'south_gates' },
+  { id: 'hhp-t2', x: -70.0, z: 128.2, scale: 1.05, variant: 'maple', zone: 'south_gates' },
+  { id: 'hhp-t3', x: -32.0, z: 156.5, scale: 1.1, variant: 'oak', zone: 'south_gates' },
+  { id: 'hhp-t4', x: -70.2, z: 156.5, scale: 1.1, variant: 'oak', zone: 'south_gates' },
+  { id: 'hhp-t5', x: -33.2, z: 170.5, scale: 1.06, variant: 'maple', zone: 'south_gates' },
+  { id: 'hhp-t6', x: -69.2, z: 170.5, scale: 1.06, variant: 'oak', zone: 'south_gates' },
+  { id: 'hhp-t7', x: -46.0, z: 170.6, scale: 1.08, variant: 'oak', zone: 'south_gates' },
+  { id: 'hhp-t8', x: -56.4, z: 170.6, scale: 1.08, variant: 'maple', zone: 'south_gates' },
 ];
 
 export const CAMPUS_COLLIDERS: CampusCollider[] = [
@@ -915,8 +926,9 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   // Outdoor Fitness Stations on B8 courtyard
   ...OUTDOOR_FITNESS_COLLIDERS,
 
-  // Quán Bánh Đa Cua vỉa hè đối diện Cổng B
+  // Quán Bánh Đa Cua vỉa hè đối diện Cổng B & Vườn hoa Hồ Hạnh Phúc (Coming Soon)
   ...BANH_DA_CUA_COLLIDERS,
+  ...HO_HANH_PHUC_COLLIDERS,
 
   // Tree trunk colliders (height-bounded so you can fly cleanly above treetops)
   ...TREE_PLACEMENTS.map((t) => ({
