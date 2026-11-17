@@ -247,8 +247,6 @@ export function WalkableCampusBuilding({
     () =>
       def.hasGdqpEmblem
         ? getSignTexture('ĐH HẢI PHÒNG', '#0c54aa', '#fde68a', 'GDQP - AN NINH')
-        : def.id === 'bld-c5'
-        ? getSignTexture('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', '#1f2937', '#f8fafc', 'KHOA NGOẠI NGỮ · NHÀ C5')
         : def.id === 'bld-a1'
         ? getSignTexture('TRƯỜNG ĐẠI HỌC HẢI PHÒNG', '#a61c1c', '#fef08a')
         : def.id === 'bld-c2'

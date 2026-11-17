@@ -325,15 +325,15 @@ export interface TrackCheckpoint {
   z: number;
 }
 
-// 4-checkpoint oval lap on the red running track around SVĐ & TT (-22, -69)
+// 4-checkpoint oval lap centered on the unobstructed 6-lane red running track (-22, -71.25)
 export const STADIUM_TRACK_CHECKPOINTS: TrackCheckpoint[] = [
-  { id: 0, label: 'Góc Đông đường Piste', x: -0.5, z: -69 },
-  { id: 1, label: 'Thẳng Bắc (trước Khán đài Bắc)', x: -22, z: -80 },
-  { id: 2, label: 'Góc Tây đường Piste', x: -43.5, z: -69 },
-  { id: 3, label: 'Vạch Đích (trước Khán đài Nam)', x: -22, z: -58.1 },
+  { id: 0, label: 'Góc Đông đường Piste', x: -1.8, z: -71.25 },
+  { id: 1, label: 'Thẳng Bắc (trước Khán đài Bắc)', x: -22, z: -83.4 },
+  { id: 2, label: 'Góc Tây đường Piste', x: -42.2, z: -71.25 },
+  { id: 3, label: 'Vạch Đích (trước Khán đài Nam)', x: -22, z: -59.1 },
 ];
 
-export const TRACK_START_POS: [number, number, number] = [-22, 0, -58.1];
+export const TRACK_START_POS: [number, number, number] = [-22, 0, -59.1];
 
 export function parseVndPriceToCoins(priceStr: string): number {
   const digits = priceStr.replace(/[^\d]/g, '');

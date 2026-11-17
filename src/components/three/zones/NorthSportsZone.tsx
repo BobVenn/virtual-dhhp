@@ -5,6 +5,8 @@ import { WALKABLE_BUILDINGS } from '../../../data/inWorldBuildings';
 import {
   NORTH_STAND_SEATS,
   SOUTH_STAND_SEATS,
+  STADIUM_CENTER_X,
+  STADIUM_CENTER_Z,
   STADIUM_STANDS,
   STAND_FIRST_TIER_Y,
   STAND_FRONT_APRON,
@@ -161,11 +163,11 @@ function StadiumGrandstand({
   const stairStepsRef = useRef<THREE.InstancedMesh>(null);
 
   const standWorldZ =
-    -69 + stand.frontLocalZ + stand.dirZ * (STAND_TOTAL_DEPTH * 0.5);
+    STADIUM_CENTER_Z + stand.frontLocalZ + stand.dirZ * (STAND_TOTAL_DEPTH * 0.5);
   useFrame(() => {
     if (!rootRef.current) return;
     rootRef.current.visible = isCampusBoxVisible(
-      -22,
+      STADIUM_CENTER_X,
       3.4,
       standWorldZ,
       stand.halfW + 1.5,
@@ -229,8 +231,8 @@ function StadiumGrandstand({
   useLayoutEffect(() => {
     if (!stairStepsRef.current) return;
     let idx = 0;
-    const zStart = -0.35;
-    const zEnd = STAND_FRONT_APRON + (STAND_TIERS - 1) * STAND_TIER_DEPTH + 0.3;
+    const zStart = -0.25;
+    const zEnd = STAND_FRONT_APRON + (STAND_TIERS - 1) * STAND_TIER_DEPTH + 0.25;
     const stepD = (zEnd - zStart) / STAIR_STEP_COUNT;
 
     STAND_STAIR_AISLES.forEach((ax) => {
@@ -407,22 +409,22 @@ function StadiumGrandstand({
       {/* 4. REAR PARAPET WALLS & END CHEEK WALLS */}
       {/* Upper Rear Wall behind Tier 6 */}
       <mesh
-        position={[0, (getTierFloorY(STAND_TIERS - 1) + STAND_TOP_PARAPET_Y) / 2, STAND_TOTAL_DEPTH - 0.12]}
+        position={[0, (getTierFloorY(STAND_TIERS - 1) + STAND_TOP_PARAPET_Y) / 2, STAND_TOTAL_DEPTH - 0.08]}
         material={mats.stuccoWhite}
         castShadow={castShad}
       >
-        <boxGeometry args={[stand.width, STAND_TOP_PARAPET_Y - getTierFloorY(STAND_TIERS - 1) + 0.2, 0.24]} />
+        <boxGeometry args={[stand.width, STAND_TOP_PARAPET_Y - getTierFloorY(STAND_TIERS - 1) + 0.2, 0.2]} />
       </mesh>
       {/* Left & Right Rear Exterior Facade Walls flanking Central Tunnel */}
       {[-wingCenterX, wingCenterX].map((wx, wi) => (
         <mesh
           key={`rear-ext-${wi}`}
-          position={[wx, getTierFloorY(STAND_TIERS - 1) / 2, STAND_TOTAL_DEPTH - 0.12]}
+          position={[wx, getTierFloorY(STAND_TIERS - 1) / 2, STAND_TOTAL_DEPTH - 0.08]}
           material={mats.stuccoCream}
           castShadow={castShad}
           receiveShadow={castShad}
         >
-          <boxGeometry args={[sideWingW, getTierFloorY(STAND_TIERS - 1), 0.24]} />
+          <boxGeometry args={[sideWingW, getTierFloorY(STAND_TIERS - 1), 0.2]} />
         </mesh>
       ))}
       {/* Side End Cheek Walls */}
@@ -450,11 +452,11 @@ function StadiumGrandstand({
             {[-STAND_STAIR_HALF_W - 0.04, STAND_STAIR_HALF_W + 0.04].map((ox, oi) => (
               <mesh
                 key={oi}
-                position={[ox, 2.25, 2.5]}
-                rotation={[-0.63, 0, 0]}
+                position={[ox, 2.24, 2.22]}
+                rotation={[-0.708, 0, 0]}
                 material={SVD_STAIR_BLUE_MAT}
               >
-                <boxGeometry args={[0.08, 0.16, 6.7]} />
+                <boxGeometry args={[0.08, 0.16, 6.5]} />
               </mesh>
             ))}
           </group>
@@ -479,17 +481,20 @@ function StadiumGrandstand({
 
       {/* 7. TALL VAULTED CONCRETE CANOPY ARCHES & SUPPORT COLUMNS */}
       {stand.archXs.map((ax, i) => (
-        <group key={`arch-${i}`} position={[ax, stand.roofY, 4.15]}>
+        <group key={`arch-${i}`} position={[ax, stand.roofY, STAND_TOTAL_DEPTH * 0.62]}>
           <mesh
             rotation={[Math.PI / 2, 0, 0]}
             scale={[1.0, 1.0, 0.46]}
             material={mats.roofSlate}
             castShadow={castShad}
           >
-            <cylinderGeometry args={[2.15, 2.15, 5.4, 12, 1, false, -Math.PI / 2, Math.PI]} />
+            <cylinderGeometry args={[2.15, 2.15, STAND_TOTAL_DEPTH - 0.45, 12, 1, false, -Math.PI / 2, Math.PI]} />
           </mesh>
           {showDetailed && (
-            <mesh position={[0, -(stand.roofY - getTierFloorY(5)) / 2 - 0.1, 1.78]} material={mats.stuccoWhite}>
+            <mesh
+              position={[0, -(stand.roofY - getTierFloorY(5)) / 2 - 0.1, STAND_TOTAL_DEPTH * 0.38 - 0.18]}
+              material={mats.stuccoWhite}
+            >
               <boxGeometry args={[0.36, stand.roofY - getTierFloorY(5) + 0.4, 0.36]} />
             </mesh>
           )}
@@ -500,7 +505,7 @@ function StadiumGrandstand({
           position={[
             stand.id === 'south' ? stand.halfW : stand.archXs[stand.archXs.length - 1] + 2.15,
             stand.roofY - (stand.roofY - getTierFloorY(5)) / 2 - 0.1,
-            5.93,
+            STAND_TOTAL_DEPTH - 0.18,
           ]}
           material={mats.stuccoWhite}
         >
@@ -524,7 +529,7 @@ export function NorthSportsZone({ quality, gamePhase, playerPosRef }: ZoneProps)
   const mats = useMemo(() => getCampusMaterials(quality), [quality]);
   const pitchTex = useMemo(() => getPitchTexture(quality), [quality]);
   const trackTex = useMemo(() => getTrackTexture(quality), [quality]);
-  const trackGeom = useMemo(() => createOvalTrackGeometry(19.0, 11.4, 5.8, 72), []);
+  const trackGeom = useMemo(() => createOvalTrackGeometry(18.15, 10.15, 4.05, 80), []);
   const castShad = true;
 
   useEffect(() => {
@@ -553,24 +558,24 @@ export function NorthSportsZone({ quality, gamePhase, playerPosRef }: ZoneProps)
       >
         {(lod) => (
           <group>
-            {/* SÂN VẬN ĐỘNG ĐHHP (x = -22, z = -69) */}
-            <group position={[-22, 0, -69]}>
+            {/* SÂN VẬN ĐỘNG ĐHHP */}
+            <group position={[STADIUM_CENTER_X, 0, STADIUM_CENTER_Z]}>
               <mesh position={[0, 0.032, 0]} geometry={trackGeom} receiveShadow={castShad}>
                 <meshStandardMaterial map={trackTex} roughness={0.86} metalness={0.02} />
               </mesh>
               {lod !== 'low' && (
-                <mesh position={[0, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[1.46, 0.88, 1]}>
-                  <ringGeometry args={[12.8, 13.1, 48]} />
+                <mesh position={[0, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[1.455, 0.805, 1]}>
+                  <ringGeometry args={[12.42, 12.64, 56]} />
                   <meshStandardMaterial color="#e2e8f0" roughness={0.78} />
                 </mesh>
               )}
 
               <mesh position={[0, 0.042, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={castShad}>
-                <planeGeometry args={[33, 21]} />
+                <planeGeometry args={[33, 19.6]} />
                 <meshStandardMaterial map={pitchTex} roughness={0.88} metalness={0.0} />
               </mesh>
 
-              {/* South & North Tiered Walkable Grandstands with Central Tunnels, Stairs & Interactive Seats */}
+              {/* South & North Tiered Walkable Grandstands placed cleanly outside the 6-lane Oval Track */}
               <StadiumGrandstand
                 stand={STADIUM_STANDS[0]}
                 seats={SOUTH_STAND_SEATS}
@@ -586,11 +591,11 @@ export function NorthSportsZone({ quality, gamePhase, playerPosRef }: ZoneProps)
                 castShad={castShad}
               />
 
-              {/* Lối đi đá trắng nối đầu Bắc & Đông Nam đường chạy (image_cb974a24.png) */}
-              <mesh position={[0, 0.028, -19.2]} rotation={[-Math.PI / 2, 0, 0]} material={mats.pavingStone} receiveShadow={castShad}>
-                <planeGeometry args={[3.2, 6.4]} />
+              {/* Lối đi đá trắng nối ngoài đường hầm Bắc & góc Đông Nam đường chạy ra Quảng trường */}
+              <mesh position={[0, 0.028, -20.6]} rotation={[-Math.PI / 2, 0, 0]} material={mats.pavingStone} receiveShadow={castShad}>
+                <planeGeometry args={[3.4, 2.2]} />
               </mesh>
-              <mesh position={[19.5, 0.028, 12.6]} rotation={[-Math.PI / 2, 0, -0.45]} material={mats.pavingStone} receiveShadow={castShad}>
+              <mesh position={[19.8, 0.028, 15.2]} rotation={[-Math.PI / 2, 0, -0.42]} material={mats.pavingStone} receiveShadow={castShad}>
                 <planeGeometry args={[2.8, 7.6]} />
               </mesh>
             </group>

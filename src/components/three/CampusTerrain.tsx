@@ -724,9 +724,9 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         <planeGeometry args={[23, 4.8]} />
         <meshStandardMaterial {...makeAsphaltProps(23, 4.8)} color="#a2a9b3" />
       </mesh>
-      <mesh position={[-12, 0.023, -89]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
-        <planeGeometry args={[124, 4.8]} />
-        <meshStandardMaterial {...makeAsphaltProps(124, 4.8)} color="#a0a7b0" />
+      <mesh position={[-12, 0.023, -92.45]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
+        <planeGeometry args={[124, 2.5]} />
+        <meshStandardMaterial {...makeAsphaltProps(124, 2.5)} color="#a0a7b0" />
       </mesh>
 
       {/* =========================================================

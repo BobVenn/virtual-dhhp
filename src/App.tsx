@@ -95,6 +95,7 @@ import {
   getKienAnLocalTime,
   loadCachedKienAnWeather,
   resolveCampusWeather,
+  subscribeKienAnWeatherStream,
   WEATHER_REFRESH_INTERVAL_MS,
 } from './services/weatherService';
 import {
@@ -548,7 +549,7 @@ export default function App() {
     [liveWeather, settings.weatherMode, kienAnClockLabel]
   );
 
-  // Sync real-time weather for 175 Phan Đăng Lưu, Kiến An, Hải Phòng
+  // Sync real-time weather for 175 Phan Đăng Lưu, Kiến An, Hải Phòng (2-min server broadcast + SSE)
   useEffect(() => {
     let cancelled = false;
     const syncWeather = async (force = false) => {
@@ -563,16 +564,35 @@ export default function App() {
       }
     };
 
+    const unsubscribeStream = subscribeKienAnWeatherStream((snapshot) => {
+      if (!cancelled) {
+        setLiveWeather(snapshot);
+        setKienAnClockLabel(getKienAnLocalTime().label);
+      }
+    });
+
     syncWeather(false);
+
     const weatherInterval = window.setInterval(() => {
-      syncWeather(true);
+      syncWeather(false);
     }, WEATHER_REFRESH_INTERVAL_MS);
+
     const clockInterval = window.setInterval(() => {
       setKienAnClockLabel(getKienAnLocalTime().label);
-    }, 60_000);
+    }, 30_000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        setKienAnClockLabel(getKienAnLocalTime().label);
+        void syncWeather(false);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       cancelled = true;
+      unsubscribeStream();
+      document.removeEventListener('visibilitychange', handleVisibility);
       window.clearInterval(weatherInterval);
       window.clearInterval(clockInterval);
     };

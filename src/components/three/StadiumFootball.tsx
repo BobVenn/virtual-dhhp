@@ -32,9 +32,9 @@ const GOAL_HEIGHT = 2.24;
 const GOAL_LINE_X = 15.2;
 const GOAL_NET_DEPTH = 1.48;
 const PITCH_HALF_W = 16.5;
-const PITCH_HALF_D = 10.5;
-const TRACK_OUTER_HALF_W = 24.2;
-const TRACK_OUTER_HALF_D = 16.8;
+const PITCH_HALF_D = 9.8;
+const TRACK_OUTER_HALF_W = 22.2;
+const TRACK_OUTER_HALF_D = 14.4;
 const GRAVITY = 18.5;
 const TRAIL_COUNT = 20;
 const CONFETTI_COUNT = 72;
@@ -553,7 +553,7 @@ export function StadiumFootball({
         const p = playerPosRef.current;
         const playerInStadium =
           Math.abs(p.x - STADIUM_CENTER_X) <= 24.5 &&
-          Math.abs(p.z - STADIUM_CENTER_Z) <= 17.5;
+          Math.abs(p.z - STADIUM_CENTER_Z) <= 20.5;
         if (ageMs < 5000 && playerInStadium) {
           spawnConfettiBurst(remote.lastGoal.goalSide);
           playGoalWhistleAndCheer(settings.soundEnabled);
@@ -1015,9 +1015,9 @@ export function StadiumFootball({
     }
 
     // 6. Grandstand & Outer Track Perimeter Soft Rebound + 3s Out-of-Bounds Auto-Reset
-    if (Math.abs(st.lx) <= 17.6 && Math.abs(st.lz) >= 11.2 && st.y < 5.2) {
-      // Soft bounce off grandstand front retaining walls
-      st.lz = Math.sign(st.lz) * 11.2;
+    if (Math.abs(st.lx) <= 17.6 && Math.abs(st.lz) >= 14.35 && st.y < 5.2) {
+      // Soft bounce off grandstand front retaining walls outside the running track
+      st.lz = Math.sign(st.lz) * 14.35;
       st.vz = -st.vz * 0.52;
     }
 
@@ -1170,7 +1170,7 @@ export function StadiumFootball({
     }
 
     // 10. Notify HUD when stadium presence, nearBall, scores, or goal banner state changes
-    const inStadium = Math.abs(plx) <= 24.5 && Math.abs(plz) <= 17.5;
+    const inStadium = Math.abs(plx) <= 24.5 && Math.abs(plz) <= 20.5;
     const bannerActive =
       inStadium && st.lastGoal && now - st.lastGoal.at < 3500 ? st.lastGoal : null;
     const activeGoalId = bannerActive?.id ?? null;
@@ -1330,7 +1330,7 @@ export function StadiumFootball({
       </group>
 
       {/* 3D LED SCOREBOARD ABOVE NORTH GRANDSTAND */}
-      <group position={[0, 11.25, -13.15]}>
+      <group position={[0, 11.25, -16.15]}>
         {/* Steel mounting pillars resting cleanly onto North grandstand canopy */}
         <mesh position={[-3.3, -1.8, -0.15]}>
           <boxGeometry args={[0.24, 3.6, 0.24]} />

@@ -183,7 +183,7 @@ export const CAMPUS_NPCS: CampusNpcDef[] = [
     isVolunteer: false,
     locationLabel: 'Đại lộ Trung tâm (làn Tây)',
     greeting:
-      'Từ đây rẽ trái vào nhánh đường ngay phía trước là qua Thư viện C4 và Khoa Ngoại ngữ C5 đấy bạn ơi!',
+      'Từ đây rẽ trái vào nhánh đường ngay phía trước là qua Thư viện C4 và Nhà C5 Khoa Kế toán - Tài chính đấy bạn ơi!',
     shirtColor: '#be123c',
     pantsColor: '#1e293b',
     hairColor: '#2b1d15',

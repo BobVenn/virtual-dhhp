@@ -9,7 +9,7 @@ import {
 export const KIEN_AN_LAT = 20.810319;
 export const KIEN_AN_LON = 106.623647;
 export const KIEN_AN_LOCATION_LABEL = '175 Phan Đăng Lưu, Kiến An';
-export const WEATHER_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
+export const WEATHER_REFRESH_INTERVAL_MS = 2 * 60 * 1000;
 
 const WEATHER_CACHE_KEY = 'dhhp-kien-an-weather-cache-v1';
 const WEATHER_STALE_MAX_MS = 60 * 60 * 1000;
@@ -18,6 +18,8 @@ interface OpenMeteoResponse {
   current?: {
     temperature_2m?: number;
     precipitation?: number;
+    rain?: number;
+    showers?: number;
     weather_code?: number;
     is_day?: number;
     cloud_cover?: number;
@@ -165,9 +167,69 @@ function saveCachedKienAnWeather(snapshot: CampusWeatherSnapshot): void {
   }
 }
 
+function parseServerWeatherPayload(raw: unknown): CampusWeatherSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const p = raw as Partial<CampusWeatherSnapshot>;
+  if (
+    typeof p.condition !== 'string' ||
+    typeof p.temperatureC !== 'number' ||
+    typeof p.fetchedAt !== 'number'
+  ) {
+    return null;
+  }
+  return {
+    condition: p.condition as WeatherCondition,
+    isDay: Boolean(p.isDay),
+    temperatureC: p.temperatureC,
+    precipitationMm: Math.max(0, Number(p.precipitationMm ?? 0)),
+    cloudCoverPct: Math.max(0, Math.min(100, Number(p.cloudCoverPct ?? 20))),
+    windSpeedKmh: Math.max(0, Number(p.windSpeedKmh ?? 8)),
+    wmoCode: Number(p.wmoCode ?? 0),
+    labelVi: String(p.labelVi ?? 'Kiến An'),
+    fetchedAt: p.fetchedAt,
+    source:
+      p.source === 'live' || p.source === 'cache' || p.source === 'fallback'
+        ? p.source
+        : 'live',
+  };
+}
+
 export async function fetchKienAnWeather(
   forceRefresh = false
 ): Promise<CampusWeatherSnapshot> {
+  // 1. Primary path: query shared authoritative server endpoint (/api/weather)
+  // so thousands of students on the same school Wi-Fi share 1 server poll every 2 minutes!
+  const serverController = new AbortController();
+  const serverTimeoutId =
+    typeof window !== 'undefined'
+      ? window.setTimeout(() => serverController.abort(), 4500)
+      : null;
+
+  try {
+    const serverRes = await fetch(
+      `/api/weather${forceRefresh ? '?force=1' : ''}`,
+      {
+        signal: serverController.signal,
+        cache: 'no-store',
+      }
+    );
+    if (serverRes.ok) {
+      const json = (await serverRes.json()) as unknown;
+      const parsed = parseServerWeatherPayload(json);
+      if (parsed) {
+        saveCachedKienAnWeather(parsed);
+        return parsed;
+      }
+    }
+  } catch {
+    // Fall through to local cache / direct Open-Meteo backup if server endpoint unavailable
+  } finally {
+    if (serverTimeoutId !== null && typeof window !== 'undefined') {
+      window.clearTimeout(serverTimeoutId);
+    }
+  }
+
+  // 2. Fallback path if server endpoint is temporarily unreachable
   if (!forceRefresh) {
     const fresh = loadCachedKienAnWeather(WEATHER_REFRESH_INTERVAL_MS);
     if (fresh) return fresh;
@@ -183,7 +245,7 @@ export async function fetchKienAnWeather(
     const url =
       `https://api.open-meteo.com/v1/forecast` +
       `?latitude=${KIEN_AN_LAT}&longitude=${KIEN_AN_LON}` +
-      `&current=temperature_2m,precipitation,weather_code,is_day,cloud_cover,wind_speed_10m` +
+      `&current=temperature_2m,precipitation,rain,showers,weather_code,is_day,cloud_cover,wind_speed_10m` +
       `&timezone=Asia%2FHo_Chi_Minh`;
 
     const res = await fetch(url, {
@@ -210,7 +272,10 @@ export async function fetchKienAnWeather(
       : clock.isDayByClock
       ? 27
       : 23;
-    const precipitationMm = Math.max(0, Number(current.precipitation ?? 0));
+    const precipRaw = Number(current.precipitation ?? 0);
+    const rainShowersRaw =
+      Number(current.rain ?? 0) + Number(current.showers ?? 0);
+    const precipitationMm = Math.max(0, precipRaw, rainShowersRaw);
     const cloudCoverPct = Math.max(0, Math.min(100, Number(current.cloud_cover ?? 20)));
     const windSpeedKmh = Math.max(0, Number(current.wind_speed_10m ?? 8));
     const wmoCode = Number(current.weather_code ?? 0);
@@ -247,6 +312,36 @@ export async function fetchKienAnWeather(
       window.clearTimeout(timeoutId);
     }
   }
+}
+
+export function subscribeKienAnWeatherStream(
+  onSnapshot: (snapshot: CampusWeatherSnapshot) => void
+): () => void {
+  if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+    return () => {};
+  }
+
+  let es: EventSource | null = null;
+  try {
+    es = new EventSource('/api/weather/stream');
+    es.onmessage = (ev) => {
+      try {
+        const parsed = parseServerWeatherPayload(JSON.parse(ev.data));
+        if (parsed) {
+          saveCachedKienAnWeather(parsed);
+          onSnapshot(parsed);
+        }
+      } catch {
+        // Ignore malformed event
+      }
+    };
+  } catch {
+    return () => {};
+  }
+
+  return () => {
+    es?.close();
+  };
 }
 
 export function resolveCampusWeather(

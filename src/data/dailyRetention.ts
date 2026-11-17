@@ -180,7 +180,7 @@ export const TREASURE_CANDIDATE_SPOTS: DailyTreasureSpot[] = [
   {
     id: 'tr_c5_san',
     label: 'Huy hiệu Nhà C5',
-    zoneHint: 'Sân trước Nhà C5 Khoa Ngoại ngữ',
+    zoneHint: 'Sân trước Nhà C5 Khoa Kế toán - Tài chính',
     position: [-49.5, 0, 18.5],
   },
   {
@@ -223,7 +223,7 @@ export const TREASURE_CANDIDATE_SPOTS: DailyTreasureSpot[] = [
     id: 'tr_ktx_san',
     label: 'Huy hiệu Ký túc xá',
     zoneHint: 'Sân giữa Khu Ký túc xá K1–K4',
-    position: [-21.5, 0, -90.0],
+    position: [-21.5, 0, -92.4],
   },
   {
     id: 'tr_be_boi_ngoai',

@@ -32,6 +32,227 @@ interface NpcChatRequestBody {
   };
 }
 
+type ServerWeatherCondition = 'clear' | 'cloudy' | 'drizzle' | 'rain' | 'storm';
+
+interface ServerWeatherSnapshot {
+  condition: ServerWeatherCondition;
+  isDay: boolean;
+  temperatureC: number;
+  precipitationMm: number;
+  cloudCoverPct: number;
+  windSpeedKmh: number;
+  wmoCode: number;
+  labelVi: string;
+  fetchedAt: number;
+  source: 'live' | 'cache' | 'fallback';
+}
+
+interface UpstreamOpenMeteoResponse {
+  current?: {
+    temperature_2m?: number;
+    precipitation?: number;
+    rain?: number;
+    showers?: number;
+    weather_code?: number;
+    is_day?: number;
+    cloud_cover?: number;
+    wind_speed_10m?: number;
+  };
+}
+
+const KIEN_AN_LAT = 20.810319;
+const KIEN_AN_LON = 106.623647;
+const SERVER_WEATHER_TTL_MS = 2 * 60 * 1000;
+const SERVER_FORCE_COOLDOWN_MS = 25 * 1000;
+
+let serverWeatherCache: ServerWeatherSnapshot | null = null;
+let inFlightWeatherPromise: Promise<ServerWeatherSnapshot> | null = null;
+const weatherSseClients = new Set<Response>();
+
+function getServerKienAnClock(): { isDayByClock: boolean } {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date());
+    const h = Number(parts.find((p) => p.type === 'hour')?.value ?? '12') % 24;
+    return { isDayByClock: h >= 6 && h < 18 };
+  } catch {
+    const h = (new Date().getUTCHours() + 7) % 24;
+    return { isDayByClock: h >= 6 && h < 18 };
+  }
+}
+
+function mapServerWmoToWeather(
+  wmoCode: number,
+  precipitationMm: number,
+  cloudCoverPct: number,
+  isDay: boolean
+): { condition: ServerWeatherCondition; labelVi: string } {
+  if (wmoCode >= 95) {
+    return { condition: 'storm', labelVi: 'Mưa dông' };
+  }
+  if (
+    (wmoCode >= 61 && wmoCode <= 67) ||
+    (wmoCode >= 80 && wmoCode <= 82) ||
+    precipitationMm >= 1.5
+  ) {
+    return {
+      condition: 'rain',
+      labelVi: precipitationMm >= 4 ? 'Mưa rào' : 'Đang mưa',
+    };
+  }
+  if (
+    (wmoCode >= 51 && wmoCode <= 57) ||
+    (precipitationMm >= 0.08 && precipitationMm < 1.5)
+  ) {
+    return { condition: 'drizzle', labelVi: 'Mưa nhẹ' };
+  }
+  if (wmoCode === 45 || wmoCode === 48) {
+    return { condition: 'cloudy', labelVi: 'Sương mù' };
+  }
+  if (wmoCode === 3 || (wmoCode === 2 && cloudCoverPct >= 65) || cloudCoverPct >= 75) {
+    return { condition: 'cloudy', labelVi: 'Trời âm u' };
+  }
+  if (wmoCode === 2 || cloudCoverPct >= 38) {
+    return {
+      condition: 'cloudy',
+      labelVi: isDay ? 'Nhiều mây' : 'Đêm có mây',
+    };
+  }
+  return {
+    condition: 'clear',
+    labelVi: isDay ? 'Nắng đẹp' : 'Đêm quang',
+  };
+}
+
+function createServerFallbackWeather(): ServerWeatherSnapshot {
+  const { isDayByClock } = getServerKienAnClock();
+  return {
+    condition: 'clear',
+    isDay: isDayByClock,
+    temperatureC: isDayByClock ? 27 : 23,
+    precipitationMm: 0,
+    cloudCoverPct: 24,
+    windSpeedKmh: 9,
+    wmoCode: isDayByClock ? 1 : 0,
+    labelVi: isDayByClock ? 'Nắng nhẹ' : 'Đêm quang',
+    fetchedAt: Date.now(),
+    source: 'fallback',
+  };
+}
+
+function broadcastWeatherToSseClients(snapshot: ServerWeatherSnapshot): void {
+  if (weatherSseClients.size === 0) return;
+  const payload = `data: ${JSON.stringify(snapshot)}\n\n`;
+  for (const client of weatherSseClients) {
+    try {
+      client.write(payload);
+    } catch {
+      weatherSseClients.delete(client);
+    }
+  }
+}
+
+async function refreshServerWeather(force = false): Promise<ServerWeatherSnapshot> {
+  const now = Date.now();
+  if (serverWeatherCache) {
+    const age = now - serverWeatherCache.fetchedAt;
+    if (!force && age < SERVER_WEATHER_TTL_MS) {
+      return serverWeatherCache;
+    }
+    if (force && age < SERVER_FORCE_COOLDOWN_MS) {
+      return serverWeatherCache;
+    }
+  }
+
+  if (inFlightWeatherPromise) {
+    return inFlightWeatherPromise;
+  }
+
+  inFlightWeatherPromise = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5500);
+    try {
+      const url =
+        `https://api.open-meteo.com/v1/forecast` +
+        `?latitude=${KIEN_AN_LAT}&longitude=${KIEN_AN_LON}` +
+        `&current=temperature_2m,precipitation,rain,showers,weather_code,is_day,cloud_cover,wind_speed_10m` +
+        `&timezone=Asia%2FHo_Chi_Minh`;
+
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) {
+        throw new Error(`Open-Meteo HTTP ${res.status}`);
+      }
+
+      const data = (await res.json()) as UpstreamOpenMeteoResponse;
+      const current = data.current;
+      if (!current) {
+        throw new Error('Missing current weather payload');
+      }
+
+      const { isDayByClock } = getServerKienAnClock();
+      const isDay =
+        typeof current.is_day === 'number' ? current.is_day === 1 : isDayByClock;
+      const temperatureC = Number.isFinite(current.temperature_2m)
+        ? Math.round(Number(current.temperature_2m) * 10) / 10
+        : isDayByClock
+        ? 27
+        : 23;
+      const precipRaw = Number(current.precipitation ?? 0);
+      const rainShowersRaw =
+        Number(current.rain ?? 0) + Number(current.showers ?? 0);
+      const precipitationMm = Math.max(0, precipRaw, rainShowersRaw);
+      const cloudCoverPct = Math.max(
+        0,
+        Math.min(100, Number(current.cloud_cover ?? 20))
+      );
+      const windSpeedKmh = Math.max(0, Number(current.wind_speed_10m ?? 8));
+      const wmoCode = Number(current.weather_code ?? 0);
+
+      const mapped = mapServerWmoToWeather(
+        wmoCode,
+        precipitationMm,
+        cloudCoverPct,
+        isDay
+      );
+
+      const snapshot: ServerWeatherSnapshot = {
+        condition: mapped.condition,
+        isDay,
+        temperatureC,
+        precipitationMm,
+        cloudCoverPct,
+        windSpeedKmh,
+        wmoCode,
+        labelVi: mapped.labelVi,
+        fetchedAt: Date.now(),
+        source: 'live',
+      };
+
+      serverWeatherCache = snapshot;
+      broadcastWeatherToSseClients(snapshot);
+      return snapshot;
+    } catch {
+      if (serverWeatherCache) {
+        const { isDayByClock } = getServerKienAnClock();
+        return {
+          ...serverWeatherCache,
+          isDay: isDayByClock,
+          source: 'cache',
+        };
+      }
+      return createServerFallbackWeather();
+    } finally {
+      clearTimeout(timer);
+      inFlightWeatherPromise = null;
+    }
+  })();
+
+  return inFlightWeatherPromise;
+}
+
 let cachedAi: GoogleGenAI | null = null;
 
 function getGeminiClient(): GoogleGenAI | null {
@@ -64,7 +285,7 @@ Danh sách 17 địa điểm chính:
 5. Nhà C3 (phía Tây đường nhánh Khu C, giữa sân gạch): Giảng đường Khoa Kinh tế & Quản trị Kinh doanh, Khoa Xây dựng.
 6. Căng tin Khu C (nằm giữa C3 và C5, phía Tây Thư viện C4).
 7. Thư viện Trung tâm C4 (tòa bát giác nổi bật phía Tây đại lộ trung tâm, đối diện ngang với B8): Có 3 tầng — Tầng 1 gồm sảnh Information Desk và 2 phòng Lab thực hành; Tầng 2 và Tầng 3 là tầng đọc sách, giá sách và phòng làm việc của cán bộ phụ trách thư viện.
-8. Nhà C5 (góc Tây đường trục Khu C, phía Bắc căng tin Khu C): Khoa Ngoại ngữ.
+8. Nhà C5 (góc Tây đường trục Khu C, phía Bắc căng tin Khu C): Khoa Kế toán - Tài chính (3 tầng, nối trực tiếp hành lang cầu tầng 2 Khu C).
 9. Cụm Nhà C6 & C8–C9 (gần trục chính phía Tây, đối diện Vườn Sinh Nông).
 10. Nhà C7 (phía Tây Bắc Khu C, gần ngã tư hướng lên Sân vận động).
 11. Cụm Khu A (A1–A9, phía Đông Nam sau Cổng A): Nổi bật là Nhà Hiệu bộ A1 (4 tầng, 6 cột đỏ-trắng mặt tiền), các phòng ban hành chính, phòng Đào tạo, Công tác HSSV (A2–A9).
@@ -112,6 +333,46 @@ async function startServer() {
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true });
+  });
+
+  // Prime shared 2-minute Kiến An weather cache on server boot & schedule background sync
+  void refreshServerWeather(true);
+  setInterval(() => {
+    void refreshServerWeather(true);
+  }, SERVER_WEATHER_TTL_MS);
+  setInterval(() => {
+    for (const client of weatherSseClients) {
+      try {
+        client.write(': keepalive\n\n');
+      } catch {
+        weatherSseClients.delete(client);
+      }
+    }
+  }, 25_000);
+
+  app.get('/api/weather', async (req: Request, res: Response) => {
+    const force = req.query.force === '1' || req.query.force === 'true';
+    const snapshot = await refreshServerWeather(force);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(snapshot);
+  });
+
+  app.get('/api/weather/stream', async (req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    weatherSseClients.add(res);
+    req.on('close', () => {
+      weatherSseClients.delete(res);
+    });
+
+    const initial = await refreshServerWeather(false);
+    if (!res.writableEnded) {
+      res.write(`data: ${JSON.stringify(initial)}\n\n`);
+    }
   });
 
   app.post('/api/npc-chat', async (req: Request, res: Response) => {

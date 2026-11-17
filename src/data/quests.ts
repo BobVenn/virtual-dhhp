@@ -134,7 +134,7 @@ export function getStaticNpcReply(
     q.includes('ktx') ||
     q.includes('ký túc xá')
   ) {
-    return `Sơ đồ các khu của Trường ĐH Hải Phòng (171 Phan Đăng Lưu):\n• Phía Đông Nam (Khu A): Hội trường Lớn A1 (1 tầng), Nhà Hiệu bộ A8 chữ vàng và các dãy A2, A3, A5, A6, A7 (4 tầng), A9.\n• Trung tâm: Cụm giảng đường B3–B10, Căng-tin B8, Khu thể dục ngoài trời.\n• Phía Tây: Cụm CNTT & Ngoại ngữ C1–C7, Thư viện tròn C4, Nhà C5.\n• Phía Bắc: Sân vận động, Ký túc xá K1–K4 và Khu GDQP-AN (Đông Bắc).`;
+    return `Sơ đồ các khu của Trường ĐH Hải Phòng (171 Phan Đăng Lưu):\n• Phía Đông Nam (Khu A): Hội trường Lớn A1 (1 tầng), Nhà Hiệu bộ A8 chữ vàng và các dãy A2, A3, A5, A6, A7 (4 tầng), A9.\n• Trung tâm: Cụm giảng đường B3–B10, Căng-tin B8, Khu thể dục ngoài trời.\n• Phía Tây: Cụm giảng đường C1–C7, Thư viện tròn C4, Nhà C5 (Khoa Kế toán - Tài chính).\n• Phía Bắc: Sân vận động, Ký túc xá K1–K4 và Khu GDQP-AN (Đông Bắc).`;
   }
 
   const locNote = playerContext.interiorBuildingName

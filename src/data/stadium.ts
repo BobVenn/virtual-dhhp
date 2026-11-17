@@ -2,12 +2,12 @@ import { CampusCollider, InteriorLocationState, WorldInteractable } from '../typ
 import { resolvePlayerCollision } from '../utils/collision';
 
 export const STADIUM_CENTER_X = -22;
-export const STADIUM_CENTER_Z = -69;
+export const STADIUM_CENTER_Z = -71.25;
 
 export const STAND_TIERS = 6;
-export const STAND_FRONT_APRON = 1.0;
-export const STAND_TIER_DEPTH = 0.85;
-export const STAND_TOTAL_DEPTH = STAND_FRONT_APRON + STAND_TIERS * STAND_TIER_DEPTH; // 6.10m
+export const STAND_FRONT_APRON = 0.75;
+export const STAND_TIER_DEPTH = 0.74;
+export const STAND_TOTAL_DEPTH = STAND_FRONT_APRON + STAND_TIERS * STAND_TIER_DEPTH; // 5.19m
 export const STAND_FIRST_TIER_Y = 1.05;
 export const STAND_TIER_STEP_Y = 0.65; // Top tier (tier 5) = 4.30m
 export const STAND_TOP_PARAPET_Y = 5.35;
@@ -36,7 +36,7 @@ export const STADIUM_STANDS: readonly StadiumStandSpec[] = [
     label: 'Khán đài Nam',
     width: 35.0,
     halfW: 17.5,
-    frontLocalZ: 11.5,
+    frontLocalZ: 14.65,
     dirZ: 1,
     seatYaw: Math.PI, // Look North (-Z) toward pitch
     archXs: [-15.2, -10.85, -6.5, -2.15, 2.15, 6.5, 10.85, 15.2],
@@ -47,7 +47,7 @@ export const STADIUM_STANDS: readonly StadiumStandSpec[] = [
     label: 'Khán đài Bắc',
     width: 36.0,
     halfW: 18.0,
-    frontLocalZ: -11.9,
+    frontLocalZ: -14.65,
     dirZ: -1,
     seatYaw: 0, // Look South (+Z) toward pitch
     archXs: [-6.6, -2.2, 2.2, 6.6],
@@ -84,12 +84,12 @@ export function getTierFloorY(tierIdx: number): number {
 }
 
 export function getStairRampY(ld: number): number {
-  if (ld <= -0.35) return 0.04;
+  if (ld <= -0.25) return 0.04;
   if (ld < STAND_FRONT_APRON) {
-    const t = (ld + 0.35) / (STAND_FRONT_APRON + 0.35);
+    const t = (ld + 0.25) / (STAND_FRONT_APRON + 0.25);
     return 0.04 + t * (STAND_FIRST_TIER_Y - 0.04);
   }
-  const topD = STAND_FRONT_APRON + (STAND_TIERS - 1) * STAND_TIER_DEPTH + 0.3;
+  const topD = STAND_FRONT_APRON + (STAND_TIERS - 1) * STAND_TIER_DEPTH + 0.25;
   if (ld <= topD) {
     const t = (ld - STAND_FRONT_APRON) / (topD - STAND_FRONT_APRON);
     return STAND_FIRST_TIER_Y + t * ((STAND_TIERS - 1) * STAND_TIER_STEP_Y);
@@ -105,7 +105,7 @@ export function generateStadiumSeats(stand: StadiumStandSpec): StadiumSeatPlacem
 
   for (let tierIdx = 0; tierIdx < STAND_TIERS; tierIdx++) {
     const tierY = getTierFloorY(tierIdx);
-    const localD = STAND_FRONT_APRON + tierIdx * STAND_TIER_DEPTH + 0.58;
+    const localD = STAND_FRONT_APRON + tierIdx * STAND_TIER_DEPTH + 0.44;
     const worldZ = STADIUM_CENTER_Z + stand.frontLocalZ + stand.dirZ * localD;
 
     let seq = 0;
@@ -197,7 +197,7 @@ export function evalStadiumRoofY(
   lx: number,
   ld: number
 ): number | null {
-  if (ld < 1.42 || ld > 6.88) return null;
+  if (ld < 0.85 || ld > STAND_TOTAL_DEPTH + 0.65) return null;
   let bestY: number | null = null;
   for (let i = 0; i < stand.archXs.length; i++) {
     const dx = Math.abs(lx - stand.archXs[i]);
@@ -383,7 +383,7 @@ export function getStadiumWorldColliders(): CampusCollider[] {
 
     // Back canopy support columns above Tier 5
     const tier5Y = getTierFloorY(5);
-    const colZ = toWorldZBox(5.75, 6.11);
+    const colZ = toWorldZBox(STAND_TOTAL_DEPTH - 0.36, STAND_TOTAL_DEPTH);
     for (let ai = 0; ai < stand.archXs.length; ai++) {
       cols.push({
         id: `svd-w-${stand.id}-acol-${ai}`,
@@ -591,8 +591,8 @@ export function resolveStadiumGrandstandMovement(
         type: 'box',
         minX: stand.archXs[ai] - 0.18,
         maxX: stand.archXs[ai] + 0.18,
-        minZ: 5.75,
-        maxZ: 6.11,
+        minZ: STAND_TOTAL_DEPTH - 0.36,
+        maxZ: STAND_TOTAL_DEPTH,
         minY: tier5Y,
         maxY: stand.roofY,
       });
@@ -605,7 +605,7 @@ export function resolveStadiumGrandstandMovement(
         const tY = getTierFloorY(t);
         const dStart = STAND_FRONT_APRON + t * STAND_TIER_DEPTH;
         if (Math.abs(prevY - tY) < 0.42) {
-          const seatMinZ = dStart + 0.5;
+          const seatMinZ = dStart + 0.36;
           const seatMaxZ = dStart + STAND_TIER_DEPTH - 0.04;
           const seatRanges: [number, number][] =
             t < 3
