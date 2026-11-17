@@ -8,7 +8,6 @@ import {
   createEmoteBubbleTexture,
 } from '../../utils/canvasSprites';
 import { isCampusSphereVisible } from '../../utils/campusCulling';
-import { isCampusSphereVisible } from '../../utils/campusCulling';
 
 export const SECRET_COUPLE_GDQP_ID = 'secret-couple-gdqp-f2';
 export const SECRET_COUPLE_SVD_ID = 'secret-couple-svd-top';
@@ -434,7 +433,6 @@ function DatingCoupleActor({
   onDiscoverCouple?: (coupleId: string, label: string) => void;
 }) {
   const rootRef = useRef<THREE.Group | null>(null);
-  const rootRef = useRef<THREE.Group | null>(null);
   const boyBodyRef = useRef<THREE.Group | null>(null);
   const girlBodyRef = useRef<THREE.Group | null>(null);
   const boyHeadRef = useRef<THREE.Group | null>(null);
@@ -520,13 +518,6 @@ function DatingCoupleActor({
         onDiscoverCouple?.(spec.id, spec.label);
       }
     }
-
-    const isVisible =
-      dist3D < 16 || isCampusSphereVisible(cx, cy + 1.0, cz, 2.2, 18);
-    if (rootRef.current) {
-      rootRef.current.visible = isVisible;
-    }
-    if (!isVisible) return;
 
     const isVisible =
       dist3D < 16 || isCampusSphereVisible(cx, cy + 1.0, cz, 2.2, 18);

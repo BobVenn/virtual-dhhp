@@ -87,28 +87,146 @@ const FENCE_SEGMENTS = [
   { x: 83.2, w: 45.0 },
 ];
 
+const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
+const UNIT_PLANE = new THREE.PlaneGeometry(1, 1);
+const LAMP_POLE_GEO = new THREE.CylinderGeometry(0.065, 0.1, 4.0, 8);
+const LAMP_ARM_GEO = new THREE.CylinderGeometry(0.04, 0.045, 0.95, 6);
+const LAMP_BULB_GEO = new THREE.BoxGeometry(0.34, 0.1, 0.18);
+const BENCH_SEAT_GEO = new THREE.BoxGeometry(1.65, 0.1, 0.52);
+const BENCH_BACK_GEO = new THREE.BoxGeometry(1.65, 0.44, 0.08);
+const LAMP_METAL_MAT = new THREE.MeshStandardMaterial({
+  color: '#27303a',
+  roughness: 0.38,
+  metalness: 0.72,
+});
+const LAMP_BULB_MAT = new THREE.MeshStandardMaterial({
+  color: '#fff7d6',
+  emissive: '#fbbf24',
+  emissiveIntensity: 0.45,
+  roughness: 0.25,
+});
+const BENCH_SEAT_MAT = new THREE.MeshStandardMaterial({
+  color: '#27303b',
+  roughness: 0.58,
+  metalness: 0.28,
+});
+const BENCH_BACK_MAT = new THREE.MeshStandardMaterial({
+  color: '#1f2732',
+  roughness: 0.6,
+  metalness: 0.3,
+});
+const WHITE_STRIPE_MAT = new THREE.MeshStandardMaterial({
+  color: '#e2e8f0',
+  roughness: 0.75,
+});
+const YELLOW_STRIPE_MAT = new THREE.MeshStandardMaterial({
+  color: '#facc15',
+  roughness: 0.7,
+});
+const PLANTER_CURB_MAT = new THREE.MeshStandardMaterial({
+  color: '#a69e8e',
+  roughness: 0.88,
+});
+const URBAN_CTX_MAT = new THREE.MeshStandardMaterial({
+  color: '#ffffff',
+  roughness: 0.86,
+});
+
+const FENCE_POST_TOTAL = FENCE_SEGMENTS.reduce(
+  (acc, seg) => acc + Math.max(2, Math.floor(seg.w / 4.2)),
+  0
+);
+
+const SOUTH_LAMPS = LAMP_POSITIONS.filter(([, lz]) => lz >= 45);
+const NORTH_LAMPS = LAMP_POSITIONS.filter(([, lz]) => lz < 45);
+const SOUTH_BENCHES = BENCH_POSITIONS.filter((b) => b.z >= 45);
+const NORTH_BENCHES = BENCH_POSITIONS.filter((b) => b.z < 45);
+
+const WHITE_GROUND_STRIPES: { x: number; y: number; z: number; w: number; d: number }[] = [
+  // Crosswalks outside Cổng Chính (-18) & Cổng A (56.0)
+  ...[-2.4, -1.2, 0, 1.2, 2.4].map((ox) => ({
+    x: -18 + ox,
+    y: 0.032,
+    z: 120,
+    w: 0.55,
+    d: 7.8,
+  })),
+  ...[-2.4, -1.2, 0, 1.2, 2.4].map((ox) => ({
+    x: 56.0 + ox,
+    y: 0.032,
+    z: 119.8,
+    w: 0.55,
+    d: 7.2,
+  })),
+  // C-zone fenced parking car & motorbike bay stripes (group at [-29.125, 0, 83.6])
+  ...[-8.8, -6.4].map((pz) => ({
+    x: -29.125 - 1.375,
+    y: 0.032,
+    z: 83.6 + pz,
+    w: 4.2,
+    d: 0.11,
+  })),
+  ...[-2.4, 2.6, 7.2].flatMap((rz) => [
+    { x: -29.125 - 1.275, y: 0.032, z: 83.6 + rz - 1.05, w: 6.8, d: 0.11 },
+    { x: -29.125 - 1.275, y: 0.032, z: 83.6 + rz + 1.05, w: 6.8, d: 0.11 },
+  ]),
+  // Ticket-gate parking lines (group at [-36.5, 0, 100.5])
+  ...[-8.5, -5.5].map((px) => ({
+    x: -36.5 + px,
+    y: 0.032,
+    z: 100.5 + 3.0,
+    w: 0.14,
+    d: 4.4,
+  })),
+  // Khu C sports field lines (group at [-39, 0, 56])
+  ...[-10, 0, 10].map((lz) => ({
+    x: -39,
+    y: 0.036,
+    z: 56 + lz,
+    w: 15.8,
+    d: 0.12,
+  })),
+  // Khu B car parking bay stripes (group at [7, 0, -21])
+  ...[-12, -6, 0, 6, 12].flatMap((px) => [
+    { x: 7 + px, y: 0.036, z: -21 - 3.5, w: 0.14, d: 4.8 },
+    { x: 7 + px, y: 0.036, z: -21 + 3.5, w: 0.14, d: 4.8 },
+  ]),
+];
+
+const YELLOW_GATE_STRIPES: { x: number; y: number; z: number; w: number; d: number }[] = [
+  ...[-64.95, -62.05].map((lx) => ({
+    x: lx,
+    y: 0.032,
+    z: 108.4,
+    w: 0.16,
+    d: 8.8,
+  })),
+  ...[-2.2, 2.2].map((lz) => ({
+    x: -36.5 + 9.2,
+    y: 0.032,
+    z: 100.5 + 1.0 + lz,
+    w: 10.5,
+    d: 0.16,
+  })),
+];
+
 const _dummy = new THREE.Object3D();
+const _ctxColor = new THREE.Color();
 
-export function CampusTerrain({ quality }: CampusTerrainProps) {
-  const lawnMaps = useMemo(() => getPBRLawnMaps(quality), [quality]);
-  const asphaltMaps = useMemo(() => getPBRAsphaltMaps(quality), [quality]);
-  const pavingMaps = useMemo(() => getPBRPavingMaps(quality), [quality]);
-  const mats = useMemo(() => getCampusMaterials(quality), [quality]);
-
+function LampHalfBatch({
+  positions,
+  castShad,
+}: {
+  positions: [number, number][];
+  castShad: boolean;
+}) {
   const poleRef = useRef<THREE.InstancedMesh>(null);
   const armRef = useRef<THREE.InstancedMesh>(null);
   const bulbRef = useRef<THREE.InstancedMesh>(null);
-  const benchSeatRef = useRef<THREE.InstancedMesh>(null);
-  const benchBackRef = useRef<THREE.InstancedMesh>(null);
-  const roadDashRef = useRef<THREE.InstancedMesh>(null);
-
-  const isLow = quality === 'low';
-  const showFurniture = !isLow;
-  const receiveShad = true;
 
   useLayoutEffect(() => {
-    if (!poleRef.current || !armRef.current || !bulbRef.current) return;
-    LAMP_POSITIONS.forEach(([lx, lz], i) => {
+    if (positions.length === 0 || !poleRef.current || !armRef.current || !bulbRef.current) return;
+    positions.forEach(([lx, lz], i) => {
       const sideDir = lx < 0 ? 1 : -1;
       _dummy.position.set(lx, 2.0, lz);
       _dummy.rotation.set(0, 0, 0);
@@ -129,18 +247,51 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
     [poleRef, armRef, bulbRef].forEach((r) => {
       if (!r.current) return;
       r.current.instanceMatrix.needsUpdate = true;
+      r.current.computeBoundingBox();
       r.current.computeBoundingSphere();
     });
-  }, []);
+  }, [positions]);
+
+  if (positions.length === 0) return null;
+
+  return (
+    <group>
+      <instancedMesh
+        ref={poleRef}
+        args={[LAMP_POLE_GEO, LAMP_METAL_MAT, positions.length]}
+        castShadow={castShad}
+      />
+      <instancedMesh
+        ref={armRef}
+        args={[LAMP_ARM_GEO, LAMP_METAL_MAT, positions.length]}
+      />
+      <instancedMesh
+        ref={bulbRef}
+        args={[LAMP_BULB_GEO, LAMP_BULB_MAT, positions.length]}
+        userData={{ noCastShadow: true }}
+      />
+    </group>
+  );
+}
+
+function BenchHalfBatch({
+  benches,
+  castShad,
+}: {
+  benches: { x: number; z: number; ry: number }[];
+  castShad: boolean;
+}) {
+  const seatRef = useRef<THREE.InstancedMesh>(null);
+  const backRef = useRef<THREE.InstancedMesh>(null);
 
   useLayoutEffect(() => {
-    if (!showFurniture || !benchSeatRef.current || !benchBackRef.current) return;
-    BENCH_POSITIONS.forEach((b, i) => {
+    if (benches.length === 0 || !seatRef.current || !backRef.current) return;
+    benches.forEach((b, i) => {
       _dummy.position.set(b.x, 0.42, b.z);
       _dummy.rotation.set(0, b.ry, 0);
       _dummy.scale.set(1, 1, 1);
       _dummy.updateMatrix();
-      benchSeatRef.current!.setMatrixAt(i, _dummy.matrix);
+      seatRef.current!.setMatrixAt(i, _dummy.matrix);
 
       const backOffset = 0.22;
       _dummy.position.set(
@@ -150,13 +301,54 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
       );
       _dummy.rotation.set(-0.12, b.ry, 0);
       _dummy.updateMatrix();
-      benchBackRef.current!.setMatrixAt(i, _dummy.matrix);
+      backRef.current!.setMatrixAt(i, _dummy.matrix);
     });
-    benchSeatRef.current.instanceMatrix.needsUpdate = true;
-    benchBackRef.current.instanceMatrix.needsUpdate = true;
-    benchSeatRef.current.computeBoundingSphere();
-    benchBackRef.current.computeBoundingSphere();
-  }, [showFurniture]);
+    [seatRef, backRef].forEach((r) => {
+      if (!r.current) return;
+      r.current.instanceMatrix.needsUpdate = true;
+      r.current.computeBoundingBox();
+      r.current.computeBoundingSphere();
+    });
+  }, [benches]);
+
+  if (benches.length === 0) return null;
+
+  return (
+    <group>
+      <instancedMesh
+        ref={seatRef}
+        args={[BENCH_SEAT_GEO, BENCH_SEAT_MAT, benches.length]}
+        castShadow={castShad}
+        receiveShadow={castShad}
+      />
+      <instancedMesh
+        ref={backRef}
+        args={[BENCH_BACK_GEO, BENCH_BACK_MAT, benches.length]}
+        castShadow={castShad}
+        receiveShadow={castShad}
+      />
+    </group>
+  );
+}
+
+export function CampusTerrain({ quality }: CampusTerrainProps) {
+  const lawnMaps = useMemo(() => getPBRLawnMaps(quality), [quality]);
+  const asphaltMaps = useMemo(() => getPBRAsphaltMaps(quality), [quality]);
+  const pavingMaps = useMemo(() => getPBRPavingMaps(quality), [quality]);
+  const mats = useMemo(() => getCampusMaterials(quality), [quality]);
+
+  const roadDashRef = useRef<THREE.InstancedMesh>(null);
+  const whiteStripeRef = useRef<THREE.InstancedMesh>(null);
+  const yellowStripeRef = useRef<THREE.InstancedMesh>(null);
+  const fencePostRef = useRef<THREE.InstancedMesh>(null);
+  const fenceCapRef = useRef<THREE.InstancedMesh>(null);
+  const planterCurbRef = useRef<THREE.InstancedMesh>(null);
+  const planterLawnRef = useRef<THREE.InstancedMesh>(null);
+  const urbanCtxRef = useRef<THREE.InstancedMesh>(null);
+
+  const isLow = quality === 'low';
+  const showFurniture = !isLow;
+  const receiveShad = true;
 
   useLayoutEffect(() => {
     if (isLow || !roadDashRef.current) return;
@@ -168,7 +360,109 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
       roadDashRef.current.setMatrixAt(i, _dummy.matrix);
     }
     roadDashRef.current.instanceMatrix.needsUpdate = true;
+    roadDashRef.current.computeBoundingBox();
     roadDashRef.current.computeBoundingSphere();
+  }, [isLow]);
+
+  useLayoutEffect(() => {
+    if (whiteStripeRef.current) {
+      WHITE_GROUND_STRIPES.forEach((s, i) => {
+        _dummy.position.set(s.x, s.y, s.z);
+        _dummy.rotation.set(-Math.PI / 2, 0, 0);
+        _dummy.scale.set(s.w, s.d, 1);
+        _dummy.updateMatrix();
+        whiteStripeRef.current!.setMatrixAt(i, _dummy.matrix);
+      });
+      whiteStripeRef.current.instanceMatrix.needsUpdate = true;
+      whiteStripeRef.current.computeBoundingBox();
+      whiteStripeRef.current.computeBoundingSphere();
+    }
+    if (yellowStripeRef.current) {
+      YELLOW_GATE_STRIPES.forEach((s, i) => {
+        _dummy.position.set(s.x, s.y, s.z);
+        _dummy.rotation.set(-Math.PI / 2, 0, 0);
+        _dummy.scale.set(s.w, s.d, 1);
+        _dummy.updateMatrix();
+        yellowStripeRef.current!.setMatrixAt(i, _dummy.matrix);
+      });
+      yellowStripeRef.current.instanceMatrix.needsUpdate = true;
+      yellowStripeRef.current.computeBoundingBox();
+      yellowStripeRef.current.computeBoundingSphere();
+    }
+  }, [isLow]);
+
+  useLayoutEffect(() => {
+    if (!fencePostRef.current || !fenceCapRef.current) return;
+    let idx = 0;
+    FENCE_SEGMENTS.forEach((seg) => {
+      const postCount = Math.max(2, Math.floor(seg.w / 4.2));
+      for (let pIdx = 0; pIdx < postCount; pIdx++) {
+        const px = seg.x - seg.w / 2 + ((pIdx + 0.5) / postCount) * seg.w;
+        _dummy.position.set(px, 0.92, 114);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.set(0.38, 1.84, 0.46);
+        _dummy.updateMatrix();
+        fencePostRef.current!.setMatrixAt(idx, _dummy.matrix);
+
+        _dummy.position.set(px, 1.89, 114);
+        _dummy.scale.set(0.46, 0.1, 0.54);
+        _dummy.updateMatrix();
+        fenceCapRef.current!.setMatrixAt(idx, _dummy.matrix);
+        idx++;
+      }
+    });
+    fencePostRef.current.instanceMatrix.needsUpdate = true;
+    fenceCapRef.current.instanceMatrix.needsUpdate = true;
+    fencePostRef.current.computeBoundingBox();
+    fencePostRef.current.computeBoundingSphere();
+    fenceCapRef.current.computeBoundingBox();
+    fenceCapRef.current.computeBoundingSphere();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!planterCurbRef.current || !planterLawnRef.current) return;
+    let idx = 0;
+    [-9, 0, 9].forEach((bx) => {
+      [-9, 0, 9].forEach((bz) => {
+        _dummy.position.set(bx, 0.05, bz);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.set(7.5, 0.1, 7.2);
+        _dummy.updateMatrix();
+        planterCurbRef.current!.setMatrixAt(idx, _dummy.matrix);
+
+        _dummy.position.set(bx, 0.105, bz);
+        _dummy.rotation.set(-Math.PI / 2, 0, 0);
+        _dummy.scale.set(7.0, 6.7, 1);
+        _dummy.updateMatrix();
+        planterLawnRef.current!.setMatrixAt(idx, _dummy.matrix);
+        idx++;
+      });
+    });
+    planterCurbRef.current.instanceMatrix.needsUpdate = true;
+    planterLawnRef.current.instanceMatrix.needsUpdate = true;
+    planterCurbRef.current.computeBoundingBox();
+    planterCurbRef.current.computeBoundingSphere();
+    planterLawnRef.current.computeBoundingBox();
+    planterLawnRef.current.computeBoundingSphere();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (isLow || !urbanCtxRef.current) return;
+    SURROUNDING_CONTEXT.forEach((b, i) => {
+      _dummy.position.set(b.x, b.h / 2, b.z);
+      _dummy.rotation.set(0, 0, 0);
+      _dummy.scale.set(b.w, b.h, b.d);
+      _dummy.updateMatrix();
+      urbanCtxRef.current!.setMatrixAt(i, _dummy.matrix);
+      _ctxColor.set(b.color);
+      urbanCtxRef.current!.setColorAt(i, _ctxColor);
+    });
+    urbanCtxRef.current.instanceMatrix.needsUpdate = true;
+    if (urbanCtxRef.current.instanceColor) {
+      urbanCtxRef.current.instanceColor.needsUpdate = true;
+    }
+    urbanCtxRef.current.computeBoundingBox();
+    urbanCtxRef.current.computeBoundingSphere();
   }, [isLow]);
 
   const makeAsphaltProps = (w: number, h: number) => {
@@ -236,7 +530,6 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           ref={roadDashRef}
           args={[undefined, undefined, 32]}
           receiveShadow={receiveShad}
-          frustumCulled={false}
           userData={{ noCastShadow: true }}
         >
           <planeGeometry args={[3.0, 0.16]} />
@@ -254,21 +547,18 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         <meshStandardMaterial color="#b5afa3" roughness={0.86} />
       </mesh>
 
-      {/* Pedestrian Crosswalks outside Cổng Chính & Cổng A (x = 56.0) */}
-      {!isLow &&
-        [-18, 56.0].map((cx) =>
-          [-2.4, -1.2, 0, 1.2, 2.4].map((ox, j) => (
-            <mesh
-              key={`cw-${cx}-${j}`}
-              position={[cx + ox, 0.032, cx === -18 ? 120 : 119.8]}
-              rotation={[-Math.PI / 2, 0, 0]}
-              receiveShadow={receiveShad}
-            >
-              <planeGeometry args={[0.55, cx === -18 ? 7.8 : 7.2]} />
-              <meshStandardMaterial color="#e5e7eb" roughness={0.78} />
-            </mesh>
-          ))
-        )}
+      {/* Batched Crosswalks, Parking Bay Stripes & Sports Field Lines (InstancedMesh) */}
+      <instancedMesh
+        ref={whiteStripeRef}
+        args={[UNIT_PLANE, WHITE_STRIPE_MAT, WHITE_GROUND_STRIPES.length]}
+        receiveShadow={receiveShad}
+        userData={{ noCastShadow: true }}
+      />
+      <instancedMesh
+        ref={yellowStripeRef}
+        args={[UNIT_PLANE, YELLOW_STRIPE_MAT, YELLOW_GATE_STRIPES.length]}
+        userData={{ noCastShadow: true }}
+      />
 
       {/* Vỉa hè phía Nam đường Phan Đăng Lưu (đối diện cổng trường) */}
       <mesh position={[10, 0.034, 127.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
@@ -387,13 +677,6 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         <planeGeometry args={[6.8, 13.6]} />
         <meshStandardMaterial {...makeAsphaltProps(6.8, 13.6)} color="#a2a9b3" />
       </mesh>
-      {!isLow &&
-        [-64.95, -62.05].map((lx, i) => (
-          <mesh key={`cong-c-lane-${i}`} position={[lx, 0.032, 108.4]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[0.16, 8.8]} />
-            <meshStandardMaterial color="#facc15" roughness={0.7} />
-          </mesh>
-        ))}
       {/* Nền nhựa khu để xe C1 ([-70.5, 95]) nối thông vào Trục Tây Khu C */}
       <mesh position={[-70.5, 0.0245, 95]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
         <planeGeometry args={[9.4, 20.4]} />
@@ -472,26 +755,6 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           <planeGeometry args={[10.75, 21.2]} />
           <meshStandardMaterial {...makeAsphaltProps(10.75, 21.2)} color="#969ea8" />
         </mesh>
-        {/* Car bay stripes in North-West corner of parking half */}
-        {[-8.8, -6.4].map((pz, i) => (
-          <mesh key={`fenced-car-mark-${i}`} position={[-1.375, 0.032, pz]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[4.2, 0.11]} />
-            <meshStandardMaterial color="#e2e8f0" roughness={0.75} />
-          </mesh>
-        ))}
-        {/* 3 motorbike bay rows stacked North-South on West side, leaving East entrance lane clear */}
-        {[-2.4, 2.6, 7.2].map((rz, idx) => (
-          <group key={`fenced-bay-${idx}`} position={[-1.275, 0.032, rz]}>
-            <mesh position={[0, 0, -1.05]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[6.8, 0.11]} />
-              <meshStandardMaterial color="#e2e8f0" roughness={0.75} />
-            </mesh>
-            <mesh position={[0, 0, 1.05]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[6.8, 0.11]} />
-              <meshStandardMaterial color="#e2e8f0" roughness={0.75} />
-            </mesh>
-          </group>
-        ))}
       </group>
       <group position={[-36.5, 0, 100.5]}>
         <mesh position={[0, 0.024, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
@@ -503,18 +766,6 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           <planeGeometry args={[6.2, 9.2]} />
           <meshStandardMaterial {...makeAsphaltProps(6.2, 9.2)} color="#9ca4ae" />
         </mesh>
-        {[-2.2, 2.2].map((lx, i) => (
-          <mesh key={`gate-lane-${i}`} position={[9.2, 0.032, 1.0 + lx]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[10.5, 0.16]} />
-            <meshStandardMaterial color="#facc15" roughness={0.7} />
-          </mesh>
-        ))}
-        {[-8.5, -5.5].map((px, i) => (
-          <mesh key={`pk-line-${i}`} position={[px, 0.032, 3.0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[0.14, 4.4]} />
-            <meshStandardMaterial color="#e2e8f0" roughness={0.75} />
-          </mesh>
-        ))}
       </group>
 
       <mesh position={[-50.5, 0.032, 52]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
@@ -532,12 +783,6 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           <planeGeometry args={[18, 24]} />
           <meshStandardMaterial {...makeLawnProps(18, 24)} color="#6fa053" />
         </mesh>
-        {[-10, 0, 10].map((lz, idx) => (
-          <mesh key={idx} position={[0, 0.036, lz]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[15.8, 0.12]} />
-            <meshStandardMaterial color="#f1f5f9" roughness={0.75} />
-          </mesh>
-        ))}
       </group>
 
       {/* Sân lát trước Nhà C5 & lối nối Căng tin Khu C – Thư viện C4 */}
@@ -558,20 +803,20 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           <planeGeometry args={[32, 30]} />
           <meshStandardMaterial {...makePavingProps(32, 30)} color="#cdc7ba" />
         </mesh>
-        {[-9, 0, 9].map((bx) =>
-          [-9, 0, 9].map((bz) => (
-            <group key={`${bx}-${bz}`} position={[bx, 0, bz]}>
-              <mesh position={[0, 0.05, 0]} receiveShadow={receiveShad}>
-                <boxGeometry args={[7.5, 0.1, 7.2]} />
-                <meshStandardMaterial color="#a69e8e" roughness={0.88} />
-              </mesh>
-              <mesh position={[0, 0.105, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
-                <planeGeometry args={[7.0, 6.7]} />
-                <meshStandardMaterial {...makeLawnProps(7, 6.7)} color="#a5be8b" />
-              </mesh>
-            </group>
-          ))
-        )}
+        <instancedMesh
+          ref={planterCurbRef}
+          args={[UNIT_BOX, PLANTER_CURB_MAT, 9]}
+          receiveShadow={receiveShad}
+          userData={{ noCastShadow: true }}
+        />
+        <instancedMesh
+          ref={planterLawnRef}
+          args={[UNIT_PLANE, undefined, 9]}
+          receiveShadow={receiveShad}
+          userData={{ noCastShadow: true }}
+        >
+          <meshStandardMaterial {...makeLawnProps(7, 6.7)} color="#a5be8b" />
+        </instancedMesh>
         <group position={[0, 0.12, 2]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow={receiveShad}>
             <circleGeometry args={[5.4, 28]} />
@@ -598,18 +843,6 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
           <planeGeometry args={[32, 16]} />
           <meshStandardMaterial {...makeAsphaltProps(32, 16)} color="#9ca4ae" />
         </mesh>
-        {[-12, -6, 0, 6, 12].map((px, i) => (
-          <group key={i}>
-            <mesh position={[px, 0.036, -3.5]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[0.14, 4.8]} />
-              <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
-            </mesh>
-            <mesh position={[px, 0.036, 3.5]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[0.14, 4.8]} />
-              <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
-            </mesh>
-          </group>
-        ))}
       </group>
 
       {/* Vườn Cây phía Bắc Khu A (z = -3..55) & Sân gạch đá toàn Khu GDQP-AN */}
@@ -622,108 +855,51 @@ export function CampusTerrain({ quality }: CampusTerrainProps) {
         <meshStandardMaterial {...makePavingProps(70.5, 84.0)} color="#cfc2b0" />
       </mesh>
 
-      {/* Hàng rào mặt tiền Phan Đăng Lưu */}
-      {FENCE_SEGMENTS.map((seg, i) => {
-        const postCount = Math.max(2, Math.floor(seg.w / 4.2));
-        return (
-          <group key={i} position={[seg.x, 0, 114]}>
-            <mesh position={[0, 0.32, 0]} material={mats.brickRed} castShadow={receiveShad} receiveShadow={receiveShad}>
-              <boxGeometry args={[seg.w, 0.64, 0.44]} />
-            </mesh>
-            <mesh position={[0, 1.38, 0]} material={mats.greenIron} castShadow={receiveShad}>
-              <boxGeometry args={[seg.w - 0.3, 0.07, 0.08]} />
-            </mesh>
-            <mesh position={[0, 0.86, 0]} material={mats.greenIron} castShadow={receiveShad}>
-              <boxGeometry args={[seg.w - 0.3, 0.06, 0.08]} />
-            </mesh>
-            {Array.from({ length: postCount }).map((_, pIdx) => {
-              const px = -seg.w / 2 + ((pIdx + 0.5) / postCount) * seg.w;
-              return (
-                <group key={pIdx} position={[px, 0, 0]}>
-                  <mesh
-                    position={[0, 0.92, 0]}
-                    material={mats.stuccoWarm}
-                    castShadow={receiveShad}
-                  >
-                    <boxGeometry args={[0.38, 1.84, 0.46]} />
-                  </mesh>
-                  <mesh position={[0, 1.89, 0]} material={mats.concretePlinth}>
-                    <boxGeometry args={[0.46, 0.1, 0.54]} />
-                  </mesh>
-                </group>
-              );
-            })}
-          </group>
-        );
-      })}
-
-      {/* Instanced Street Lamps with Angled Arm & Warm Luminaire */}
+      {/* Hàng rào mặt tiền Phan Đăng Lưu (Rails + Instanced Fence Posts & Caps) */}
+      {FENCE_SEGMENTS.map((seg, i) => (
+        <group key={i} position={[seg.x, 0, 114]}>
+          <mesh position={[0, 0.32, 0]} material={mats.brickRed} castShadow={receiveShad} receiveShadow={receiveShad}>
+            <boxGeometry args={[seg.w, 0.64, 0.44]} />
+          </mesh>
+          <mesh position={[0, 1.38, 0]} material={mats.greenIron} castShadow={receiveShad}>
+            <boxGeometry args={[seg.w - 0.3, 0.07, 0.08]} />
+          </mesh>
+          <mesh position={[0, 0.86, 0]} material={mats.greenIron} castShadow={receiveShad}>
+            <boxGeometry args={[seg.w - 0.3, 0.06, 0.08]} />
+          </mesh>
+        </group>
+      ))}
       <instancedMesh
-        ref={poleRef}
-        args={[undefined, undefined, LAMP_POSITIONS.length]}
+        ref={fencePostRef}
+        args={[UNIT_BOX, mats.stuccoWarm, FENCE_POST_TOTAL]}
         castShadow={receiveShad}
-        frustumCulled={false}
-      >
-        <cylinderGeometry args={[0.065, 0.1, 4.0, 8]} />
-        <meshStandardMaterial color="#27303a" roughness={0.38} metalness={0.72} />
-      </instancedMesh>
+      />
       <instancedMesh
-        ref={armRef}
-        args={[undefined, undefined, LAMP_POSITIONS.length]}
-        frustumCulled={false}
-      >
-        <cylinderGeometry args={[0.04, 0.045, 0.95, 6]} />
-        <meshStandardMaterial color="#27303a" roughness={0.38} metalness={0.72} />
-      </instancedMesh>
-      <instancedMesh
-        ref={bulbRef}
-        args={[undefined, undefined, LAMP_POSITIONS.length]}
-        frustumCulled={false}
+        ref={fenceCapRef}
+        args={[UNIT_BOX, mats.concretePlinth, FENCE_POST_TOTAL]}
         userData={{ noCastShadow: true }}
-      >
-        <boxGeometry args={[0.34, 0.1, 0.18]} />
-        <meshStandardMaterial
-          color="#fff7d6"
-          emissive="#fbbf24"
-          emissiveIntensity={0.45}
-          roughness={0.25}
-        />
-      </instancedMesh>
+      />
 
-      {/* Outdoor Campus Park Benches */}
+      {/* Regional Instanced Street Lamps (South & North frustum-culled halves) */}
+      <LampHalfBatch positions={SOUTH_LAMPS} castShad={receiveShad} />
+      <LampHalfBatch positions={NORTH_LAMPS} castShad={receiveShad} />
+
+      {/* Regional Outdoor Campus Park Benches (South & North frustum-culled halves) */}
       {showFurniture && (
         <>
-          <instancedMesh
-            ref={benchSeatRef}
-            args={[undefined, undefined, BENCH_POSITIONS.length]}
-            castShadow={receiveShad}
-            receiveShadow={receiveShad}
-            frustumCulled={false}
-          >
-            <boxGeometry args={[1.65, 0.1, 0.52]} />
-            <meshStandardMaterial color="#27303b" roughness={0.58} metalness={0.28} />
-          </instancedMesh>
-          <instancedMesh
-            ref={benchBackRef}
-            args={[undefined, undefined, BENCH_POSITIONS.length]}
-            castShadow={receiveShad}
-            receiveShadow={receiveShad}
-            frustumCulled={false}
-          >
-            <boxGeometry args={[1.65, 0.44, 0.08]} />
-            <meshStandardMaterial color="#1f2732" roughness={0.6} metalness={0.3} />
-          </instancedMesh>
+          <BenchHalfBatch benches={SOUTH_BENCHES} castShad={receiveShad} />
+          <BenchHalfBatch benches={NORTH_BENCHES} castShad={receiveShad} />
         </>
       )}
 
-      {/* Surrounding Kiến An Urban Context (distant street-side silhouettes outside perimeter) */}
-      {!isLow &&
-        SURROUNDING_CONTEXT.map((b, i) => (
-          <mesh key={`ctx-${i}`} position={[b.x, b.h / 2, b.z]} userData={{ noCastShadow: true }}>
-            <boxGeometry args={[b.w, b.h, b.d]} />
-            <meshStandardMaterial color={b.color} roughness={0.86} />
-          </mesh>
-        ))}
+      {/* Surrounding Kiến An Urban Context (Batched into 1 InstancedMesh) */}
+      {!isLow && (
+        <instancedMesh
+          ref={urbanCtxRef}
+          args={[UNIT_BOX, URBAN_CTX_MAT, SURROUNDING_CONTEXT.length]}
+          userData={{ noCastShadow: true }}
+        />
+      )}
     </group>
   );
 }

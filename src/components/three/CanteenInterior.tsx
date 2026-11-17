@@ -282,12 +282,12 @@ export function CanteenInterior({
       });
     });
 
-    tableTopRef.current.instanceMatrix.needsUpdate = true;
-    benchRef.current.instanceMatrix.needsUpdate = true;
-    legRef.current.instanceMatrix.needsUpdate = true;
-    tableTopRef.current.computeBoundingSphere();
-    benchRef.current.computeBoundingSphere();
-    legRef.current.computeBoundingSphere();
+    [tableTopRef, benchRef, legRef].forEach((r) => {
+      if (!r.current) return;
+      r.current.instanceMatrix.needsUpdate = true;
+      r.current.computeBoundingBox();
+      r.current.computeBoundingSphere();
+    });
   }, [metrics]);
 
   // Subtle live news pulse bar at bottom of TV screen
@@ -326,20 +326,17 @@ export function CanteenInterior({
         args={[UNIT_BOX, MAT_TABLE_TOP, metrics.tables.length]}
         castShadow={castShad}
         receiveShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={benchRef}
         args={[UNIT_BOX, MAT_BENCH_TOP, metrics.tables.length * 2]}
         castShadow={castShad}
         receiveShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={legRef}
         args={[UNIT_BOX, MAT_STEEL_FRAME, metrics.tables.length * 2]}
         castShadow={castShad}
-        frustumCulled={false}
       />
 
       {/* Food Trays & Bottles placed on tables where students are dining */}

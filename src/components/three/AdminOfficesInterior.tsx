@@ -444,6 +444,7 @@ export function AdminOfficesInterior({
     ].forEach((r) => {
       if (!r.current) return;
       r.current.instanceMatrix.needsUpdate = true;
+      r.current.computeBoundingBox();
       r.current.computeBoundingSphere();
     });
   }, [counts.rooms, roomInstances]);
@@ -457,69 +458,57 @@ export function AdminOfficesInterior({
         args={[UNIT_BOX, MAT_DESK_WALNUT, walnutCount]}
         castShadow={castShad}
         receiveShadow={castShad}
-        frustumCulled={false}
-      />
+        />
       <instancedMesh
         ref={cabBodyRef}
         args={[UNIT_BOX, MAT_CABINET_STEEL, cabBodyCount]}
         castShadow={castShad}
         receiveShadow={castShad}
-        frustumCulled={false}
-      />
+        />
       <instancedMesh
         ref={cabTrimRef}
         args={[UNIT_BOX, MAT_CABINET_TRIM, cabTrimCount]}
-        frustumCulled={false}
-      />
+        />
       <instancedMesh
         ref={blackTechRef}
         args={[UNIT_BOX, MAT_PC_BLACK, blackTechCount]}
         castShadow={castShad}
-        frustumCulled={false}
-      />
+        />
       <instancedMesh
         ref={screenRef}
         args={[UNIT_BOX, MAT_SCREEN_GLOW, screenCount]}
-        frustumCulled={false}
-      />
+        />
       <instancedMesh
         ref={ledRef}
         args={[UNIT_BOX, MAT_LED_GREEN, ledCount]}
-        frustumCulled={false}
-      />
+        />
       <instancedMesh
         ref={printerBodyRef}
         args={[UNIT_BOX, MAT_PRINTER_BODY, printerBodyCount]}
         castShadow={castShad}
-        frustumCulled={false}
-      />
+        />
       <instancedMesh
         ref={paperRef}
         args={[UNIT_BOX, MAT_PAPER_WHITE, paperCount]}
-        frustumCulled={false}
-      />
+        />
       <instancedMesh
         ref={binderBlueRef}
         args={[UNIT_BOX, MAT_BINDER_BLUE, binderBlueCount]}
-        frustumCulled={false}
-      />
+        />
       <instancedMesh
         ref={binderRedRef}
         args={[UNIT_BOX, MAT_BINDER_RED, binderRedCount]}
-        frustumCulled={false}
-      />
+        />
       {counts.glassCounters > 0 && (
         <instancedMesh
           ref={glassRef}
           args={[UNIT_BOX, MAT_GLASS_DIVIDER, counts.glassCounters]}
-          frustumCulled={false}
-        />
+          />
       )}
       <instancedMesh
         ref={lightRef}
         args={[UNIT_BOX, MAT_OFFICE_LIGHT, counts.lights]}
-        frustumCulled={false}
-      />
+        />
     </group>
   );
 }

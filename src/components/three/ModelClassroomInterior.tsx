@@ -140,14 +140,12 @@ export function ModelClassroomInterior({
       });
     });
 
-    deskTopsRef.current.instanceMatrix.needsUpdate = true;
-    frontPanelsRef.current.instanceMatrix.needsUpdate = true;
-    benchesRef.current.instanceMatrix.needsUpdate = true;
-    steelLegsRef.current.instanceMatrix.needsUpdate = true;
-    deskTopsRef.current.computeBoundingSphere();
-    frontPanelsRef.current.computeBoundingSphere();
-    benchesRef.current.computeBoundingSphere();
-    steelLegsRef.current.computeBoundingSphere();
+    [deskTopsRef, frontPanelsRef, benchesRef, steelLegsRef].forEach((r) => {
+      if (!r.current) return;
+      r.current.instanceMatrix.needsUpdate = true;
+      r.current.computeBoundingBox();
+      r.current.computeBoundingSphere();
+    });
   }, []);
 
   const podiumCx = (MODEL_CLASSROOM_A1.podiumMinX + MODEL_CLASSROOM_A1.podiumMaxX) / 2;
@@ -320,26 +318,22 @@ export function ModelClassroomInterior({
         args={[UNIT_BOX, MAT_STUDENT_WOOD, deskCount]}
         castShadow={castShad}
         receiveShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={frontPanelsRef}
         args={[UNIT_BOX, MAT_STUDENT_WOOD, deskCount]}
         castShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={benchesRef}
         args={[UNIT_BOX, MAT_SEAT_CUSHION, deskCount * 2]}
         castShadow={castShad}
         receiveShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={steelLegsRef}
         args={[UNIT_BOX, MAT_STEEL_LEG, deskCount * 4]}
         castShadow={castShad}
-        frustumCulled={false}
       />
     </group>
   );

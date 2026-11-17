@@ -144,6 +144,7 @@ function GdqpFenceRun({
       mesh.setMatrixAt(bIdx, _fenceDummy.matrix);
     }
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingBox();
     mesh.computeBoundingSphere();
   }, [barCount, length]);
 
@@ -165,7 +166,6 @@ function GdqpFenceRun({
         <instancedMesh
           ref={barsRef}
           args={[_fenceBarGeo, mats.greenIron, barCount]}
-          frustumCulled={false}
           userData={{ noCastShadow: true }}
         />
       )}

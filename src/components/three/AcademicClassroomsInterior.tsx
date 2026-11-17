@@ -357,6 +357,7 @@ export function AcademicClassroomsInterior({
     ].forEach((ref) => {
       if (!ref.current) return;
       ref.current.instanceMatrix.needsUpdate = true;
+      ref.current.computeBoundingBox();
       ref.current.computeBoundingSphere();
     });
   }, [roomInstances, totalRooms]);
@@ -370,12 +371,10 @@ export function AcademicClassroomsInterior({
         ref={podiumRef}
         args={[UNIT_BOX, MAT_PODIUM_TILE, totalRooms]}
         receiveShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={podiumTrimRef}
         args={[UNIT_BOX, MAT_PODIUM_EDGE, totalRooms]}
-        frustumCulled={false}
       />
 
       {/* Teacher Desks & Podium Lecterns */}
@@ -383,7 +382,6 @@ export function AcademicClassroomsInterior({
         ref={teacherWoodRef}
         args={[UNIT_BOX, MAT_TEACHER_WOOD, totalRooms * 4]}
         castShadow={castShad}
-        frustumCulled={false}
       />
 
       {/* Black Teacher Chair, Monitor, Smart TV Bezel & Speakers */}
@@ -391,14 +389,12 @@ export function AcademicClassroomsInterior({
         ref={blackPartsRef}
         args={[UNIT_BOX, MAT_TV_FRAME, totalRooms * 6]}
         castShadow={castShad}
-        frustumCulled={false}
       />
 
       {/* Center Smart TV Screen */}
       <instancedMesh
         ref={tvScreenRef}
         args={[UNIT_PLANE, undefined, totalRooms]}
-        frustumCulled={false}
       >
         <meshStandardMaterial
           map={tvTex}
@@ -414,12 +410,10 @@ export function AcademicClassroomsInterior({
       <instancedMesh
         ref={wbFrameRef}
         args={[UNIT_BOX, MAT_WB_FRAME, totalRooms * 2]}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={wbFaceRef}
         args={[UNIT_PLANE, undefined, totalRooms * 2]}
-        frustumCulled={false}
       >
         <meshStandardMaterial map={wbTex} roughness={0.28} metalness={0.04} />
       </instancedMesh>
@@ -430,36 +424,30 @@ export function AcademicClassroomsInterior({
         args={[UNIT_BOX, MAT_OAK_WOOD, totalDesks]}
         castShadow={castShad}
         receiveShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={deskCubbyRef}
         args={[UNIT_BOX, MAT_OAK_CUBBY, totalDesks * 2]}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={benchRef}
         args={[UNIT_BOX, MAT_OAK_WOOD, totalDesks]}
         castShadow={castShad}
         receiveShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={steelFrameRef}
         args={[UNIT_BOX, MAT_STEEL_FRAME, totalDesks * 6]}
-        frustumCulled={false}
       />
 
       {/* White Ceiling Fans & Fluorescent Tube Lights */}
       <instancedMesh
         ref={fanPartsRef}
         args={[UNIT_BOX, MAT_FAN_WHITE, totalFans * 4]}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={lightRef}
         args={[UNIT_BOX, MAT_TUBE_LIGHT, totalRooms * 2]}
-        frustumCulled={false}
       />
 
       {/* Ceiling Projector on C8/C9 Floor 2 */}

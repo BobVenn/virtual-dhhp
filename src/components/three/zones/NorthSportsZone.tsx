@@ -1,4 +1,5 @@
 import { MutableRefObject, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { WALKABLE_BUILDINGS } from '../../../data/inWorldBuildings';
 import {
@@ -21,6 +22,7 @@ import {
   getTierFloorY,
 } from '../../../data/stadium';
 import { GamePhase, QualityPreset } from '../../../types/campus';
+import { isCampusBoxVisible } from '../../../utils/campusCulling';
 import { CampusMaterialPalette, getCampusMaterials } from '../../../utils/materials';
 import { getPitchTexture, getTrackTexture } from '../../../utils/textures';
 import { BuildingLOD } from '../BuildingLOD';
@@ -152,10 +154,28 @@ function StadiumGrandstand({
   lod: 'high' | 'medium' | 'low';
   castShad: boolean;
 }) {
+  const rootRef = useRef<THREE.Group>(null);
   const seatPanRef = useRef<THREE.InstancedMesh>(null);
   const seatBackRef = useRef<THREE.InstancedMesh>(null);
   const seatLegRef = useRef<THREE.InstancedMesh>(null);
   const stairStepsRef = useRef<THREE.InstancedMesh>(null);
+
+  const standWorldZ =
+    -69 + stand.frontLocalZ + stand.dirZ * (STAND_TOTAL_DEPTH * 0.5);
+  useFrame(() => {
+    if (!rootRef.current) return;
+    rootRef.current.visible = isCampusBoxVisible(
+      -22,
+      3.4,
+      standWorldZ,
+      stand.halfW + 1.5,
+      4.2,
+      STAND_TOTAL_DEPTH * 0.5 + 1.5,
+      0,
+      `stadium-stand-${stand.id}`,
+      24
+    );
+  });
 
   const apronSpans = useMemo(
     () =>
@@ -197,14 +217,13 @@ function StadiumGrandstand({
       seatLegRef.current!.setMatrixAt(i, _svdDummy.matrix);
     });
 
-    seatPanRef.current.instanceMatrix.needsUpdate = true;
-    seatBackRef.current.instanceMatrix.needsUpdate = true;
-    seatLegRef.current.instanceMatrix.needsUpdate = true;
-    if (seatPanRef.current.instanceColor) seatPanRef.current.instanceColor.needsUpdate = true;
-    if (seatBackRef.current.instanceColor) seatBackRef.current.instanceColor.needsUpdate = true;
-    seatPanRef.current.computeBoundingSphere();
-    seatBackRef.current.computeBoundingSphere();
-    seatLegRef.current.computeBoundingSphere();
+    [seatPanRef, seatBackRef, seatLegRef].forEach((r) => {
+      if (!r.current) return;
+      r.current.instanceMatrix.needsUpdate = true;
+      if (r.current.instanceColor) r.current.instanceColor.needsUpdate = true;
+      r.current.computeBoundingBox();
+      r.current.computeBoundingSphere();
+    });
   }, [seats, stand.dirZ]);
 
   useLayoutEffect(() => {
@@ -228,6 +247,7 @@ function StadiumGrandstand({
     });
 
     stairStepsRef.current.instanceMatrix.needsUpdate = true;
+    stairStepsRef.current.computeBoundingBox();
     stairStepsRef.current.computeBoundingSphere();
   }, [stand.dirZ]);
 
@@ -237,6 +257,7 @@ function StadiumGrandstand({
 
   return (
     <group
+      ref={rootRef}
       position={[0, 0, stand.frontLocalZ]}
       rotation={[0, stand.dirZ === 1 ? 0 : Math.PI, 0]}
     >
@@ -422,7 +443,6 @@ function StadiumGrandstand({
         args={[SVD_UNIT_BOX, mats.concretePlinth, STAND_STAIR_AISLES.length * STAIR_STEP_COUNT]}
         castShadow={castShad}
         receiveShadow={castShad}
-        frustumCulled={false}
       />
       {showDetailed &&
         STAND_STAIR_AISLES.map((ax, ai) => (
@@ -446,18 +466,15 @@ function StadiumGrandstand({
         args={[SVD_UNIT_BOX, SVD_SEAT_MAT, seats.length]}
         castShadow={castShad}
         receiveShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={seatBackRef}
         args={[SVD_UNIT_BOX, SVD_SEAT_MAT, seats.length]}
         castShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={seatLegRef}
         args={[SVD_UNIT_BOX, SVD_SEAT_LEG_MAT, seats.length]}
-        frustumCulled={false}
       />
 
       {/* 7. TALL VAULTED CONCRETE CANOPY ARCHES & SUPPORT COLUMNS */}
