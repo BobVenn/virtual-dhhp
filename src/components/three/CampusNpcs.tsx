@@ -7,6 +7,7 @@ import {
   NPC_RUNTIME_POSITIONS,
 } from '../../data/npcs';
 import { QualityPreset } from '../../types/campus';
+import { isCampusSphereVisible } from '../../utils/campusCulling';
 
 interface CampusNpcsProps {
   quality: QualityPreset;
@@ -209,13 +210,17 @@ function LowPolyNpcActor({
       NPC_RUNTIME_POSITIONS[index].z = st.curZ;
     }
 
+    const visible =
+      isNearby || isCampusSphereVisible(st.curX, 1.1, st.curZ, 1.35, 16);
+
     if (rootRef.current) {
       rootRef.current.position.set(st.curX, 0, st.curZ);
+      rootRef.current.visible = visible;
     }
 
-    // Distance-cull expensive limb/bob/marker animation for faraway NPCs
-    if (distToPlayer > 55) {
-      if (bodyRef.current) {
+    // Skip expensive limb/bob/marker animation when occluded, outside frustum, or faraway
+    if (!visible || distToPlayer > 55) {
+      if (visible && bodyRef.current) {
         bodyRef.current.rotation.y = st.yaw;
       }
       return;

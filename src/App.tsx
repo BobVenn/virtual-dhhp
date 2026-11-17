@@ -47,6 +47,24 @@ import {
   STADIUM_TRACK_CHECKPOINTS,
   STARTING_COINS,
 } from './data/campusShop';
+import {
+  canClaimDailyStreakToday,
+  CHECKIN_PHOTO_BONUS_COINS,
+  CHECKIN_PHOTO_BONUS_REP,
+  CHECKIN_SPOT_BY_ID,
+  claimDailyStreak,
+  createFreshDailyCheckinPhoto,
+  createFreshDailyStreak,
+  createFreshDailyTreasure,
+  getDailyTreasuresForDate,
+  normalizeDailyCheckinPhoto,
+  normalizeDailyStreak,
+  normalizeDailyTreasure,
+  TREASURE_ALL_BONUS_COINS,
+  TREASURE_ALL_BONUS_REP,
+  TREASURE_REWARD_COINS,
+  TREASURE_REWARD_REP,
+} from './data/dailyRetention';
 import { GUESTBOOK_HOTSPOTS } from './data/guestbook';
 import {
   BANH_DA_CUA_MENU_ITEMS,
@@ -72,13 +90,26 @@ import {
 } from './data/studentProfile';
 import { multiplayerClient } from './services/multiplayerService';
 import {
+  createFallbackWeatherSnapshot,
+  fetchKienAnWeather,
+  getKienAnLocalTime,
+  loadCachedKienAnWeather,
+  resolveCampusWeather,
+  WEATHER_REFRESH_INTERVAL_MS,
+} from './services/weatherService';
+import {
   AccessoryType,
   BackpackType,
   CampusMemory,
+  CampusWeatherSnapshot,
   ChatChannel,
   ChatMessage,
+  DailyCheckinPhotoProgress,
   DailyQuestId,
   DailyQuestProgress,
+  DailyStreakProgress,
+  DailyTreasureProgress,
+  DailyTreasureSpot,
   DiningOrderState,
   EmoteType,
   FacultyId,
@@ -92,12 +123,14 @@ import {
   LeaderboardEntry,
   MultiplayerStatus,
   OutfitType,
+  PhotoFrameStyle,
   QuestStep,
   RemotePlayerState,
   SavedProgressData,
   StudentProfile,
   TouchInputState,
   VehicleType,
+  WeatherMode,
   WorldInteractable,
 } from './types/campus';
 import {
@@ -108,6 +141,7 @@ import {
   playJetpackEquipSound,
   playQuestCompleteDing,
   playSurprisePop,
+  playTreasureCollectSound,
   playUiClick,
   resumeAudioOnGesture,
   updateAmbientAudio,
@@ -118,6 +152,7 @@ import {
   shouldDefaultLowQuality,
   useShowTouchControls,
 } from './utils/mobile';
+import { composeCheckinPostcard } from './utils/photoPostcard';
 
 const STORAGE_SETTINGS_KEY = 'dhhp-campus-settings-v1';
 const STORAGE_MEMORIES_KEY = 'dhhp-campus-memories-v1';
@@ -147,7 +182,13 @@ function loadStoredSettings(): GameSettings {
     } else if (parsed.quality === 'ultra') {
       quality = 'ultra';
     }
-    return { ...baseDefaults, ...parsed, quality };
+    const weatherMode: WeatherMode =
+      parsed.weatherMode === 'sunny' ||
+      parsed.weatherMode === 'rain' ||
+      parsed.weatherMode === 'night'
+        ? parsed.weatherMode
+        : 'auto';
+    return { ...baseDefaults, ...parsed, quality, weatherMode };
   } catch {
     return baseDefaults;
   }
@@ -228,6 +269,13 @@ export default function App() {
     text: string;
     tone: 'tv' | 'energy' | 'info';
   } | null>(null);
+  const [liveWeather, setLiveWeather] = useState<CampusWeatherSnapshot>(
+    () => loadCachedKienAnWeather() ?? createFallbackWeatherSnapshot()
+  );
+  const [weatherRefreshing, setWeatherRefreshing] = useState(false);
+  const [kienAnClockLabel, setKienAnClockLabel] = useState(
+    () => getKienAnLocalTime().label
+  );
   const [visitedIds, setVisitedIds] = useState<Set<string>>(() =>
     savedProgress ? new Set(savedProgress.visitedIds) : loadStoredVisited()
   );
@@ -288,6 +336,20 @@ export default function App() {
   const [dailyQuests, setDailyQuests] = useState<DailyQuestProgress>(() =>
     normalizeDailyQuests(savedProgress?.dailyQuests)
   );
+  const [dailyStreak, setDailyStreak] = useState<DailyStreakProgress>(() =>
+    normalizeDailyStreak(savedProgress?.dailyStreak)
+  );
+  const [dailyTreasure, setDailyTreasure] = useState<DailyTreasureProgress>(() =>
+    normalizeDailyTreasure(savedProgress?.dailyTreasure)
+  );
+  const [dailyCheckinPhoto, setDailyCheckinPhoto] =
+    useState<DailyCheckinPhotoProgress>(() =>
+      normalizeDailyCheckinPhoto(savedProgress?.dailyCheckinPhoto)
+    );
+  const [nearbyCheckinSpotId, setNearbyCheckinSpotId] = useState<string | null>(
+    null
+  );
+  const [photoFrame, setPhotoFrame] = useState<PhotoFrameStyle>('postcard_dhhp');
   const [discoveredSecrets, setDiscoveredSecrets] = useState<string[]>(
     () => savedProgress?.discoveredSecrets ?? []
   );
@@ -428,6 +490,23 @@ export default function App() {
   };
   const dailyQuestsRef = useRef(dailyQuests);
   dailyQuestsRef.current = dailyQuests;
+  const dailyStreakRef = useRef(dailyStreak);
+  dailyStreakRef.current = dailyStreak;
+  const dailyTreasureRef = useRef(dailyTreasure);
+  dailyTreasureRef.current = dailyTreasure;
+  const dailyCheckinPhotoRef = useRef(dailyCheckinPhoto);
+  dailyCheckinPhotoRef.current = dailyCheckinPhoto;
+  const dailyTreasures = useMemo(
+    () => getDailyTreasuresForDate(dailyTreasure.dateKey),
+    [dailyTreasure.dateKey]
+  );
+  const nearbyCheckinSpot = useMemo(
+    () =>
+      nearbyCheckinSpotId
+        ? CHECKIN_SPOT_BY_ID.get(nearbyCheckinSpotId) ?? null
+        : null,
+    [nearbyCheckinSpotId]
+  );
   const discoveredSecretsRef = useRef(discoveredSecrets);
   discoveredSecretsRef.current = discoveredSecrets;
   const trackRaceRef = useRef(trackRace);
@@ -459,6 +538,46 @@ export default function App() {
 
   const showTouchControls = useShowTouchControls(settings.touchControlsMode);
 
+  const resolvedWeather = useMemo(
+    () =>
+      resolveCampusWeather(
+        liveWeather,
+        settings.weatherMode ?? 'auto',
+        kienAnClockLabel
+      ),
+    [liveWeather, settings.weatherMode, kienAnClockLabel]
+  );
+
+  // Sync real-time weather for 175 Phan Đăng Lưu, Kiến An, Hải Phòng
+  useEffect(() => {
+    let cancelled = false;
+    const syncWeather = async (force = false) => {
+      try {
+        const next = await fetchKienAnWeather(force);
+        if (!cancelled) {
+          setLiveWeather(next);
+          setKienAnClockLabel(getKienAnLocalTime().label);
+        }
+      } catch {
+        // Fallback already handled inside fetchKienAnWeather
+      }
+    };
+
+    syncWeather(false);
+    const weatherInterval = window.setInterval(() => {
+      syncWeather(true);
+    }, WEATHER_REFRESH_INTERVAL_MS);
+    const clockInterval = window.setInterval(() => {
+      setKienAnClockLabel(getKienAnLocalTime().label);
+    }, 60_000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(weatherInterval);
+      window.clearInterval(clockInterval);
+    };
+  }, []);
+
   const isInWorldSession = gamePhase !== 'start' && !isCreatingCard;
   const ambientZone: AmbientZone = footballHUD.inStadium
     ? 'stadium'
@@ -466,14 +585,25 @@ export default function App() {
     ? 'indoor'
     : 'outdoor';
 
-  // Ambient campus Lo-fi + breeze + bird soundscape
+  // Ambient campus Lo-fi + breeze + bird + real-time rain soundscape
   useEffect(() => {
     updateAmbientAudio(
       settings.soundEnabled,
       gamePhase === 'playing' && !isCreatingCard,
-      ambientZone
+      ambientZone,
+      {
+        rainIntensity: resolvedWeather.rainIntensity,
+        isNight: !resolvedWeather.isDay,
+      }
     );
-  }, [ambientZone, gamePhase, isCreatingCard, settings.soundEnabled]);
+  }, [
+    ambientZone,
+    gamePhase,
+    isCreatingCard,
+    resolvedWeather.isDay,
+    resolvedWeather.rainIntensity,
+    settings.soundEnabled,
+  ]);
 
   // Unlock Web Audio smoothly on first user tap / keydown
   useEffect(() => {
@@ -824,6 +954,59 @@ export default function App() {
     [gamePhase, grantReward, settings.soundEnabled]
   );
 
+  const handleClaimDailyStreak = useCallback(() => {
+    const todayKey = getTodayDateKey();
+    const res = claimDailyStreak(dailyStreakRef.current, todayKey);
+    if (!res.claimed) {
+      playUiClick(settings.soundEnabled);
+      showNotice('Bạn đã điểm danh nhận quà hôm nay rồi!', 'info');
+      return;
+    }
+    dailyStreakRef.current = res.nextStreak;
+    setDailyStreak(res.nextStreak);
+    playQuestCompleteDing(settings.soundEnabled, res.nextStreak.currentStreak >= 7);
+    grantReward({
+      coins: res.reward.coins,
+      rep: res.reward.rep,
+      notice: `Điểm danh Ngày ${res.reward.day}/7 thành công! +${res.reward.coins} Xu, +${res.reward.rep} ĐRL`,
+    });
+  }, [grantReward, settings.soundEnabled, showNotice]);
+
+  const handleCollectTreasure = useCallback(
+    (spot: DailyTreasureSpot) => {
+      if (gamePhase !== 'playing') return;
+      const todayKey = getTodayDateKey();
+      const current = normalizeDailyTreasure(dailyTreasureRef.current, todayKey);
+      if (current.collectedIds.includes(spot.id)) return;
+
+      const todaysList = getDailyTreasuresForDate(todayKey);
+      const nextCollected = [...current.collectedIds, spot.id];
+      const nextProgress: DailyTreasureProgress = {
+        dateKey: todayKey,
+        collectedIds: nextCollected,
+      };
+      dailyTreasureRef.current = nextProgress;
+      setDailyTreasure(nextProgress);
+
+      const foundCount = todaysList.filter((t) =>
+        nextCollected.includes(t.id)
+      ).length;
+      const allFound = foundCount >= todaysList.length;
+
+      playTreasureCollectSound(settings.soundEnabled, allFound);
+      grantReward({
+        coins: TREASURE_REWARD_COINS + (allFound ? TREASURE_ALL_BONUS_COINS : 0),
+        rep: TREASURE_REWARD_REP + (allFound ? TREASURE_ALL_BONUS_REP : 0),
+        notice: allFound
+          ? `Tìm đủ ${todaysList.length}/${todaysList.length} Kho báu hôm nay! +${
+              TREASURE_REWARD_COINS + TREASURE_ALL_BONUS_COINS
+            } Xu, +${TREASURE_REWARD_REP + TREASURE_ALL_BONUS_REP} ĐRL`
+          : `Nhặt ${spot.label} (${foundCount}/${todaysList.length})! +${TREASURE_REWARD_COINS} Xu, +${TREASURE_REWARD_REP} ĐRL`,
+      });
+    },
+    [gamePhase, grantReward, settings.soundEnabled]
+  );
+
   useEffect(() => {
     if (foodBuffUntil <= Date.now()) {
       setFoodBuffSeconds(0);
@@ -971,6 +1154,9 @@ export default function App() {
       ownedBackpacks,
       ownedVehicles,
       dailyQuests,
+      dailyStreak,
+      dailyTreasure,
+      dailyCheckinPhoto,
       discoveredSecrets,
       playerPos: [
         Number(p.x.toFixed(2)),
@@ -982,7 +1168,10 @@ export default function App() {
   }, [
     bestLapSec,
     coins,
+    dailyCheckinPhoto,
     dailyQuests,
+    dailyStreak,
+    dailyTreasure,
     discoveredSecrets,
     energy,
     goalsScored,
@@ -1049,29 +1238,10 @@ export default function App() {
     });
   }, [gamePhase, settings.soundEnabled]);
 
-  const handleCapturePhotoNow = useCallback(() => {
+  const handleCapturePhotoNow = useCallback(async () => {
     if (gamePhase !== 'playing') return;
     playCameraShutter(settings.soundEnabled);
     setPhotoFlash(true);
-
-    const dataUrl = captureScreenshotRef.current?.();
-    if (dataUrl) {
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-      const filename = `hpuni-checkin-${stamp}.png`;
-
-      if (showTouchControls || inAppWebView) {
-        // Mobile browsers & Messenger/Zalo WebViews block silent <a download> on data URLs:
-        // open the preview & native Save/Share sheet so users can save directly to Camera Roll!
-        setCapturedPhoto({ dataUrl, filename });
-      } else {
-        const downloaded = triggerBlobDownload(dataUrl, filename);
-        if (downloaded) {
-          showNotice('Đã chụp & tải ảnh PNG lưu niệm về máy!', 'info');
-        } else {
-          setCapturedPhoto({ dataUrl, filename });
-        }
-      }
-    }
 
     if (photoRestoreTimerRef.current !== null) {
       window.clearTimeout(photoRestoreTimerRef.current);
@@ -1080,9 +1250,68 @@ export default function App() {
       setPhotoFlash(false);
       photoRestoreTimerRef.current = null;
     }, 220);
+
+    const rawDataUrl = captureScreenshotRef.current?.();
+    if (!rawDataUrl) return;
+
+    const facultyLabel =
+      FACULTIES.find((f) => f.id === profile.facultyId)?.shortName ?? 'ĐHHP';
+    const finalDataUrl = await composeCheckinPostcard({
+      dataUrl: rawDataUrl,
+      frameStyle: photoFrame,
+      studentName: profile.name,
+      classGroup: profile.classGroup,
+      facultyName: `Khoa ${facultyLabel}`,
+      spotTitle: nearbyCheckinSpot?.title ?? nearbyLandmark?.name ?? null,
+    });
+
+    const todayKey = getTodayDateKey();
+    const checkinNow = normalizeDailyCheckinPhoto(
+      dailyCheckinPhotoRef.current,
+      todayKey
+    );
+    if (nearbyCheckinSpot && !checkinNow.rewardedToday) {
+      const nextCheckin: DailyCheckinPhotoProgress = {
+        dateKey: todayKey,
+        rewardedSpotIds: Array.from(
+          new Set([...checkinNow.rewardedSpotIds, nearbyCheckinSpot.id])
+        ),
+        rewardedToday: true,
+      };
+      dailyCheckinPhotoRef.current = nextCheckin;
+      setDailyCheckinPhoto(nextCheckin);
+      playInspectChime(settings.soundEnabled, true);
+      grantReward({
+        coins: CHECKIN_PHOTO_BONUS_COINS,
+        rep: CHECKIN_PHOTO_BONUS_REP,
+        notice: `Check-in ${nearbyCheckinSpot.title} lần đầu hôm nay! +${CHECKIN_PHOTO_BONUS_COINS} Xu, +${CHECKIN_PHOTO_BONUS_REP} ĐRL`,
+      });
+    }
+
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const filename = `hpuni-checkin-${stamp}.png`;
+
+    if (showTouchControls || inAppWebView || photoFrame !== 'none') {
+      // Open preview & one-click Save / Share sheet for framed Postcards and mobile WebViews
+      setCapturedPhoto({ dataUrl: finalDataUrl, filename });
+    } else {
+      const downloaded = triggerBlobDownload(finalDataUrl, filename);
+      if (downloaded) {
+        showNotice('Đã chụp & tải ảnh PNG lưu niệm về máy!', 'info');
+      } else {
+        setCapturedPhoto({ dataUrl: finalDataUrl, filename });
+      }
+    }
   }, [
     gamePhase,
+    grantReward,
     inAppWebView,
+    nearbyCheckinSpot,
+    nearbyLandmark?.name,
+    photoFrame,
+    profile.classGroup,
+    profile.facultyId,
+    profile.name,
     settings.soundEnabled,
     showNotice,
     showTouchControls,
@@ -2034,7 +2263,16 @@ export default function App() {
       setNearbyBikeHostId(null);
       setRidingBikeHostId(null);
       const freshDaily = createFreshDailyQuests();
+      const freshStreak = createFreshDailyStreak();
+      const freshTreasure = createFreshDailyTreasure();
+      const freshCheckin = createFreshDailyCheckinPhoto();
       setDailyQuests(freshDaily);
+      setDailyStreak(freshStreak);
+      dailyStreakRef.current = freshStreak;
+      setDailyTreasure(freshTreasure);
+      dailyTreasureRef.current = freshTreasure;
+      setDailyCheckinPhoto(freshCheckin);
+      dailyCheckinPhotoRef.current = freshCheckin;
       setDiscoveredSecrets([]);
       discoveredSecretsRef.current = [];
       setFoodBuffUntil(0);
@@ -2061,6 +2299,9 @@ export default function App() {
         ownedBackpacks: ['classic', 'none'],
         ownedVehicles: ['foot'],
         dailyQuests: freshDaily,
+        dailyStreak: freshStreak,
+        dailyTreasure: freshTreasure,
+        dailyCheckinPhoto: freshCheckin,
         discoveredSecrets: [],
         playerPos: [...PLAYER_SPAWN],
         updatedAt: Date.now(),
@@ -2108,6 +2349,15 @@ export default function App() {
       setNearbyBikeHostId(null);
       setRidingBikeHostId(null);
       setDailyQuests(normalizeDailyQuests(savedProgress.dailyQuests));
+      const normStreak = normalizeDailyStreak(savedProgress.dailyStreak);
+      setDailyStreak(normStreak);
+      dailyStreakRef.current = normStreak;
+      const normTreasure = normalizeDailyTreasure(savedProgress.dailyTreasure);
+      setDailyTreasure(normTreasure);
+      dailyTreasureRef.current = normTreasure;
+      const normCheckin = normalizeDailyCheckinPhoto(savedProgress.dailyCheckinPhoto);
+      setDailyCheckinPhoto(normCheckin);
+      dailyCheckinPhotoRef.current = normCheckin;
       const savedSecrets = savedProgress.discoveredSecrets ?? [];
       setDiscoveredSecrets(savedSecrets);
       discoveredSecretsRef.current = savedSecrets;
@@ -2151,6 +2401,15 @@ export default function App() {
     setNearbyBikeHostId(null);
     setRidingBikeHostId(null);
     setDailyQuests(createFreshDailyQuests());
+    const freshStreak = createFreshDailyStreak();
+    setDailyStreak(freshStreak);
+    dailyStreakRef.current = freshStreak;
+    const freshTreasure = createFreshDailyTreasure();
+    setDailyTreasure(freshTreasure);
+    dailyTreasureRef.current = freshTreasure;
+    const freshCheckin = createFreshDailyCheckinPhoto();
+    setDailyCheckinPhoto(freshCheckin);
+    dailyCheckinPhotoRef.current = freshCheckin;
     setDiscoveredSecrets([]);
     discoveredSecretsRef.current = [];
     setFoodBuffUntil(0);
@@ -2696,6 +2955,13 @@ export default function App() {
         trackCheckpointIdx={trackRace.checkpointIdx}
         onReachTrackCheckpoint={handleReachTrackCheckpoint}
         onDiscoverCouple={handleDiscoverCouple}
+        dailyTreasures={dailyTreasures}
+        collectedTreasureIds={dailyTreasure.collectedIds}
+        nearbyCheckinSpotId={nearbyCheckinSpotId}
+        onCollectTreasure={handleCollectTreasure}
+        onNearbyCheckinSpotChange={setNearbyCheckinSpotId}
+        weather={resolvedWeather}
+        insideBuilding={interiorLocation.buildingId !== null}
       />
 
       {gamePhase === 'start' && (
@@ -2847,6 +3113,17 @@ export default function App() {
           coins={coins}
           repPoints={repPoints}
           dailyCompletedCount={dailyCompletedCount}
+          streakCanClaim={canClaimDailyStreakToday(dailyStreak)}
+          currentStreak={dailyStreak.currentStreak}
+          dailyTreasures={dailyTreasures}
+          collectedTreasureIds={dailyTreasure.collectedIds}
+          nearbyCheckinSpot={nearbyCheckinSpot}
+          photoFrame={photoFrame}
+          checkinBonusClaimedToday={dailyCheckinPhoto.rewardedToday}
+          onSelectPhotoFrame={(frame) => {
+            playUiClick(settings.soundEnabled);
+            setPhotoFrame(frame);
+          }}
           foodBuffSeconds={foodBuffSeconds}
           trackRaceHUD={{
             active: trackRace.active,
@@ -2867,6 +3144,24 @@ export default function App() {
               elapsedSec: 0,
             });
             showNotice('Đã hủy lượt chạy đường Piste.', 'info');
+          }}
+          weather={resolvedWeather}
+          weatherRefreshing={weatherRefreshing}
+          onChangeWeatherMode={(mode: WeatherMode) => {
+            playUiClick(settings.soundEnabled);
+            updateSettings({ ...settings, weatherMode: mode });
+          }}
+          onRefreshWeather={() => {
+            playUiClick(settings.soundEnabled);
+            setWeatherRefreshing(true);
+            fetchKienAnWeather(true)
+              .then((next) => {
+                setLiveWeather(next);
+                setKienAnClockLabel(getKienAnLocalTime().label);
+              })
+              .finally(() => {
+                setWeatherRefreshing(false);
+              });
           }}
         />
       )}
@@ -3084,7 +3379,12 @@ export default function App() {
           ownedBackpacks={ownedBackpacks}
           ownedVehicles={ownedVehicles}
           dailyQuests={dailyQuests}
+          dailyStreak={dailyStreak}
+          dailyTreasures={dailyTreasures}
+          dailyTreasureProgress={dailyTreasure}
+          dailyCheckinPhoto={dailyCheckinPhoto}
           leaderboardEntries={leaderboardEntries}
+          onClaimDailyStreak={handleClaimDailyStreak}
           onBuyOrEquipAccessory={handleBuyOrEquipAccessory}
           onBuyOrEquipBackpack={handleBuyOrEquipBackpack}
           onBuyOrEquipVehicle={handleBuyOrEquipVehicle}
@@ -3102,6 +3402,8 @@ export default function App() {
           playerYawRef={playerYawRef}
           visitedIds={visitedIds}
           remotePlayers={remotePlayers}
+          dailyTreasures={dailyTreasures}
+          collectedTreasureIds={dailyTreasure.collectedIds}
           onFastTravelLandmark={handleTeleportToLandmark}
           onTeleportToPlayer={handleTeleportToPlayer}
           onClose={() => {

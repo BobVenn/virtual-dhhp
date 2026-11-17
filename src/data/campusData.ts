@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   soundEnabled: true,
   showControls: true,
   touchControlsMode: 'auto',
+  weatherMode: 'auto',
 };
 
 export const CAMPUS_BOUNDS = {

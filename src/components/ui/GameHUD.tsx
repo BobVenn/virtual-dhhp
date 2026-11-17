@@ -20,6 +20,8 @@ import {
   Eye,
   EyeOff,
   Flame,
+  Gem,
+  Gift,
   Home,
   Keyboard,
   Layers,
@@ -53,6 +55,8 @@ import { CANTEEN_MENU_ITEMS } from '../../data/interactables';
 import { CampusNpcDef } from '../../data/npcs';
 import { ACHIEVEMENT_BADGES, UNIFORM_OUTFITS } from '../../data/studentProfile';
 import {
+  CheckinSpotDef,
+  DailyTreasureSpot,
   DiningOrderState,
   EmoteType,
   FootballHUDState,
@@ -62,15 +66,19 @@ import {
   InteriorLocationState,
   LandmarkData,
   MultiplayerStatus,
+  PhotoFrameStyle,
   QualityPreset,
   QuestStep,
   RemotePlayerState,
+  ResolvedCampusWeather,
   StudentProfile,
+  WeatherMode,
   WorldInteractable,
 } from '../../types/campus';
 import { CampusMinimap } from './CampusMinimap';
 import type { RewardsModalTab } from './CampusRewardsModal';
 import { QuestTracker } from './QuestTracker';
+import { WeatherBadgeHUD } from './WeatherBadgeHUD';
 
 interface GameHUDProps {
   settings: GameSettings;
@@ -144,6 +152,14 @@ interface GameHUDProps {
   coins: number;
   repPoints: number;
   dailyCompletedCount: number;
+  streakCanClaim: boolean;
+  currentStreak: number;
+  dailyTreasures: DailyTreasureSpot[];
+  collectedTreasureIds: string[];
+  nearbyCheckinSpot: CheckinSpotDef | null;
+  photoFrame: PhotoFrameStyle;
+  checkinBonusClaimedToday: boolean;
+  onSelectPhotoFrame: (frame: PhotoFrameStyle) => void;
   foodBuffSeconds: number;
   trackRaceHUD: {
     active: boolean;
@@ -153,6 +169,10 @@ interface GameHUDProps {
   };
   onOpenRewardsTab: (tab: RewardsModalTab) => void;
   onCancelTrackRace?: () => void;
+  weather: ResolvedCampusWeather;
+  weatherRefreshing?: boolean;
+  onChangeWeatherMode: (mode: WeatherMode) => void;
+  onRefreshWeather: () => void;
 }
 
 export function GameHUD({
@@ -227,14 +247,30 @@ export function GameHUD({
   coins,
   repPoints,
   dailyCompletedCount,
+  streakCanClaim,
+  currentStreak,
+  dailyTreasures,
+  collectedTreasureIds,
+  nearbyCheckinSpot,
+  photoFrame,
+  checkinBonusClaimedToday,
+  onSelectPhotoFrame,
   foodBuffSeconds,
   trackRaceHUD,
   onOpenRewardsTab,
   onCancelTrackRace,
+  weather,
+  weatherRefreshing = false,
+  onChangeWeatherMode,
+  onRefreshWeather,
 }: GameHUDProps) {
   const [statusCompact, setStatusCompact] = useState(
     () => typeof window !== 'undefined' && window.innerWidth < 768
   );
+
+  const collectedTreasureCount = dailyTreasures.filter((t) =>
+    collectedTreasureIds.includes(t.id)
+  ).length;
 
   if (photoMode) {
     return (
@@ -244,26 +280,87 @@ export function GameHUD({
             photoFlash ? 'bg-white/85 opacity-100' : 'bg-transparent opacity-0'
           }`}
         />
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-auto flex flex-wrap items-center justify-center gap-2 px-3 py-2 rounded-2xl bg-slate-950/90 text-white border border-white/15 shadow-2xl">
-          <span className="hidden sm:inline text-[11px] text-slate-300 px-1.5">
-            Kéo xoay góc tự do · Cuộn để Zoom · <strong className="text-white">H / Esc</strong> thoát
-          </span>
-          <button
-            type="button"
-            onClick={onCapturePhotoNow}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300 active:scale-[0.98] transition-all cursor-pointer shadow"
-          >
-            <Camera className="w-4 h-4" />
-            <span>Chụp & Lưu PNG</span>
-          </button>
-          <button
-            type="button"
-            onClick={onExitPhotoMode}
-            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white/15 text-white text-xs font-semibold hover:bg-white/25 transition-colors cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-            <span>Thoát</span>
-          </button>
+
+        {nearbyCheckinSpot && (
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none max-w-[92vw]">
+            <div className="px-3.5 py-2 rounded-xl bg-slate-950/92 text-white border border-amber-400/60 shadow-xl flex items-center gap-2 text-xs">
+              <Camera className="w-4 h-4 text-amber-300 shrink-0" />
+              <span className="font-semibold truncate">{nearbyCheckinSpot.title}</span>
+              {!checkinBonusClaimedToday && (
+                <span className="px-2 py-0.5 rounded bg-emerald-500 text-slate-950 text-[10px] font-extrabold shrink-0">
+                  +20 Xu · +10 ĐRL
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 pointer-events-auto max-w-[96vw] flex flex-col items-center gap-2 px-3 py-2.5 rounded-2xl bg-slate-950/92 text-white border border-white/15 shadow-2xl">
+          {/* Row 1: Postcard Frame Selector & Quick Pose */}
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            {(
+              [
+                { id: 'none', label: 'Ảnh gốc' },
+                { id: 'postcard_dhhp', label: 'Postcard ĐHHP' },
+                { id: 'ky_yeu', label: 'Khung Kỷ yếu' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onSelectPhotoFrame(opt.id)}
+                className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  photoFrame === opt.id
+                    ? 'bg-sky-400 text-slate-950'
+                    : 'bg-white/10 hover:bg-white/20 text-slate-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+
+            <span className="hidden sm:inline text-white/20 px-0.5">|</span>
+
+            {(
+              [
+                { id: 'wave' as const, label: '👋 Vẫy tay' },
+                { id: 'celebrate' as const, label: '🎉 Ăn mừng' },
+                { id: 'heart' as const, label: '❤️ Thả tim' },
+              ]
+            ).map((pose) => (
+              <button
+                key={pose.id}
+                type="button"
+                onClick={() => onTriggerEmote(pose.id)}
+                className="min-h-[36px] px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              >
+                {pose.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Row 2: Hint + Shutter + Exit */}
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <span className="hidden md:inline text-[11px] text-slate-300 px-1">
+              Kéo xoay góc · Cuộn Zoom · <strong className="text-white">H / Esc</strong> thoát
+            </span>
+            <button
+              type="button"
+              onClick={onCapturePhotoNow}
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold hover:bg-amber-300 active:scale-[0.98] transition-all cursor-pointer shadow whitespace-nowrap shrink-0"
+            >
+              <Camera className="w-4 h-4 shrink-0" />
+              <span>Chụp & Lưu PNG</span>
+            </button>
+            <button
+              type="button"
+              onClick={onExitPhotoMode}
+              className="min-h-[44px] inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-white/15 text-white text-xs sm:text-sm font-semibold hover:bg-white/25 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <X className="w-4 h-4 shrink-0" />
+              <span>Thoát</span>
+            </button>
+          </div>
         </div>
       </>
     );
@@ -803,12 +900,34 @@ export function GameHUD({
                       type="button"
                       onClick={() => onOpenRewardsTab('shop')}
                       title="Mở Cửa hàng phụ kiện & xe đạp ĐHHP"
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400/18 hover:bg-amber-400/28 border border-amber-400/45 text-[10px] font-bold text-amber-200 tabular-nums cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400/18 hover:bg-amber-400/28 border border-amber-400/45 text-[10px] font-bold text-amber-200 tabular-nums cursor-pointer transition-colors whitespace-nowrap"
                     >
                       <Coins className="w-3 h-3 text-amber-300 shrink-0" />
                       <span>{coins} Xu</span>
                       <span className="text-white/40">·</span>
                       <span className="text-sky-200">{repPoints} ĐRL</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenRewardsTab('daily')}
+                      title="Mở Điểm danh 7 ngày & Săn 5 kho báu hôm nay"
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold tabular-nums cursor-pointer transition-colors whitespace-nowrap ${
+                        streakCanClaim
+                          ? 'bg-amber-400 text-slate-950 border-amber-200 hover:bg-amber-300'
+                          : 'bg-white/10 hover:bg-white/18 border-white/15 text-amber-200'
+                      }`}
+                    >
+                      {streakCanClaim ? (
+                        <>
+                          <Gift className="w-3 h-3 shrink-0" />
+                          <span>Điểm danh ({currentStreak}/7)</span>
+                        </>
+                      ) : (
+                        <>
+                          <Gem className="w-3 h-3 text-amber-300 shrink-0" />
+                          <span>Kho báu {collectedTreasureCount}/5</span>
+                        </>
+                      )}
                     </button>
                     {foodBuffSeconds > 0 && (
                       <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/45 text-[10px] font-bold text-emerald-200 tabular-nums">
@@ -1084,10 +1203,18 @@ export function GameHUD({
                       onCloseToolbox();
                       onOpenRewardsTab('daily');
                     }}
-                    className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-orange-500/18 hover:bg-orange-500/28 border border-orange-400/45 text-xs font-semibold text-left cursor-pointer transition-colors"
+                    className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-xs font-semibold text-left cursor-pointer transition-colors ${
+                      streakCanClaim
+                        ? 'bg-amber-400/25 hover:bg-amber-400/35 border-amber-300 text-amber-100'
+                        : 'bg-orange-500/18 hover:bg-orange-500/28 border-orange-400/45 text-white'
+                    }`}
                   >
                     <Flame className="w-3.5 h-3.5 text-orange-300 shrink-0" />
-                    <span className="truncate">NV Ngày ({dailyCompletedCount}/3)</span>
+                    <span className="truncate tabular-nums">
+                      {streakCanClaim
+                        ? 'Điểm danh & NV Ngày'
+                        : `Hằng ngày (${dailyCompletedCount}/3 · ${collectedTreasureCount}/5)`}
+                    </span>
                   </button>
 
                   <button
@@ -1288,6 +1415,15 @@ export function GameHUD({
             </div>
           )}
 
+          {!toolboxOpen && (
+            <WeatherBadgeHUD
+              weather={weather}
+              refreshing={weatherRefreshing}
+              onChangeMode={onChangeWeatherMode}
+              onRefresh={onRefreshWeather}
+            />
+          )}
+
           {/* Mobile Minimap Radar (hideable via Map toggle or X button) */}
           {showMinimap && !toolboxOpen && (
             <div className="md:hidden">
@@ -1297,6 +1433,9 @@ export function GameHUD({
                 visitedIds={visitedIds}
                 nearbyLandmarkId={nearbyLandmark?.id ?? null}
                 remotePlayers={remotePlayers}
+                dailyTreasures={dailyTreasures}
+                collectedTreasureIds={collectedTreasureIds}
+                nearbyCheckinSpotId={nearbyCheckinSpot?.id ?? null}
                 onOpenReferenceMap={onOpenReferenceMap}
                 onFastTravelLandmark={onFastTravelLandmark}
                 onTeleportToPlayer={onTeleportToPlayer}
@@ -1376,6 +1515,29 @@ export function GameHUD({
                 </div>
                 <div className="text-[10px] md:text-xs text-sky-200 truncate">
                   {activeGuestbookPrompt.subtitle}
+                </div>
+              </div>
+            </button>
+          )}
+
+          {nearbyCheckinSpot && !isFlying && !seatedInteractable && !ridingBikeHost && (
+            <button
+              type="button"
+              onClick={onTakePhoto}
+              className="pointer-events-auto flex items-center gap-2.5 md:gap-3 px-3.5 py-2 md:px-4 md:py-2.5 rounded-xl bg-slate-950/94 text-white border-2 border-sky-400/80 shadow-2xl hover:bg-slate-900 active:scale-[0.99] transition-all cursor-pointer"
+            >
+              <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 md:w-7 md:h-7 rounded-md bg-sky-400 text-slate-950 text-xs font-bold shrink-0">
+                H
+              </span>
+              <Camera className="w-4 h-4 text-amber-300 shrink-0" />
+              <div className="text-left min-w-0">
+                <div className="text-xs md:text-sm font-semibold leading-tight truncate">
+                  Check-in chụp Postcard · {nearbyCheckinSpot.title}
+                </div>
+                <div className="text-[10px] md:text-xs text-sky-200 truncate">
+                  {checkinBonusClaimedToday
+                    ? 'Tạo dáng & lưu ảnh kỷ niệm ĐHHP'
+                    : 'Ảnh đầu ngày tại góc đẹp nhận +20 Xu, +10 ĐRL'}
                 </div>
               </div>
             </button>
@@ -1468,6 +1630,9 @@ export function GameHUD({
               visitedIds={visitedIds}
               nearbyLandmarkId={nearbyLandmark?.id ?? null}
               remotePlayers={remotePlayers}
+              dailyTreasures={dailyTreasures}
+              collectedTreasureIds={collectedTreasureIds}
+              nearbyCheckinSpotId={nearbyCheckinSpot?.id ?? null}
               onOpenReferenceMap={onOpenReferenceMap}
               onFastTravelLandmark={onFastTravelLandmark}
               onTeleportToPlayer={onTeleportToPlayer}

@@ -1,5 +1,4 @@
 import { Component, ErrorInfo, MutableRefObject, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Sky } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -7,6 +6,7 @@ import {
   AccessoryType,
   BackpackType,
   CameraInteriorHint,
+  DailyTreasureSpot,
   DiningOrderState,
   EmoteType,
   FootballHUDState,
@@ -19,6 +19,7 @@ import {
   OutfitType,
   QualityPreset,
   RemotePlayerState,
+  ResolvedCampusWeather,
   TouchInputState,
   VehicleType,
   WorldInteractable,
@@ -30,7 +31,9 @@ import { CampusDatingCouples } from './CampusDatingCouples';
 import { CampusFoliage } from './CampusFoliage';
 import { CampusNpcs } from './CampusNpcs';
 import { CampusTerrain } from './CampusTerrain';
+import { CampusWeatherSystem } from './CampusWeatherSystem';
 import { BanhDaCuaStall } from './BanhDaCuaStall';
+import { DailyRetentionProps } from './DailyRetentionProps';
 import { GuestbookHotspots } from './GuestbookHotspots';
 import { RemotePlayers } from './RemotePlayers';
 import { StadiumFootball } from './StadiumFootball';
@@ -95,11 +98,40 @@ interface CampusSceneProps {
   trackCheckpointIdx?: number;
   onReachTrackCheckpoint?: (nextIdx: number) => void;
   onDiscoverCouple?: (coupleId: string, label: string) => void;
+  dailyTreasures?: DailyTreasureSpot[];
+  collectedTreasureIds?: string[];
+  nearbyCheckinSpotId?: string | null;
+  onCollectTreasure?: (spot: DailyTreasureSpot) => void;
+  onNearbyCheckinSpotChange?: (spotId: string | null) => void;
+  weather: ResolvedCampusWeather;
+  insideBuilding: boolean;
 }
 
 function isWebGLApiAvailable(): boolean {
   if (typeof window === 'undefined') return true;
   return Boolean(window.WebGLRenderingContext || window.WebGL2RenderingContext);
+}
+
+function getOptimalMaxPixelRatio({
+  isSoftwareGl,
+  safeMode,
+  isWebView,
+  isMobileDevice,
+  quality,
+}: {
+  isSoftwareGl: boolean;
+  safeMode: boolean;
+  isWebView: boolean;
+  isMobileDevice: boolean;
+  quality: QualityPreset;
+}): number {
+  if (isSoftwareGl || safeMode) return 1;
+  const rawDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  if (isWebView) return Math.min(rawDpr, 1.5);
+  if (isMobileDevice) {
+    return Math.min(rawDpr, quality === 'low' ? 1.25 : quality === 'high' ? 1.65 : 1.75);
+  }
+  return Math.min(rawDpr, quality === 'low' ? 1.5 : 2);
 }
 
 function detectSoftwareRendererFromGl(
@@ -167,102 +199,6 @@ function EnvironmentLightRig({ quality }: { quality: QualityPreset }) {
   }, [gl, scene, quality]);
 
   return null;
-}
-
-function SunLightRig({
-  quality,
-  enableShadows,
-  isSoftwareGl,
-  isMobileDevice,
-  isWebView,
-  gamePhase,
-  playerPosRef,
-}: {
-  quality: QualityPreset;
-  enableShadows: boolean;
-  isSoftwareGl: boolean;
-  isMobileDevice: boolean;
-  isWebView: boolean;
-  gamePhase: GamePhase;
-  playerPosRef: MutableRefObject<THREE.Vector3>;
-}) {
-  const sunRef = useRef<THREE.DirectionalLight>(null);
-  const targetObj = useMemo(() => new THREE.Object3D(), []);
-  const lastShadowStateRef = useRef({ cx: NaN, cz: NaN, extent: 0 });
-  const { scene } = useThree();
-
-  const shadowMapSize = isSoftwareGl
-    ? 512
-    : isWebView || isMobileDevice || quality === 'low'
-    ? 1024
-    : 2048;
-
-  useEffect(() => {
-    scene.add(targetObj);
-    if (sunRef.current) {
-      sunRef.current.target = targetObj;
-    }
-    return () => {
-      scene.remove(targetObj);
-    };
-  }, [scene, targetObj]);
-
-  useEffect(() => {
-    const sun = sunRef.current;
-    if (!sun) return;
-    sun.shadow.mapSize.set(shadowMapSize, shadowMapSize);
-    if (sun.shadow.map) {
-      sun.shadow.map.dispose();
-      sun.shadow.map = null;
-    }
-    sun.shadow.needsUpdate = true;
-  }, [shadowMapSize, enableShadows]);
-
-  useFrame(() => {
-    const sun = sunRef.current;
-    if (!sun) return;
-
-    const isOverview = gamePhase === 'start';
-    // Snap shadow camera center to a 2m grid so shadow texels stay rock-steady without shimmer
-    const cx = isOverview ? 0 : Math.round(playerPosRef.current.x * 0.5) * 2;
-    const cz = isOverview ? 0 : Math.round(playerPosRef.current.z * 0.5) * 2;
-    const extent = isOverview ? 124 : isMobileDevice || isWebView ? 48 : 64;
-
-    const prev = lastShadowStateRef.current;
-    if (prev.cx !== cx || prev.cz !== cz) {
-      prev.cx = cx;
-      prev.cz = cz;
-      targetObj.position.set(cx, 0, cz);
-      targetObj.updateMatrixWorld();
-      sun.position.set(cx + 92, 86, cz + 56);
-    }
-
-    if (prev.extent !== extent) {
-      prev.extent = extent;
-      const cam = sun.shadow.camera;
-      cam.left = -extent;
-      cam.right = extent;
-      cam.top = extent;
-      cam.bottom = -extent;
-      cam.near = 15;
-      cam.far = 290;
-      cam.updateProjectionMatrix();
-    }
-  });
-
-  return (
-    <directionalLight
-      ref={sunRef}
-      position={[92, 86, 56]}
-      intensity={2.45}
-      color="#fff5e0"
-      castShadow={enableShadows}
-      shadow-mapSize={[shadowMapSize, shadowMapSize]}
-      shadow-bias={-0.0004}
-      shadow-normalBias={0.02}
-      shadow-radius={1.1}
-    />
-  );
 }
 
 function SceneShadowSynchronizer({
@@ -351,17 +287,38 @@ function AdaptivePixelRatio({
   const accumRef = useRef({ frames: 0, time: 0 });
   const scaleRef = useRef(1.0);
 
-  const maxDpr = useMemo(() => {
-    if (isSoftwareGl) return 1;
-    const rawDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    if (isWebView) return Math.min(rawDpr, 1.5);
-    return Math.min(rawDpr, 2);
-  }, [isSoftwareGl, isWebView]);
+  const maxDpr = useMemo(
+    () =>
+      getOptimalMaxPixelRatio({
+        isSoftwareGl,
+        safeMode: false,
+        isWebView,
+        isMobileDevice,
+        quality,
+      }),
+    [isMobileDevice, isSoftwareGl, isWebView, quality]
+  );
 
   useEffect(() => {
     scaleRef.current = 1.0;
     gl.setPixelRatio(maxDpr);
-  }, [gl, maxDpr]);
+
+    const handleResize = () => {
+      const clamped = getOptimalMaxPixelRatio({
+        isSoftwareGl,
+        safeMode: false,
+        isWebView,
+        isMobileDevice,
+        quality,
+      });
+      const floorDpr = isWebView ? 1.15 : isMobileDevice ? 1.25 : 1.25;
+      gl.setPixelRatio(
+        isSoftwareGl ? 1 : Math.min(clamped, Math.max(floorDpr, clamped * scaleRef.current))
+      );
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [gl, isMobileDevice, isSoftwareGl, isWebView, maxDpr, quality]);
 
   useEffect(() => {
     const persp = camera as THREE.PerspectiveCamera;
@@ -480,6 +437,13 @@ export function CampusScene({
   trackCheckpointIdx = 0,
   onReachTrackCheckpoint,
   onDiscoverCouple,
+  dailyTreasures = [],
+  collectedTreasureIds = [],
+  nearbyCheckinSpotId = null,
+  onCollectTreasure,
+  onNearbyCheckinSpotChange,
+  weather,
+  insideBuilding,
 }: CampusSceneProps) {
   const isSprintingRef = useMemo(() => ({ current: false }), []);
   const moveIntentRef = useRef({ moving: false, isBackwardOnly: false });
@@ -511,12 +475,14 @@ export function CampusScene({
   const isWebView = useMemo(() => isInAppWebView(), []);
   const effectiveQuality: QualityPreset = safeMode ? 'low' : settings.quality;
   const enableShadows = !isSoftwareGl && !safeMode;
-  const rawDeviceDpr =
-    typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  const dpr: [number, number] =
-    isSoftwareGl || safeMode
-      ? [1, 1]
-      : [1, Math.min(rawDeviceDpr, isWebView ? 1.5 : 2)];
+  const maxDpr = getOptimalMaxPixelRatio({
+    isSoftwareGl,
+    safeMode,
+    isWebView,
+    isMobileDevice,
+    quality: effectiveQuality,
+  });
+  const dpr: [number, number] = isSoftwareGl || safeMode ? [1, 1] : [1, maxDpr];
   const useLightSky = safeMode;
 
   const handleRetryWebGL = (useSafeMode: boolean) => {
@@ -609,9 +575,13 @@ export function CampusScene({
               setIsSoftwareGl(true);
             }
             gl.setPixelRatio(
-              detectedSw || safeMode
-                ? 1
-                : Math.min(window.devicePixelRatio || 1, isWebView ? 1.5 : 2)
+              getOptimalMaxPixelRatio({
+                isSoftwareGl: detectedSw,
+                safeMode,
+                isWebView,
+                isMobileDevice,
+                quality: effectiveQuality,
+              })
             );
             gl.outputColorSpace = THREE.SRGBColorSpace;
             gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -660,19 +630,6 @@ export function CampusScene({
             };
           }}
         >
-        <color attach="background" args={['#bfe2ff']} />
-
-        {!useLightSky && (
-          <Sky
-            distance={4500}
-            sunPosition={[92, 86, 56]}
-            turbidity={1.5}
-            rayleigh={1.1}
-            mieCoefficient={0.0016}
-            mieDirectionalG={0.78}
-          />
-        )}
-
           <EnvironmentLightRig quality={effectiveQuality} />
           <AdaptivePixelRatio
             quality={effectiveQuality}
@@ -686,82 +643,19 @@ export function CampusScene({
             gamePhase={gamePhase}
           />
 
-          {/* Bright Sunny Daylight: warm sunlight key + cheerful sky/ground bounce + shadowless fill for clear, vibrant campus */}
-          <ambientLight intensity={0.56} color="#fffdf7" />
-          <hemisphereLight args={['#e6f3ff', '#c9bfa8', 0.72]} />
-          <directionalLight
-            position={[-76, 52, -58]}
-            intensity={0.48}
-            color="#e2f1ff"
-          />
-          <SunLightRig
+          <CampusWeatherSystem
+            weather={weather}
             quality={effectiveQuality}
             enableShadows={enableShadows}
             isSoftwareGl={isSoftwareGl}
             isMobileDevice={isMobileDevice}
             isWebView={isWebView}
             gamePhase={gamePhase}
+            safeMode={useLightSky}
+            insideBuilding={insideBuilding}
             playerPosRef={playerPosRef}
           />
 
-          <CampusTerrain quality={effectiveQuality} />
-          <BanhDaCuaStall
-            quality={effectiveQuality}
-            remotePlayers={remotePlayers}
-            seatedInteractable={seatedInteractable}
-            diningOrder={diningOrder}
-            nearbyInteractableId={nearbyInteractableId}
-          />
-          <CampusFoliage quality={effectiveQuality} />
-          <TvStateContext.Provider value={tvChannels}>
-            <CampusBuildings
-              gamePhase={gamePhase}
-              quality={effectiveQuality}
-              playerPosRef={playerPosRef}
-              nearbyLandmarkId={nearbyLandmarkId}
-              visitedIds={visitedIds}
-            />
-          </TvStateContext.Provider>
-          <CampusNpcs
-            quality={effectiveQuality}
-            isFlying={isFlying}
-            playerPosRef={playerPosRef}
-            nearbyNpcId={nearbyNpcId}
-          />
-          <CampusDatingCouples
-            quality={effectiveQuality}
-            playerPosRef={playerPosRef}
-            onDiscoverCouple={onDiscoverCouple}
-          />
-          <GuestbookHotspots nearbyHotspotId={nearbyGuestbookId} />
-          <StadiumFootball
-            gamePhase={gamePhase}
-            settings={settings}
-            quality={effectiveQuality}
-            playerName={playerName}
-            multiplayerStatus={multiplayerStatus}
-            isFlying={isFlying}
-            isSeated={Boolean(seatedInteractable)}
-            playerPosRef={playerPosRef}
-            playerYawRef={playerYawRef}
-            isSprintingRef={isSprintingRef}
-            shootTriggerRef={shootTriggerRef}
-            resetMatchTriggerRef={resetMatchTriggerRef}
-            onFootballHUDChange={onFootballHUDChange}
-          />
-          <StadiumTrackChallenge
-            playerPosRef={playerPosRef}
-            active={trackRaceActive}
-            checkpointIdx={trackCheckpointIdx}
-            onReachCheckpoint={onReachTrackCheckpoint ?? (() => {})}
-          />
-          <RemotePlayers
-            players={remotePlayers}
-            quality={effectiveQuality}
-            localPlayerPosRef={playerPosRef}
-            localPlayerYawRef={playerYawRef}
-            localSessionId={localSessionId}
-          />
           <StudentCharacter
             gamePhase={gamePhase}
             settings={settings}
@@ -816,6 +710,73 @@ export function CampusScene({
             moveIntentRef={moveIntentRef}
             recenterSeq={recenterSeq}
             touchLookDeltaRef={touchLookDeltaRef}
+          />
+          <CampusTerrain quality={effectiveQuality} />
+          <BanhDaCuaStall
+            quality={effectiveQuality}
+            remotePlayers={remotePlayers}
+            seatedInteractable={seatedInteractable}
+            diningOrder={diningOrder}
+            nearbyInteractableId={nearbyInteractableId}
+          />
+          <CampusFoliage quality={effectiveQuality} />
+          <TvStateContext.Provider value={tvChannels}>
+            <CampusBuildings
+              gamePhase={gamePhase}
+              quality={effectiveQuality}
+              playerPosRef={playerPosRef}
+              nearbyLandmarkId={nearbyLandmarkId}
+              visitedIds={visitedIds}
+            />
+          </TvStateContext.Provider>
+          <CampusNpcs
+            quality={effectiveQuality}
+            isFlying={isFlying}
+            playerPosRef={playerPosRef}
+            nearbyNpcId={nearbyNpcId}
+          />
+          <CampusDatingCouples
+            quality={effectiveQuality}
+            playerPosRef={playerPosRef}
+            onDiscoverCouple={onDiscoverCouple}
+          />
+          <GuestbookHotspots nearbyHotspotId={nearbyGuestbookId} />
+          <DailyRetentionProps
+            treasures={dailyTreasures}
+            collectedTreasureIds={collectedTreasureIds}
+            nearbyCheckinSpotId={nearbyCheckinSpotId}
+            isFlying={isFlying}
+            playerPosRef={playerPosRef}
+            onCollectTreasure={onCollectTreasure ?? (() => {})}
+            onNearbyCheckinSpotChange={onNearbyCheckinSpotChange}
+          />
+          <StadiumFootball
+            gamePhase={gamePhase}
+            settings={settings}
+            quality={effectiveQuality}
+            playerName={playerName}
+            multiplayerStatus={multiplayerStatus}
+            isFlying={isFlying}
+            isSeated={Boolean(seatedInteractable)}
+            playerPosRef={playerPosRef}
+            playerYawRef={playerYawRef}
+            isSprintingRef={isSprintingRef}
+            shootTriggerRef={shootTriggerRef}
+            resetMatchTriggerRef={resetMatchTriggerRef}
+            onFootballHUDChange={onFootballHUDChange}
+          />
+          <StadiumTrackChallenge
+            playerPosRef={playerPosRef}
+            active={trackRaceActive}
+            checkpointIdx={trackCheckpointIdx}
+            onReachCheckpoint={onReachTrackCheckpoint ?? (() => {})}
+          />
+          <RemotePlayers
+            players={remotePlayers}
+            quality={effectiveQuality}
+            localPlayerPosRef={playerPosRef}
+            localPlayerYawRef={playerYawRef}
+            localSessionId={localSessionId}
           />
           <ScreenshotHelper captureRef={captureScreenshotRef} />
         </Canvas>

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { PLAYER_SPAWN } from '../../data/campusData';
 import { clampCameraLineOfSight } from '../../data/inWorldBuildings';
 import { CameraInteriorHint, GamePhase, GameSettings } from '../../types/campus';
+import { updateCampusCulling } from '../../utils/campusCulling';
 
 interface ThirdPersonCameraProps {
   gamePhase: GamePhase;
@@ -239,6 +240,7 @@ export function ThirdPersonCamera({
         );
         camera.lookAt(0, 3, 4);
       }
+      updateCampusCulling(camera, gamePhase);
       return;
     }
 
@@ -419,6 +421,7 @@ export function ThirdPersonCamera({
       perspCam.fov = THREE.MathUtils.damp(perspCam.fov, targetFov, 8, dt);
       perspCam.updateProjectionMatrix();
     }
+    updateCampusCulling(camera, gamePhase);
   });
 
   return null;

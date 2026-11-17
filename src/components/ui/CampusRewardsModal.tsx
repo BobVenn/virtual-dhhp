@@ -3,13 +3,17 @@ import {
   Award,
   Backpack,
   Bike,
+  Camera,
   CheckCircle2,
   Coins,
   Crown,
   Flame,
   Footprints,
+  Gem,
+  Gift,
   GraduationCap,
   Lock,
+  MapPin,
   ShoppingBag,
   Sparkles,
   Timer,
@@ -23,11 +27,26 @@ import {
   SHOP_BACKPACKS,
   SHOP_VEHICLES,
 } from '../../data/campusShop';
+import {
+  canClaimDailyStreakToday,
+  CHECKIN_PHOTO_BONUS_COINS,
+  CHECKIN_PHOTO_BONUS_REP,
+  getActiveStreakRewardDayIndex,
+  STREAK_REWARDS,
+  TREASURE_ALL_BONUS_COINS,
+  TREASURE_ALL_BONUS_REP,
+  TREASURE_REWARD_COINS,
+  TREASURE_REWARD_REP,
+} from '../../data/dailyRetention';
 import { FACULTIES } from '../../data/studentProfile';
 import {
   AccessoryType,
   BackpackType,
+  DailyCheckinPhotoProgress,
   DailyQuestProgress,
+  DailyStreakProgress,
+  DailyTreasureProgress,
+  DailyTreasureSpot,
   LeaderboardEntry,
   VehicleType,
 } from '../../types/campus';
@@ -49,7 +68,12 @@ interface CampusRewardsModalProps {
   ownedBackpacks: BackpackType[];
   ownedVehicles: VehicleType[];
   dailyQuests: DailyQuestProgress;
+  dailyStreak: DailyStreakProgress;
+  dailyTreasures: DailyTreasureSpot[];
+  dailyTreasureProgress: DailyTreasureProgress;
+  dailyCheckinPhoto: DailyCheckinPhotoProgress;
   leaderboardEntries: LeaderboardEntry[];
+  onClaimDailyStreak: () => void;
   onBuyOrEquipAccessory: (id: AccessoryType) => void;
   onBuyOrEquipBackpack: (id: BackpackType) => void;
   onBuyOrEquipVehicle: (id: VehicleType) => void;
@@ -71,7 +95,12 @@ export function CampusRewardsModal({
   ownedBackpacks,
   ownedVehicles,
   dailyQuests,
+  dailyStreak,
+  dailyTreasures,
+  dailyTreasureProgress,
+  dailyCheckinPhoto,
   leaderboardEntries,
+  onClaimDailyStreak,
   onBuyOrEquipAccessory,
   onBuyOrEquipBackpack,
   onBuyOrEquipVehicle,
@@ -83,6 +112,12 @@ export function CampusRewardsModal({
     (dailyQuests.eatDone ? 1 : 0) +
     (dailyQuests.studyDone ? 1 : 0) +
     (dailyQuests.sportDone ? 1 : 0);
+  const canClaimStreak = canClaimDailyStreakToday(dailyStreak);
+  const activeStreakDayIdx = getActiveStreakRewardDayIndex(dailyStreak);
+  const collectedTreasureSet = new Set(dailyTreasureProgress.collectedIds);
+  const collectedTreasureCount = dailyTreasures.filter((t) =>
+    collectedTreasureSet.has(t.id)
+  ).length;
 
   const localEntryCleanId = localStudentId.replace(/[.#$/[\]]/g, '_');
 
@@ -151,14 +186,21 @@ export function CampusRewardsModal({
           <button
             type="button"
             onClick={() => setActiveTab('daily')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'daily'
                 ? 'bg-slate-900 text-white shadow-sm'
                 : 'bg-white text-slate-700 border border-stone-200 hover:bg-stone-50'
             }`}
           >
             <Flame className="w-3.5 h-3.5 text-orange-400" />
-            <span>Nhiệm vụ ngày ({completedDailyCount}/3)</span>
+            <span className="tabular-nums">
+              Hằng ngày ({completedDailyCount}/3 · {collectedTreasureCount}/5)
+            </span>
+            {canClaimStreak && (
+              <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-extrabold">
+                Quà
+              </span>
+            )}
           </button>
 
           <button
@@ -444,6 +486,193 @@ export function CampusRewardsModal({
 
           {activeTab === 'daily' && (
             <div className="space-y-4">
+              {/* 7-Day Daily Login Streak */}
+              <section className="rounded-xl bg-white border border-stone-200 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                      <Gift className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <span>Chuỗi Điểm Danh 7 Ngày</span>
+                        <span className="px-2 py-0.5 rounded-md bg-slate-900 text-amber-300 text-[11px] font-bold tabular-nums">
+                          Chuỗi: {dailyStreak.currentStreak}/7 ngày
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        Quay lại sân trường mỗi ngày để nhận quà tăng dần, mốc Ngày 7 nhận{' '}
+                        <strong className="text-amber-700">+150 Xu & +50 ĐRL</strong>.
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={!canClaimStreak}
+                    onClick={onClaimDailyStreak}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+                      canClaimStreak
+                        ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer shadow-sm'
+                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
+                    }`}
+                  >
+                    {canClaimStreak
+                      ? `Điểm danh Ngày ${activeStreakDayIdx + 1}`
+                      : 'Đã điểm danh hôm nay'}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                  {STREAK_REWARDS.map((item, idx) => {
+                    const isClaimed = canClaimStreak
+                      ? idx < dailyStreak.currentStreak
+                      : idx <= dailyStreak.currentStreak - 1;
+                    const isTodayTarget = canClaimStreak && idx === activeStreakDayIdx;
+
+                    return (
+                      <div
+                        key={item.day}
+                        className={`rounded-xl p-2.5 border text-center flex flex-col justify-between gap-1 ${
+                          isClaimed
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                            : isTodayTarget
+                            ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-400/25 text-slate-900'
+                            : item.highlight
+                            ? 'bg-slate-900 text-white border-slate-800'
+                            : 'bg-stone-50 border-stone-200 text-slate-700'
+                        }`}
+                      >
+                        <div className="text-[11px] font-bold uppercase tracking-wide opacity-80">
+                          {item.label}
+                        </div>
+                        <div className="text-xs font-extrabold tabular-nums">
+                          +{item.coins} Xu
+                        </div>
+                        <div
+                          className={`text-[10px] font-semibold tabular-nums ${
+                            item.highlight && !isClaimed && !isTodayTarget
+                              ? 'text-sky-300'
+                              : 'text-sky-700'
+                          }`}
+                        >
+                          +{item.rep} ĐRL
+                        </div>
+                        <div className="pt-0.5 text-[10px] font-bold">
+                          {isClaimed ? (
+                            <span className="text-emerald-700">Đã nhận</span>
+                          ) : isTodayTarget ? (
+                            <span className="text-amber-700">Hôm nay</span>
+                          ) : (
+                            <span className="opacity-60">Chờ mở</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Daily 5 Campus Treasures */}
+              <section className="rounded-xl bg-white border border-stone-200 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                      <Gem className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-slate-900">
+                        Săn 5 Kho Báu Sân Trường ({dailyQuests.dateKey})
+                      </div>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        Cùng một vị trí cho mọi sinh viên hôm nay! Mỗi viên vàng{' '}
+                        <strong className="text-amber-700">
+                          +{TREASURE_REWARD_COINS} Xu, +{TREASURE_REWARD_REP} ĐRL
+                        </strong>{' '}
+                        · Đủ 5/5 thưởng thêm{' '}
+                        <strong className="text-emerald-700">
+                          +{TREASURE_ALL_BONUS_COINS} Xu, +{TREASURE_ALL_BONUS_REP} ĐRL
+                        </strong>
+                        .
+                      </p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold tabular-nums shrink-0 ${
+                      collectedTreasureCount >= dailyTreasures.length
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-amber-400 text-slate-950'
+                    }`}
+                  >
+                    {collectedTreasureCount}/{dailyTreasures.length} đã nhặt
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {dailyTreasures.map((spot) => {
+                    const found = collectedTreasureSet.has(spot.id);
+                    return (
+                      <div
+                        key={spot.id}
+                        className={`rounded-lg border px-3 py-2 flex items-center justify-between gap-2 text-xs ${
+                          found
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                            : 'bg-stone-50 border-stone-200 text-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <MapPin
+                            className={`w-3.5 h-3.5 shrink-0 ${
+                              found ? 'text-emerald-600' : 'text-amber-600'
+                            }`}
+                          />
+                          <div className="min-w-0">
+                            <div className="font-bold truncate">{spot.label}</div>
+                            <div className="text-[11px] opacity-80 truncate">
+                              {spot.zoneHint}
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded font-bold text-[10px] shrink-0 ${
+                            found
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {found ? 'Đã nhặt' : 'Xem Radar'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Daily Check-in Postcard Bonus */}
+              <section className="rounded-xl bg-sky-50 border border-sky-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Camera className="w-4 h-4 text-sky-700 shrink-0" />
+                  <div className="text-xs">
+                    <div className="font-bold text-slate-900">
+                      Check-in Postcard ĐHHP (Phím H)
+                    </div>
+                    <div className="text-slate-600">
+                      Đứng tại 1 trong 5 vòng check-in đẹp và chụp ảnh khung Postcard đầu tiên trong ngày: +{CHECKIN_PHOTO_BONUS_COINS} Xu, +{CHECKIN_PHOTO_BONUS_REP} ĐRL.
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${
+                    dailyCheckinPhoto.rewardedToday
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-white text-sky-800 border border-sky-200'
+                  }`}
+                >
+                  {dailyCheckinPhoto.rewardedToday ? 'Đã nhận hôm nay' : 'Chưa chụp'}
+                </span>
+              </section>
+
               <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-xs sm:text-sm font-bold text-amber-950">

@@ -8,6 +8,14 @@ import {
   STARTING_COINS,
 } from './campusShop';
 import {
+  createFreshDailyCheckinPhoto,
+  createFreshDailyStreak,
+  createFreshDailyTreasure,
+  normalizeDailyCheckinPhoto,
+  normalizeDailyStreak,
+  normalizeDailyTreasure,
+} from './dailyRetention';
+import {
   AccessoryType,
   AchievementBadgeDef,
   BackpackType,
@@ -390,6 +398,15 @@ export function loadSavedProgress(): SavedProgressData | null {
     const dailyQuests = parsed.dailyQuests
       ? normalizeDailyQuests(parsed.dailyQuests)
       : createFreshDailyQuests();
+    const dailyStreak = parsed.dailyStreak
+      ? normalizeDailyStreak(parsed.dailyStreak)
+      : createFreshDailyStreak();
+    const dailyTreasure = parsed.dailyTreasure
+      ? normalizeDailyTreasure(parsed.dailyTreasure)
+      : createFreshDailyTreasure();
+    const dailyCheckinPhoto = parsed.dailyCheckinPhoto
+      ? normalizeDailyCheckinPhoto(parsed.dailyCheckinPhoto)
+      : createFreshDailyCheckinPhoto();
 
     return {
       profile: {
@@ -427,6 +444,9 @@ export function loadSavedProgress(): SavedProgressData | null {
       ownedBackpacks,
       ownedVehicles,
       dailyQuests,
+      dailyStreak,
+      dailyTreasure,
+      dailyCheckinPhoto,
       playerPos,
       updatedAt: parsed.updatedAt ?? Date.now(),
     };

@@ -1,4 +1,5 @@
-import { MutableRefObject, useEffect, useMemo } from 'react';
+import { MutableRefObject, useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   AUDITORIUM_A1_HEIGHT,
@@ -7,6 +8,7 @@ import {
   WORLD_PLINTH_H,
 } from '../../data/inWorldBuildings';
 import { GamePhase } from '../../types/campus';
+import { isCampusBoxVisible } from '../../utils/campusCulling';
 import { CampusMaterialPalette, getSignMaterial } from '../../utils/materials';
 import {
   getA1CrownSignTexture,
@@ -184,9 +186,26 @@ export function AuditoriumA1Building({
   const wallH = AUDITORIUM_A1_HEIGHT; // 5.5m grand 1-story auditorium
   const topY = WORLD_PLINTH_H + wallH; // 5.74m
   const showDetailed = lod !== 'low';
+  const rootRef = useRef<THREE.Group>(null);
+
+  useFrame(() => {
+    if (!rootRef.current) return;
+    rootRef.current.visible = isCampusBoxVisible(
+      def.center[0],
+      WORLD_PLINTH_H + wallH * 0.5 + 0.8,
+      def.center[1],
+      halfW + 1.4,
+      wallH * 0.5 + 2.4,
+      halfD + 2.5,
+      def.rotationY,
+      def.id,
+      26
+    );
+  });
 
   return (
     <group
+      ref={rootRef}
       name="auditorium-a1-grand-1floor"
       position={[def.center[0], 0, def.center[1]]}
       rotation={[0, def.rotationY, 0]}

@@ -284,6 +284,35 @@ export function playSurprisePop(enabled: boolean): void {
   });
 }
 
+export function playTreasureCollectSound(
+  enabled: boolean,
+  isAllComplete = false
+): void {
+  if (!enabled) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const notes = isAllComplete
+    ? [659.25, 783.99, 987.77, 1318.51, 1567.98]
+    : [783.99, 1046.5, 1318.51];
+
+  notes.forEach((freq, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const t = now + idx * 0.055;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.06, t + 0.014);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + (isAllComplete ? 0.42 : 0.26));
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + (isAllComplete ? 0.45 : 0.28));
+  });
+}
+
 export function playJetpackEquipSound(enabled: boolean): void {
   if (!enabled) return;
   const ctx = getCtx();
@@ -384,6 +413,9 @@ interface AmbientNodes {
   breezeGain: GainNode;
   breezeFilter: BiquadFilterNode;
   breezeSource: AudioBufferSourceNode;
+  rainGain: GainNode;
+  rainFilter: BiquadFilterNode;
+  rainSource: AudioBufferSourceNode;
   musicBusFilter: BiquadFilterNode;
   musicBusGain: GainNode;
 }
@@ -395,10 +427,14 @@ let ambientState: {
   enabled: boolean;
   active: boolean;
   zone: AmbientZone;
+  rainIntensity: number;
+  isNight: boolean;
 } = {
   enabled: true,
   active: false,
   zone: 'outdoor',
+  rainIntensity: 0,
+  isNight: false,
 };
 let visibilityBound = false;
 
@@ -443,6 +479,40 @@ function createSeamlessBreezeBuffer(ctx: AudioContext): AudioBuffer {
   return buffer;
 }
 
+function createSeamlessRainBuffer(ctx: AudioContext): AudioBuffer {
+  const sampleRate = ctx.sampleRate;
+  const durationSec = 2.6;
+  const length = Math.floor(sampleRate * durationSec);
+  const buffer = ctx.createBuffer(1, length, sampleRate);
+  const data = buffer.getChannelData(0);
+
+  // Soft pink-textured patter with sparse micro-droplet impulses
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  const raw = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const white = Math.random() * 2 - 1;
+    b0 = 0.997 * b0 + white * 0.055;
+    b1 = 0.965 * b1 + white * 0.14;
+    b2 = 0.78 * b2 + white * 0.22;
+    const drop = Math.random() < 0.0045 ? (Math.random() * 2 - 1) * 0.42 : 0;
+    raw[i] = (b0 + b1 * 0.65 + b2 * 0.45 + drop) * 0.65;
+  }
+
+  const fadeSamples = Math.floor(sampleRate * 0.24);
+  for (let i = 0; i < length; i++) {
+    let sample = raw[i];
+    if (i < fadeSamples) {
+      const t = i / fadeSamples;
+      const w = 0.5 - 0.5 * Math.cos(Math.PI * t);
+      sample = raw[i] * w + raw[length - fadeSamples + i] * (1 - w);
+    }
+    data[i] = Math.max(-0.95, Math.min(0.95, sample));
+  }
+  return buffer;
+}
+
 function ensureAmbientNodes(ctx: AudioContext): AmbientNodes {
   if (ambientNodes) return ambientNodes;
 
@@ -466,6 +536,22 @@ function ensureAmbientNodes(ctx: AudioContext): AmbientNodes {
   breezeGain.connect(masterGain);
   breezeSource.start();
 
+  const rainFilter = ctx.createBiquadFilter();
+  rainFilter.type = 'lowpass';
+  rainFilter.frequency.setValueAtTime(2200, ctx.currentTime);
+  rainFilter.Q.setValueAtTime(0.55, ctx.currentTime);
+
+  const rainGain = ctx.createGain();
+  rainGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+
+  const rainSource = ctx.createBufferSource();
+  rainSource.buffer = createSeamlessRainBuffer(ctx);
+  rainSource.loop = true;
+  rainSource.connect(rainFilter);
+  rainFilter.connect(rainGain);
+  rainGain.connect(masterGain);
+  rainSource.start();
+
   const musicBusFilter = ctx.createBiquadFilter();
   musicBusFilter.type = 'lowpass';
   musicBusFilter.frequency.setValueAtTime(1150, ctx.currentTime);
@@ -481,6 +567,9 @@ function ensureAmbientNodes(ctx: AudioContext): AmbientNodes {
     breezeGain,
     breezeFilter,
     breezeSource,
+    rainGain,
+    rainFilter,
+    rainSource,
     musicBusFilter,
     musicBusGain,
   };
@@ -574,8 +663,13 @@ function runAmbientMusicalTick() {
     osc.stop(t + 1.6);
   }
 
-  // Natural campus bird chirps outdoors / around stadium trees
-  if (zone !== 'indoor' && Math.random() < (zone === 'outdoor' ? 0.44 : 0.28)) {
+  // Natural campus bird chirps outdoors in clear daytime weather
+  if (
+    zone !== 'indoor' &&
+    ambientState.rainIntensity <= 0.2 &&
+    !ambientState.isNight &&
+    Math.random() < (zone === 'outdoor' ? 0.44 : 0.28)
+  ) {
     scheduleBirdChirp(ctx, ambientNodes.masterGain, now + 0.35 + Math.random() * 0.8);
   }
 }
@@ -605,15 +699,34 @@ function syncAmbientEngine() {
   const nodes = ensureAmbientNodes(ctx);
   const now = ctx.currentTime;
   const zone = ambientState.zone;
+  const rainIntensity = Math.max(0, Math.min(1, ambientState.rainIntensity));
 
   const targetBreezeFreq =
-    zone === 'indoor' ? 175 : zone === 'stadium' ? 470 : 395;
+    zone === 'indoor'
+      ? 175
+      : zone === 'stadium'
+      ? 470 + rainIntensity * 120
+      : 395 + rainIntensity * 110;
   const targetBreezeGain =
-    zone === 'indoor' ? 0.009 : zone === 'stadium' ? 0.026 : 0.021;
+    zone === 'indoor'
+      ? 0.009
+      : (zone === 'stadium' ? 0.026 : 0.021) + rainIntensity * 0.009;
   const targetMusicCutoff = zone === 'indoor' ? 780 : 1220;
+
+  // Soft real-time rain patter (muffled beneath indoor roofs)
+  const targetRainFreq =
+    zone === 'indoor' ? 540 : 1950 + rainIntensity * 950;
+  const targetRainGain =
+    rainIntensity <= 0.02
+      ? 0.0001
+      : zone === 'indoor'
+      ? 0.007 + rainIntensity * 0.01
+      : 0.02 + rainIntensity * 0.032;
 
   nodes.breezeFilter.frequency.setTargetAtTime(targetBreezeFreq, now, 0.45);
   nodes.breezeGain.gain.setTargetAtTime(targetBreezeGain, now, 0.45);
+  nodes.rainFilter.frequency.setTargetAtTime(targetRainFreq, now, 0.35);
+  nodes.rainGain.gain.setTargetAtTime(targetRainGain, now, 0.35);
   nodes.musicBusFilter.frequency.setTargetAtTime(targetMusicCutoff, now, 0.45);
 
   nodes.masterGain.gain.cancelScheduledValues(now);
@@ -643,9 +756,16 @@ export function resumeAudioOnGesture(enabled: boolean): void {
 export function updateAmbientAudio(
   enabled: boolean,
   active: boolean,
-  zone: AmbientZone
+  zone: AmbientZone,
+  weatherAudio?: { rainIntensity?: number; isNight?: boolean }
 ): void {
-  ambientState = { enabled, active, zone };
+  ambientState = {
+    enabled,
+    active,
+    zone,
+    rainIntensity: weatherAudio?.rainIntensity ?? 0,
+    isNight: Boolean(weatherAudio?.isNight),
+  };
 
   if (!visibilityBound && typeof document !== 'undefined') {
     visibilityBound = true;

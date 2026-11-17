@@ -1,4 +1,5 @@
-import { MutableRefObject, useEffect, useMemo } from 'react';
+import { MutableRefObject, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   getBuildingLayout,
@@ -7,6 +8,7 @@ import {
   WORLD_PLINTH_H,
 } from '../../data/inWorldBuildings';
 import { GamePhase, WalkableBuildingDef } from '../../types/campus';
+import { isCampusBoxVisible } from '../../utils/campusCulling';
 import { CampusMaterialPalette, getSignMaterial } from '../../utils/materials';
 import {
   getChalkboardTexture,
@@ -105,6 +107,8 @@ const SHARED_GRANITE_DARK = new THREE.MeshStandardMaterial({
   color: '#1e2530',
   roughness: 0.72,
 });
+const BUILDING_UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
+const _bldDummy = new THREE.Object3D();
 
 function PitchedHippedRoof({
   width,
@@ -284,9 +288,178 @@ export function WalkableCampusBuilding({
 
   const showDetailed = lod !== 'low';
   const showFurniture = isNear30m;
+  const rootRef = useRef<THREE.Group>(null);
+  const stairInstRef = useRef<THREE.InstancedMesh>(null);
+  const colInstRef = useRef<THREE.InstancedMesh>(null);
+  const winPaneInstRef = useRef<THREE.InstancedMesh>(null);
+  const winFrameInstRef = useRef<THREE.InstancedMesh>(null);
+  const pergolaFinInstRef = useRef<THREE.InstancedMesh>(null);
+
+  useFrame(() => {
+    if (!rootRef.current) return;
+    rootRef.current.visible = isCampusBoxVisible(
+      def.center[0],
+      WORLD_PLINTH_H + totalHeight * 0.5,
+      def.center[1],
+      halfW + 1.2,
+      totalHeight * 0.5 + 2.5,
+      halfD + 1.4,
+      def.rotationY,
+      def.id,
+      24
+    );
+  });
+
+  const stairStepCount = hasStairs ? (def.floors - 1) * 16 : 0;
+  const windowWingCount = useMemo(() => {
+    let n = 0;
+    for (let i = 0; i < rooms.length; i++) {
+      const r = rooms[i];
+      if (Math.max(0.1, r.doorMinX - r.minX) > 0.75) n++;
+      if (Math.max(0.1, r.maxX - r.doorMaxX) > 0.75) n++;
+    }
+    return n * def.floors;
+  }, [def.floors, rooms]);
+
+  useLayoutEffect(() => {
+    if (stairInstRef.current && stairStepCount > 0) {
+      const spanZ = Math.max(1.2, corridorZMin - stairTurnZ);
+      const laneW = stairW * 0.44;
+      const stepD = spanZ / 7.5;
+      let idx = 0;
+      for (let fIdx = 0; fIdx < def.floors - 1; fIdx++) {
+        const yFloor = WORLD_PLINTH_H + fIdx * WORLD_FLOOR_H;
+        for (let sIdx = 0; sIdx < 8; sIdx++) {
+          const t = (sIdx + 0.5) / 8;
+          const stepZ1 = corridorZMin - t * spanZ;
+          const stepY1 = yFloor + t * (WORLD_FLOOR_H / 2) - 0.09;
+          const stepZ2 = stairTurnZ + t * spanZ;
+          const stepY2 = yFloor + WORLD_FLOOR_H / 2 + t * (WORLD_FLOOR_H / 2) - 0.09;
+
+          _bldDummy.position.set(stairMinX + stairW * 0.25, stepY1, stepZ1);
+          _bldDummy.rotation.set(0, 0, 0);
+          _bldDummy.scale.set(laneW, 0.18, stepD);
+          _bldDummy.updateMatrix();
+          stairInstRef.current.setMatrixAt(idx++, _bldDummy.matrix);
+
+          _bldDummy.position.set(stairMaxX - stairW * 0.25, stepY2, stepZ2);
+          _bldDummy.scale.set(laneW, 0.18, stepD);
+          _bldDummy.updateMatrix();
+          stairInstRef.current.setMatrixAt(idx++, _bldDummy.matrix);
+        }
+      }
+      stairInstRef.current.instanceMatrix.needsUpdate = true;
+      stairInstRef.current.computeBoundingBox();
+      stairInstRef.current.computeBoundingSphere();
+    }
+
+    if (colInstRef.current && colXs.length > 0) {
+      for (let i = 0; i < colXs.length; i++) {
+        const cx = colXs[i];
+        const truncateForSkybridge = isInsideSkybridgeBalconyGap(def.id, cx, 0.35);
+        const colH = truncateForSkybridge ? WORLD_FLOOR_H : totalHeight;
+        _bldDummy.position.set(cx, WORLD_PLINTH_H + colH / 2, halfD - 0.15);
+        _bldDummy.rotation.set(0, 0, 0);
+        _bldDummy.scale.set(0.32, colH, 0.3);
+        _bldDummy.updateMatrix();
+        colInstRef.current.setMatrixAt(i, _bldDummy.matrix);
+      }
+      colInstRef.current.instanceMatrix.needsUpdate = true;
+      colInstRef.current.computeBoundingBox();
+      colInstRef.current.computeBoundingSphere();
+    }
+
+    if (showDetailed && winPaneInstRef.current && winFrameInstRef.current && windowWingCount > 0) {
+      const wallH = WORLD_FLOOR_H - 0.16;
+      const paneH = wallH - 1.92;
+      let pIdx = 0;
+      let fIdxCount = 0;
+      for (let fIdx = 0; fIdx < def.floors; fIdx++) {
+        const yFloor = WORLD_PLINTH_H + fIdx * WORLD_FLOOR_H;
+        const winY = yFloor + 1.72;
+        for (let rIdx = 0; rIdx < rooms.length; rIdx++) {
+          const r = rooms[rIdx];
+          const leftSegW = Math.max(0.1, r.doorMinX - r.minX);
+          const rightSegW = Math.max(0.1, r.maxX - r.doorMaxX);
+          if (leftSegW > 0.75) {
+            const wx = r.minX + leftSegW / 2;
+            _bldDummy.position.set(wx, winY, corridorZMin);
+            _bldDummy.rotation.set(0, 0, 0);
+            _bldDummy.scale.set(leftSegW - 0.32, paneH, 0.05);
+            _bldDummy.updateMatrix();
+            winPaneInstRef.current.setMatrixAt(pIdx++, _bldDummy.matrix);
+
+            _bldDummy.position.set(wx, winY + paneH / 2, corridorZMin);
+            _bldDummy.scale.set(leftSegW - 0.24, 0.08, 0.12);
+            _bldDummy.updateMatrix();
+            winFrameInstRef.current.setMatrixAt(fIdxCount++, _bldDummy.matrix);
+
+            _bldDummy.position.set(wx, winY - paneH / 2, corridorZMin);
+            _bldDummy.scale.set(leftSegW - 0.24, 0.08, 0.12);
+            _bldDummy.updateMatrix();
+            winFrameInstRef.current.setMatrixAt(fIdxCount++, _bldDummy.matrix);
+          }
+          if (rightSegW > 0.75) {
+            const wx = r.maxX - rightSegW / 2;
+            _bldDummy.position.set(wx, winY, corridorZMin);
+            _bldDummy.rotation.set(0, 0, 0);
+            _bldDummy.scale.set(rightSegW - 0.32, paneH, 0.05);
+            _bldDummy.updateMatrix();
+            winPaneInstRef.current.setMatrixAt(pIdx++, _bldDummy.matrix);
+
+            _bldDummy.position.set(wx, winY + paneH / 2, corridorZMin);
+            _bldDummy.scale.set(rightSegW - 0.24, 0.08, 0.12);
+            _bldDummy.updateMatrix();
+            winFrameInstRef.current.setMatrixAt(fIdxCount++, _bldDummy.matrix);
+
+            _bldDummy.position.set(wx, winY - paneH / 2, corridorZMin);
+            _bldDummy.scale.set(rightSegW - 0.24, 0.08, 0.12);
+            _bldDummy.updateMatrix();
+            winFrameInstRef.current.setMatrixAt(fIdxCount++, _bldDummy.matrix);
+          }
+        }
+      }
+      winPaneInstRef.current.instanceMatrix.needsUpdate = true;
+      winFrameInstRef.current.instanceMatrix.needsUpdate = true;
+      winPaneInstRef.current.computeBoundingBox();
+      winPaneInstRef.current.computeBoundingSphere();
+      winFrameInstRef.current.computeBoundingBox();
+      winFrameInstRef.current.computeBoundingSphere();
+    }
+
+    if (showDetailed && def.roofType === 'flat_pergola' && pergolaFinInstRef.current && colXs.length > 0) {
+      for (let i = 0; i < colXs.length; i++) {
+        _bldDummy.position.set(colXs[i], 0.65, halfD - 0.92);
+        _bldDummy.rotation.set(0, 0, 0);
+        _bldDummy.scale.set(0.16, 0.62, 1.65);
+        _bldDummy.updateMatrix();
+        pergolaFinInstRef.current.setMatrixAt(i, _bldDummy.matrix);
+      }
+      pergolaFinInstRef.current.instanceMatrix.needsUpdate = true;
+      pergolaFinInstRef.current.computeBoundingBox();
+      pergolaFinInstRef.current.computeBoundingSphere();
+    }
+  }, [
+    colXs,
+    corridorZMin,
+    def.floors,
+    def.id,
+    def.roofType,
+    halfD,
+    rooms,
+    showDetailed,
+    stairMaxX,
+    stairMinX,
+    stairStepCount,
+    stairTurnZ,
+    stairW,
+    totalHeight,
+    windowWingCount,
+  ]);
 
   return (
     <group
+      ref={rootRef}
       name={`walkable-${def.id}`}
       position={[def.center[0], 0, def.center[1]]}
       rotation={[0, def.rotationY, 0]}
@@ -516,7 +689,7 @@ export function WalkableCampusBuilding({
                     </mesh>
                   )}
 
-                  {/* Left wall wing beside open doorway: lower knee wall + top lintel + window frame */}
+                  {/* Left wall wing beside open doorway: lower knee wall + top lintel */}
                   <mesh position={[r.minX + leftSegW / 2, 0.48, corridorZMin]} material={wallMat}>
                     <boxGeometry args={[leftSegW, 0.96, 0.14]} />
                   </mesh>
@@ -526,19 +699,6 @@ export function WalkableCampusBuilding({
                   >
                     <boxGeometry args={[leftSegW, 0.96, 0.14]} />
                   </mesh>
-                  {showDetailed && leftSegW > 0.75 && (
-                    <group position={[r.minX + leftSegW / 2, 1.72, corridorZMin]}>
-                      <mesh material={SHARED_WINDOW_PANE}>
-                        <boxGeometry args={[leftSegW - 0.32, wallH - 1.92, 0.05]} />
-                      </mesh>
-                      <mesh position={[0, (wallH - 1.92) / 2, 0]} material={winFrameMat}>
-                        <boxGeometry args={[leftSegW - 0.24, 0.08, 0.12]} />
-                      </mesh>
-                      <mesh position={[0, -(wallH - 1.92) / 2, 0]} material={winFrameMat}>
-                        <boxGeometry args={[leftSegW - 0.24, 0.08, 0.12]} />
-                      </mesh>
-                    </group>
-                  )}
 
                   {/* Right wall wing beside open doorway */}
                   <mesh position={[r.maxX - rightSegW / 2, 0.48, corridorZMin]} material={wallMat}>
@@ -550,19 +710,6 @@ export function WalkableCampusBuilding({
                   >
                     <boxGeometry args={[rightSegW, 0.96, 0.14]} />
                   </mesh>
-                  {showDetailed && rightSegW > 0.75 && (
-                    <group position={[r.maxX - rightSegW / 2, 1.72, corridorZMin]}>
-                      <mesh material={SHARED_WINDOW_PANE}>
-                        <boxGeometry args={[rightSegW - 0.32, wallH - 1.92, 0.05]} />
-                      </mesh>
-                      <mesh position={[0, (wallH - 1.92) / 2, 0]} material={winFrameMat}>
-                        <boxGeometry args={[rightSegW - 0.24, 0.08, 0.12]} />
-                      </mesh>
-                      <mesh position={[0, -(wallH - 1.92) / 2, 0]} material={winFrameMat}>
-                        <boxGeometry args={[rightSegW - 0.24, 0.08, 0.12]} />
-                      </mesh>
-                    </group>
-                  )}
 
                   {/* Open Doorway Header + Office Door Plaque + Swung-Open Door Leaves */}
                   <mesh position={[r.centerX, 2.48 + (wallH - 2.48) / 2, corridorZMin]} material={wallMat}>
@@ -755,55 +902,21 @@ export function WalkableCampusBuilding({
                   <boxGeometry args={[0.06, 0.92, 0.06]} />
                 </mesh>
 
-                {/* Flight 1 & Flight 2 Steps leading to Next Floor (if not top floor) */}
+                {/* Mid-landing at back (-Z) leading to Next Floor */}
                 {fIdx < def.floors - 1 && (
-                  <group>
-                    {/* Mid-landing at back (-Z) */}
-                    <mesh
-                      position={[
-                        stairMidX,
-                        WORLD_FLOOR_H / 2 - 0.08,
-                        (-halfD + stairTurnZ) / 2 + 0.1,
-                      ]}
-                      material={SHARED_TILE_FLOOR}
-                      receiveShadow={castShad}
-                    >
-                      <boxGeometry
-                        args={[stairW - 0.18, 0.16, Math.max(1.1, stairTurnZ - -halfD)]}
-                      />
-                    </mesh>
-
-                    {/* 8 Steps on Flight 1 (Left lane going -Z) + 8 Steps on Flight 2 (Right lane going +Z) */}
-                    {Array.from({ length: 8 }).map((_, sIdx) => {
-                      const t = (sIdx + 0.5) / 8;
-                      const spanZ = Math.max(1.2, corridorZMin - stairTurnZ);
-                      const stepZ1 = corridorZMin - t * spanZ;
-                      const stepY1 = t * (WORLD_FLOOR_H / 2) - 0.09;
-                      const stepZ2 = stairTurnZ + t * spanZ;
-                      const stepY2 = WORLD_FLOOR_H / 2 + t * (WORLD_FLOOR_H / 2) - 0.09;
-                      const laneW = stairW * 0.44;
-                      const stepD = spanZ / 7.5;
-
-                      return (
-                        <group key={`step-${sIdx}`}>
-                          <mesh
-                            position={[stairMinX + stairW * 0.25, stepY1, stepZ1]}
-                            material={mats.concretePlinth}
-                            receiveShadow={castShad}
-                          >
-                            <boxGeometry args={[laneW, 0.18, stepD]} />
-                          </mesh>
-                          <mesh
-                            position={[stairMaxX - stairW * 0.25, stepY2, stepZ2]}
-                            material={mats.concretePlinth}
-                            receiveShadow={castShad}
-                          >
-                            <boxGeometry args={[laneW, 0.18, stepD]} />
-                          </mesh>
-                        </group>
-                      );
-                    })}
-                  </group>
+                  <mesh
+                    position={[
+                      stairMidX,
+                      WORLD_FLOOR_H / 2 - 0.08,
+                      (-halfD + stairTurnZ) / 2 + 0.1,
+                    ]}
+                    material={SHARED_TILE_FLOOR}
+                    receiveShadow={castShad}
+                  >
+                    <boxGeometry
+                      args={[stairW - 0.18, 0.16, Math.max(1.1, stairTurnZ - -halfD)]}
+                    />
+                  </mesh>
                 )}
               </group>
             )}
@@ -811,26 +924,44 @@ export function WalkableCampusBuilding({
         );
       })}
 
+      {/* Batched Staircase Steps & Corridor Windows (InstancedMesh) */}
+      {stairStepCount > 0 && (
+        <instancedMesh
+          ref={stairInstRef}
+          args={[BUILDING_UNIT_BOX, mats.concretePlinth, stairStepCount]}
+          receiveShadow={castShad}
+        />
+      )}
+      {showDetailed && windowWingCount > 0 && (
+        <>
+          <instancedMesh
+            ref={winPaneInstRef}
+            args={[BUILDING_UNIT_BOX, SHARED_WINDOW_PANE, windowWingCount]}
+          />
+          <instancedMesh
+            ref={winFrameInstRef}
+            args={[BUILDING_UNIT_BOX, winFrameMat, windowWingCount * 2]}
+          />
+        </>
+      )}
+
       {/* Batched Academic Classrooms & Administrative Offices Furniture (< 30m LOD) */}
       {showFurniture && <AcademicClassroomsInterior def={def} castShad={castShad} />}
       {showFurniture && <AdminOfficesInterior def={def} castShad={castShad} />}
       {showFurniture && <TieredLectureHallInterior def={def} castShad={castShad} />}
 
-      {/* 3. Continuous Vertical Colonnade Pillars along Open Front Corridor (truncated at Floor 1 if inside Floor 2 skybridge mouth) */}
-      {colXs.map((cx, cIdx) => {
-        const truncateForSkybridge = isInsideSkybridgeBalconyGap(def.id, cx, 0.35);
-        const colH = truncateForSkybridge ? WORLD_FLOOR_H : totalHeight;
-        return (
-          <mesh
-            key={`p-${cIdx}`}
-            position={[cx, WORLD_PLINTH_H + colH / 2, halfD - 0.15]}
-            material={def.style === 'gdqp_gold' ? mats.stuccoGold : mats.stuccoWhite}
-            castShadow={castShad}
-          >
-            <boxGeometry args={[0.32, colH, 0.3]} />
-          </mesh>
-        );
-      })}
+      {/* 3. Continuous Vertical Colonnade Pillars along Open Front Corridor (InstancedMesh) */}
+      {colXs.length > 0 && (
+        <instancedMesh
+          ref={colInstRef}
+          args={[
+            BUILDING_UNIT_BOX,
+            def.style === 'gdqp_gold' ? mats.stuccoGold : mats.stuccoWhite,
+            colXs.length,
+          ]}
+          castShadow={castShad}
+        />
+      )}
 
       {/* 4. Top Ceiling Slab */}
       <mesh
@@ -1188,16 +1319,16 @@ export function WalkableCampusBuilding({
           >
             <boxGeometry args={[def.width + 0.1, 0.16, 0.16]} />
           </mesh>
-          {showDetailed &&
-            colXs.map((cx, idx) => (
-              <mesh
-                key={`perg-${idx}`}
-                position={[cx, 0.65, halfD - 0.92]}
-                material={def.id === 'bld-b5' ? mats.stuccoWhite : mats.metalDark}
-              >
-                <boxGeometry args={[0.16, 0.62, 1.65]} />
-              </mesh>
-            ))}
+          {showDetailed && colXs.length > 0 && (
+            <instancedMesh
+              ref={pergolaFinInstRef}
+              args={[
+                BUILDING_UNIT_BOX,
+                def.id === 'bld-b5' ? mats.stuccoWhite : mats.metalDark,
+                colXs.length,
+              ]}
+            />
+          )}
           {/* Outer corner architectural side-stair framing fins on B5 */}
           {def.id === 'bld-b5' &&
             showDetailed &&

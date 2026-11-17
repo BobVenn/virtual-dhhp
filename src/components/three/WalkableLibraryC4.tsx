@@ -14,6 +14,7 @@ import {
   WORLD_PLINTH_H,
 } from '../../data/inWorldBuildings';
 import { GamePhase } from '../../types/campus';
+import { isCampusSphereVisible } from '../../utils/campusCulling';
 import { CampusMaterialPalette, getSignMaterial } from '../../utils/materials';
 import { getSignTexture } from '../../utils/textures';
 import { DetailLevel, useNearBuilding } from './BuildingLOD';
@@ -337,12 +338,15 @@ function LibraryFurnishedInterior({
 
     shelfBacksRef.current.instanceMatrix.needsUpdate = true;
     shelfBoardsRef.current.instanceMatrix.needsUpdate = true;
+    shelfBacksRef.current.computeBoundingBox();
     shelfBacksRef.current.computeBoundingSphere();
+    shelfBoardsRef.current.computeBoundingBox();
     shelfBoardsRef.current.computeBoundingSphere();
 
     bookRefs.forEach((bRef, idx) => {
       bRef.count = counts[idx];
       bRef.instanceMatrix.needsUpdate = true;
+      bRef.computeBoundingBox();
       bRef.computeBoundingSphere();
     });
   }, [shelfSlots]);
@@ -495,15 +499,25 @@ function LibraryFurnishedInterior({
     winChairBacksRef.current.instanceMatrix.needsUpdate = true;
     winChairStemsRef.current.instanceMatrix.needsUpdate = true;
 
+    tableTopsRef.current.computeBoundingBox();
     tableTopsRef.current.computeBoundingSphere();
+    tableLegsRef.current.computeBoundingBox();
     tableLegsRef.current.computeBoundingSphere();
+    chairSeatsRef.current.computeBoundingBox();
     chairSeatsRef.current.computeBoundingSphere();
+    chairBacksRef.current.computeBoundingBox();
     chairBacksRef.current.computeBoundingSphere();
+    lampShadesRef.current.computeBoundingBox();
     lampShadesRef.current.computeBoundingSphere();
+    lampStemsRef.current.computeBoundingBox();
     lampStemsRef.current.computeBoundingSphere();
+    winCounterSegsRef.current.computeBoundingBox();
     winCounterSegsRef.current.computeBoundingSphere();
+    winChairSeatsRef.current.computeBoundingBox();
     winChairSeatsRef.current.computeBoundingSphere();
+    winChairBacksRef.current.computeBoundingBox();
     winChairBacksRef.current.computeBoundingSphere();
+    winChairStemsRef.current.computeBoundingBox();
     winChairStemsRef.current.computeBoundingSphere();
   }, [readingTables, windowSeats]);
 
@@ -520,34 +534,28 @@ function LibraryFurnishedInterior({
         args={[UNIT_BOX, LIB_SHELF_WOOD, shelfSlots.length]}
         castShadow={castShad}
         receiveShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={shelfBoardsRef}
         args={[UNIT_BOX, LIB_SHELF_WOOD, shelfSlots.length * 6]}
         castShadow={castShad}
         receiveShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={bookRowsRef0}
         args={[UNIT_BOX, LIB_BOOK_PALETTE[0], maxBookInstances]}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={bookRowsRef1}
         args={[UNIT_BOX, LIB_BOOK_PALETTE[1], maxBookInstances]}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={bookRowsRef2}
         args={[UNIT_BOX, LIB_BOOK_PALETTE[2], maxBookInstances]}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={bookRowsRef3}
         args={[UNIT_BOX, LIB_BOOK_PALETTE[3], maxBookInstances]}
-        frustumCulled={false}
       />
 
       {/* B. BÀN ĐỌC SÁCH RỘNG Ở SẢNH GIỮA (Tầng 2 & Tầng 3) */}
@@ -556,35 +564,29 @@ function LibraryFurnishedInterior({
         args={[UNIT_BOX, LIB_READING_TOP, readingTables.length]}
         castShadow={castShad}
         receiveShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={tableLegsRef}
         args={[UNIT_BOX, LIB_LAMP_BRASS, readingTables.length * 2]}
         castShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={chairSeatsRef}
         args={[UNIT_BOX, LIB_CHAIR_FABRIC, readingTables.length * 4]}
         castShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={chairBacksRef}
         args={[UNIT_BOX, LIB_CHAIR_FABRIC, readingTables.length * 4]}
         castShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={lampStemsRef}
         args={[UNIT_CYL, LIB_LAMP_BRASS, totalLampCapacity]}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={lampShadesRef}
         args={[LAMP_SHADE_GEO, LIB_LAMP_SHADE, totalLampCapacity]}
-        frustumCulled={false}
       />
 
       {/* B2. DÃY BÀN BAR GỖ & GHẾ ĐỌC SÁCH NGẮM CẢNH SÂN TRƯỜNG SÁT VÁCH KÍNH (Tầng 2 & Tầng 3) */}
@@ -593,24 +595,20 @@ function LibraryFurnishedInterior({
         args={[UNIT_BOX, LIB_READING_TOP, windowSeats.length]}
         castShadow={castShad}
         receiveShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={winChairSeatsRef}
         args={[UNIT_BOX, LIB_LOUNGE_TEAL, windowSeats.length]}
         castShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={winChairBacksRef}
         args={[UNIT_BOX, LIB_LOUNGE_TEAL, windowSeats.length]}
         castShadow={castShad}
-        frustumCulled={false}
       />
       <instancedMesh
         ref={winChairStemsRef}
         args={[UNIT_CYL, LIB_LAMP_BRASS, windowSeats.length]}
-        frustumCulled={false}
       />
 
       {/* C. TẦNG 1: QUẦY TRỰC THỦ THƯ + NPC THỦ THƯ + 2 PHÒNG LAB + BIỂN CHỈ DẪN CẦU THANG */}
@@ -786,9 +784,15 @@ export function WalkableLibraryC4({
   const westLaneCx = (st.minX + st.midX - 0.11) / 2;
   const eastLaneCx = (st.midX + 0.11 + st.maxX) / 2;
   const rampMidZ = (st.turnZ + st.maxZ) / 2;
+  const rootRef = useRef<THREE.Group>(null);
+
+  useFrame(() => {
+    if (!rootRef.current) return;
+    rootRef.current.visible = isCampusSphereVisible(cx, 6.5, cz, R + 3.8, 24);
+  });
 
   return (
-    <group name="walkable-library-c4" position={[cx, 0, cz]}>
+    <group ref={rootRef} name="walkable-library-c4" position={[cx, 0, cz]}>
       {/* Circular Plinth & Grand Open East Entry Step Apron */}
       <mesh position={[0, WORLD_PLINTH_H / 2, 0]} material={mats.concretePlinth} receiveShadow={castShad}>
         <cylinderGeometry args={[R + 0.65, R + 0.88, WORLD_PLINTH_H, 32]} />

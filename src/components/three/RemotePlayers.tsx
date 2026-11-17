@@ -21,6 +21,7 @@ import {
   createNameplateTexture,
 } from '../../utils/canvasSprites';
 import { isMobileGpuDevice } from '../../utils/mobile';
+import { isCampusSphereVisible } from '../../utils/campusCulling';
 import { FoodDishMesh } from './FoodDishMesh';
 import {
   BackAccessoryMesh,
@@ -395,12 +396,16 @@ function RemotePlayerActor({
       rootRef.current.position.set(renderX, renderY, renderZ);
     }
 
-    // Distance LOD & Nameplate Fade
+    // Frustum + Occlusion + Distance LOD Culling
     _camPos.copy(state.camera.position);
     const camDist = Math.hypot(_camPos.x - renderX, _camPos.y - renderY, _camPos.z - renderZ);
+    const isVisible =
+      camDist <= maxCullDist &&
+      isCampusSphereVisible(renderX, renderY + 1.15, renderZ, 1.4, 16);
     if (rootRef.current) {
-      rootRef.current.visible = camDist <= maxCullDist;
+      rootRef.current.visible = isVisible;
     }
+    if (!isVisible) return;
     if (detailGroupRef.current) {
       detailGroupRef.current.visible = camDist <= 48;
     }

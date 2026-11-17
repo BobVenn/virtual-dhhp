@@ -2,8 +2,13 @@ import { MutableRefObject, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Map as MapIcon, Navigation, Users, X } from 'lucide-react';
 import * as THREE from 'three';
 import { LANDMARKS } from '../../data/campusData';
+import { CHECKIN_SPOTS } from '../../data/dailyRetention';
 import { FACULTIES } from '../../data/studentProfile';
-import { LandmarkData, RemotePlayerState } from '../../types/campus';
+import {
+  DailyTreasureSpot,
+  LandmarkData,
+  RemotePlayerState,
+} from '../../types/campus';
 
 interface CampusMinimapProps {
   playerPosRef: MutableRefObject<THREE.Vector3>;
@@ -11,6 +16,9 @@ interface CampusMinimapProps {
   visitedIds: Set<string>;
   nearbyLandmarkId: string | null;
   remotePlayers: RemotePlayerState[];
+  dailyTreasures?: DailyTreasureSpot[];
+  collectedTreasureIds?: string[];
+  nearbyCheckinSpotId?: string | null;
   onOpenReferenceMap: () => void;
   onFastTravelLandmark: (landmark: LandmarkData) => void;
   onTeleportToPlayer: (player: RemotePlayerState) => void;
@@ -31,6 +39,9 @@ export function CampusMinimap({
   visitedIds,
   nearbyLandmarkId,
   remotePlayers,
+  dailyTreasures = [],
+  collectedTreasureIds = [],
+  nearbyCheckinSpotId = null,
   onOpenReferenceMap,
   onFastTravelLandmark,
   onTeleportToPlayer,
@@ -42,6 +53,10 @@ export function CampusMinimap({
     hint: string;
   } | null>(null);
   const [friendsExpanded, setFriendsExpanded] = useState(false);
+  const collectedTreasureSet = new Set(collectedTreasureIds);
+  const remainingTreasures = dailyTreasures.filter(
+    (t) => !collectedTreasureSet.has(t.id)
+  );
 
   useEffect(() => {
     let rafId = 0;
@@ -394,6 +409,62 @@ export function CampusMinimap({
             );
           })}
 
+          {/* Scenic Check-in Spots (subtle sky camera rings) */}
+          {CHECKIN_SPOTS.map((spot) => {
+            const cx = toSvgX(spot.position[0]);
+            const cy = toSvgY(spot.position[2]);
+            const isNear = nearbyCheckinSpotId === spot.id;
+            return (
+              <g
+                key={`mp-ci-${spot.id}`}
+                transform={`translate(${cx.toFixed(1)}, ${cy.toFixed(1)})`}
+                onMouseEnter={() =>
+                  setHoveredTarget({
+                    label: `Check-in: ${spot.title}`,
+                    hint: 'Vòng chụp ảnh Postcard ĐHHP (Phím H)',
+                  })
+                }
+                onMouseLeave={() => setHoveredTarget(null)}
+              >
+                <circle
+                  r={isNear ? 4.4 : 3.2}
+                  fill="rgba(14, 165, 233, 0.28)"
+                  stroke="#38bdf8"
+                  strokeWidth={isNear ? 1.1 : 0.75}
+                />
+                <rect x={-1.5} y={-1.1} width={3} height={2.2} rx={0.4} fill="#e0f2fe" />
+              </g>
+            );
+          })}
+
+          {/* Uncollected Daily Treasures (golden amber diamond beacons) */}
+          {remainingTreasures.map((spot) => {
+            const tx = toSvgX(spot.position[0]);
+            const ty = toSvgY(spot.position[2]);
+            return (
+              <g
+                key={`mp-tr-${spot.id}`}
+                transform={`translate(${tx.toFixed(1)}, ${ty.toFixed(1)})`}
+                onMouseEnter={() =>
+                  setHoveredTarget({
+                    label: spot.label,
+                    hint: spot.zoneHint,
+                  })
+                }
+                onMouseLeave={() => setHoveredTarget(null)}
+              >
+                <title>{`${spot.label} — ${spot.zoneHint}`}</title>
+                <circle r={5.4} fill="rgba(245, 158, 11, 0.34)" />
+                <polygon
+                  points="0,-3.6 3.2,0 0,3.6 -3.2,0"
+                  fill="#fbbf24"
+                  stroke="#0f172a"
+                  strokeWidth={0.75}
+                />
+              </g>
+            );
+          })}
+
           {/* Real-time Local Player Position & Direction */}
           <g ref={playerMarkerRef} transform="translate(62, 252)">
             <circle r={5.4} fill="rgba(56, 189, 248, 0.4)" />
@@ -406,21 +477,20 @@ export function CampusMinimap({
           </g>
         </svg>
 
-        {/* Clear Legend: Local Cyan Arrow vs Yellow Player Dots */}
-        <div className="flex items-center justify-between gap-1 text-[9px] text-slate-300 mt-1 px-0.5">
+        {/* Clear Legend: Local Cyan Arrow, Yellow Player Dots, Treasures */}
+        <div className="flex items-center justify-between gap-1 text-[9px] text-slate-300 mt-1 px-0.5 tabular-nums">
           <span className="inline-flex items-center gap-1 truncate">
             <span className="w-2 h-2 rounded-full bg-sky-400 border border-white shrink-0" />
             <span className="truncate">Bạn</span>
           </span>
           <span className="inline-flex items-center gap-1 truncate">
-            <span
-              className={`w-2 h-2 rounded-full bg-yellow-400 border border-slate-900 ring-1 ring-yellow-300/70 shrink-0 ${
-                remotePlayers.length > 0 ? 'animate-pulse' : ''
-              }`}
-            />
-            <span className="truncate">Người khác ({remotePlayers.length})</span>
+            <span className="w-2 h-2 rotate-45 bg-amber-400 border border-slate-900 shrink-0" />
+            <span className="truncate">Kho báu ({remainingTreasures.length})</span>
           </span>
-          <span className="hidden md:inline text-slate-400 shrink-0">Bắc ↑</span>
+          <span className="inline-flex items-center gap-1 truncate">
+            <span className="w-2 h-2 rounded-full bg-yellow-400 border border-slate-900 shrink-0" />
+            <span className="truncate">Online ({remotePlayers.length})</span>
+          </span>
         </div>
 
         {/* Online Friends List & One-Click Teleport */}

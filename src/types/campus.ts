@@ -95,6 +95,41 @@ export interface DailyQuestProgress {
   sportDone: boolean;
 }
 
+export interface DailyStreakProgress {
+  currentStreak: number;
+  lastClaimDateKey: string | null;
+}
+
+export interface DailyTreasureSpot {
+  id: string;
+  label: string;
+  zoneHint: string;
+  position: [number, number, number];
+}
+
+export interface DailyTreasureProgress {
+  dateKey: string;
+  collectedIds: string[];
+}
+
+export type PhotoFrameStyle = 'none' | 'postcard_dhhp' | 'ky_yeu';
+
+export interface CheckinSpotDef {
+  id: string;
+  landmarkId: string;
+  title: string;
+  subtitle: string;
+  accentColor: string;
+  position: [number, number, number];
+  radius: number;
+}
+
+export interface DailyCheckinPhotoProgress {
+  dateKey: string;
+  rewardedSpotIds: string[];
+  rewardedToday: boolean;
+}
+
 export interface LeaderboardEntry {
   id: string;
   name: string;
@@ -157,6 +192,9 @@ export interface SavedProgressData {
   ownedBackpacks?: BackpackType[];
   ownedVehicles?: VehicleType[];
   dailyQuests?: DailyQuestProgress;
+  dailyStreak?: DailyStreakProgress;
+  dailyTreasure?: DailyTreasureProgress;
+  dailyCheckinPhoto?: DailyCheckinPhotoProgress;
   discoveredSecrets?: string[];
   playerPos?: [number, number, number];
   updatedAt: number;
@@ -200,6 +238,31 @@ export type CampusZoneId =
   | 'zone_b_east'
   | 'north_sports';
 
+export type WeatherMode = 'auto' | 'sunny' | 'rain' | 'night';
+
+export type WeatherCondition = 'clear' | 'cloudy' | 'drizzle' | 'rain' | 'storm';
+
+export interface CampusWeatherSnapshot {
+  condition: WeatherCondition;
+  isDay: boolean;
+  temperatureC: number;
+  precipitationMm: number;
+  cloudCoverPct: number;
+  windSpeedKmh: number;
+  wmoCode: number;
+  labelVi: string;
+  fetchedAt: number;
+  source: 'live' | 'cache' | 'fallback' | 'manual';
+}
+
+export interface ResolvedCampusWeather extends CampusWeatherSnapshot {
+  mode: WeatherMode;
+  isRaining: boolean;
+  rainIntensity: number;
+  overcastFactor: number;
+  localTimeLabel: string;
+}
+
 export interface GameSettings {
   quality: QualityPreset;
   sensitivity: number;
@@ -209,6 +272,7 @@ export interface GameSettings {
   soundEnabled: boolean;
   showControls: boolean;
   touchControlsMode: TouchControlsMode;
+  weatherMode?: WeatherMode;
 }
 
 export interface AABBCollider {

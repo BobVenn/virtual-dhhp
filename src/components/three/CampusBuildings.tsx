@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LANDMARKS } from '../../data/campusData';
 import { GamePhase, QualityPreset } from '../../types/campus';
+import { isCampusSphereVisible } from '../../utils/campusCulling';
 import { NorthSportsZone } from './zones/NorthSportsZone';
 import { SouthGatesZone } from './zones/SouthGatesZone';
 import { ZoneBEast } from './zones/ZoneBEast';
@@ -32,6 +33,7 @@ function InteractionBeaconsLayer({
   nearbyLandmarkId: string | null;
   visitedIds: Set<string>;
 }) {
+  const groupRefs = useRef<(THREE.Group | null)[]>([]);
   const ringRefs = useRef<(THREE.Mesh | null)[]>([]);
   const diamondRefs = useRef<(THREE.Mesh | null)[]>([]);
 
@@ -42,10 +44,19 @@ function InteractionBeaconsLayer({
 
     for (let i = 0; i < items.length; i++) {
       const lm = items[i];
+      const isNearby = nearbyLandmarkId === lm.id;
+      const grp = groupRefs.current[i];
+      const visible =
+        isNearby ||
+        isCampusSphereVisible(lm.position[0], 1.4, lm.position[2], 1.8, 16);
+      if (grp) {
+        grp.visible = visible;
+      }
+      if (!visible) continue;
+
       const dx = lm.position[0] - px;
       const dz = lm.position[2] - pz;
       const distSq = dx * dx + dz * dz;
-      const isNearby = nearbyLandmarkId === lm.id;
 
       const ring = ringRefs.current[i];
       if (ring && isNearby) {
@@ -73,6 +84,9 @@ function InteractionBeaconsLayer({
         return (
           <group
             key={landmark.id}
+            ref={(el) => {
+              groupRefs.current[i] = el;
+            }}
             position={[landmark.position[0], 0, landmark.position[2]]}
           >
             <mesh

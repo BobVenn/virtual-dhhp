@@ -6,8 +6,13 @@ import {
   LANDMARKS,
   REFERENCE_MAP_URL,
 } from '../../data/campusData';
+import { CHECKIN_SPOTS } from '../../data/dailyRetention';
 import { FACULTIES } from '../../data/studentProfile';
-import { LandmarkData, RemotePlayerState } from '../../types/campus';
+import {
+  DailyTreasureSpot,
+  LandmarkData,
+  RemotePlayerState,
+} from '../../types/campus';
 
 interface ReferenceMapModalProps {
   isInGame?: boolean;
@@ -15,6 +20,8 @@ interface ReferenceMapModalProps {
   playerYawRef?: MutableRefObject<number>;
   visitedIds?: Set<string>;
   remotePlayers?: RemotePlayerState[];
+  dailyTreasures?: DailyTreasureSpot[];
+  collectedTreasureIds?: string[];
   onFastTravelLandmark?: (landmark: LandmarkData) => void;
   onTeleportToPlayer?: (player: RemotePlayerState) => void;
   onClose: () => void;
@@ -34,10 +41,16 @@ export function ReferenceMapModal({
   playerYawRef,
   visitedIds,
   remotePlayers = [],
+  dailyTreasures = [],
+  collectedTreasureIds = [],
   onFastTravelLandmark,
   onTeleportToPlayer,
   onClose,
 }: ReferenceMapModalProps) {
+  const collectedTreasureSet = new Set(collectedTreasureIds);
+  const remainingTreasures = dailyTreasures.filter(
+    (t) => !collectedTreasureSet.has(t.id)
+  );
   const [mapType, setMapType] = useState<'live' | 'blueprint' | 'aerial'>(
     isInGame ? 'live' : 'blueprint'
   );
@@ -364,6 +377,52 @@ export function ReferenceMapModal({
                   );
                 })}
 
+                {/* Scenic Check-in Spots */}
+                {CHECKIN_SPOTS.map((spot) => {
+                  const cx = toSvgX(spot.position[0]);
+                  const cy = toSvgY(spot.position[2]);
+                  return (
+                    <g
+                      key={`ref-ci-${spot.id}`}
+                      transform={`translate(${cx.toFixed(1)}, ${cy.toFixed(1)})`}
+                      onMouseEnter={() => setHoveredName(`Góc Check-in: ${spot.title}`)}
+                      onMouseLeave={() => setHoveredName(null)}
+                    >
+                      <circle
+                        r={3.8}
+                        fill="rgba(14, 165, 233, 0.25)"
+                        stroke="#38bdf8"
+                        strokeWidth={0.9}
+                      />
+                      <rect x={-1.6} y={-1.1} width={3.2} height={2.2} rx={0.4} fill="#e0f2fe" />
+                    </g>
+                  );
+                })}
+
+                {/* Uncollected Daily Treasures */}
+                {remainingTreasures.map((spot) => {
+                  const tx = toSvgX(spot.position[0]);
+                  const ty = toSvgY(spot.position[2]);
+                  return (
+                    <g
+                      key={`ref-tr-${spot.id}`}
+                      transform={`translate(${tx.toFixed(1)}, ${ty.toFixed(1)})`}
+                      onMouseEnter={() =>
+                        setHoveredName(`${spot.label} (${spot.zoneHint})`)
+                      }
+                      onMouseLeave={() => setHoveredName(null)}
+                    >
+                      <circle r={5.4} fill="rgba(245, 158, 11, 0.34)" />
+                      <polygon
+                        points="0,-3.8 3.4,0 0,3.8 -3.4,0"
+                        fill="#fbbf24"
+                        stroke="#0f172a"
+                        strokeWidth={0.8}
+                      />
+                    </g>
+                  );
+                })}
+
                 {/* Local Player Position Arrow */}
                 {playerPosRef && (
                   <g ref={playerMarkerRef} transform="translate(62, 252)">
@@ -389,6 +448,18 @@ export function ReferenceMapModal({
                   <span className="w-3 h-3 rounded-full bg-yellow-400 border-2 border-white shadow-[0_0_8px_rgba(250,204,21,0.9)] shrink-0" />
                   <span>
                     <strong className="text-yellow-300">Chấm vàng:</strong> Vị trí người chơi khác
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-slate-200">
+                  <span className="w-3 h-3 rotate-45 bg-amber-400 border border-slate-950 shrink-0" />
+                  <span>
+                    <strong className="text-amber-300">Kim cương vàng:</strong> Kho báu hôm nay ({remainingTreasures.length} còn lại)
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-slate-200">
+                  <span className="w-3 h-3 rounded-full bg-sky-400/30 border-2 border-sky-400 shrink-0" />
+                  <span>
+                    <strong className="text-sky-300">Vòng xanh dương:</strong> Góc Check-in Postcard
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-slate-200">
