@@ -46,6 +46,7 @@ import {
 } from '../../utils/canvasSprites';
 import { FoodDishMesh } from './FoodDishMesh';
 import { BackAccessoryMesh, GroundVehicleMesh, HeadAccessoryMesh } from './PlayerWearables';
+import { VoiceSpeakingIndicator3D } from './VoiceSpeakingIndicator3D';
 import { getContactShadowTexture } from '../../utils/textures';
 
 interface StudentCharacterProps {
@@ -55,6 +56,7 @@ interface StudentCharacterProps {
   gender: GenderType;
   localChatBubble?: string | null;
   localEmote?: EmoteType | null;
+  localSpeaking?: boolean;
   startPreviewFocus: boolean;
   isFlying: boolean;
   seatedInteractable: WorldInteractable | null;
@@ -115,6 +117,7 @@ export function StudentCharacter({
   gender,
   localChatBubble,
   localEmote,
+  localSpeaking = false,
   startPreviewFocus,
   isFlying,
   seatedInteractable,
@@ -1329,6 +1332,13 @@ export function StudentCharacter({
           />
         </sprite>
       )}
+
+      {/* Local Player Pulsing Voice Speaking Aura & Badge */}
+      <VoiceSpeakingIndicator3D
+        isSpeaking={localSpeaking}
+        showNameplateGlow={false}
+        badgeY={localChatTexture ? 3.16 : localEmoteTexture ? 2.74 : 2.34}
+      />
 
       {/* Ground Ride (Skateboard / Bike) — visibility toggled in useFrame with 0 React re-renders */}
       <group ref={vehicleGroupRef} visible={false}>

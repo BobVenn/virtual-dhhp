@@ -3617,6 +3617,7 @@ export default function App() {
         insideBuilding={interiorLocation.buildingId !== null}
         karaokeState={karaokeState}
         speakingPeerIds={playerVoice.speakingPeerIds}
+        localSpeaking={playerVoice.localSpeaking}
       />
 
       {gamePhase === 'start' && (
@@ -3849,14 +3850,9 @@ export default function App() {
           voiceMicEnabled={playerVoice.micEnabled}
           voiceIsMuted={playerVoice.isMuted}
           voiceIsDeafened={playerVoice.isDeafened}
-          voiceGainBoost={playerVoice.voiceGainBoost}
-          voiceClearVocalMode={playerVoice.clearVocalMode}
-          voiceNoiseSuppression={playerVoice.noiseSuppressionEnabled}
-          voiceAudioNormalization={playerVoice.audioNormalizationEnabled}
-          voicePushToTalkMode={playerVoice.pushToTalkMode}
-          voicePttHolding={playerVoice.pttHolding}
           voiceLocalSpeaking={playerVoice.localSpeaking}
           voicePeers={playerVoice.peers}
+          voiceSpeakingPeerIds={playerVoice.speakingPeerIds}
           voiceMutedPeerIds={playerVoice.mutedPeerIds}
           voiceErrorMessage={playerVoice.errorMessage}
           voiceAudioUnlockNeeded={playerVoice.audioUnlockNeeded}
@@ -3880,29 +3876,6 @@ export default function App() {
             playUiClick(settings.soundEnabled);
             playerVoice.toggleDeafen();
           }}
-          onSetVoiceGainBoost={(boost) => {
-            playUiClick(settings.soundEnabled);
-            playerVoice.setVoiceGainBoost(boost);
-          }}
-          onSetVoiceClearVocalMode={(clear) => {
-            playUiClick(settings.soundEnabled);
-            playerVoice.setClearVocalMode(clear);
-          }}
-          onSetVoiceNoiseSuppression={(nextEnabled) => {
-            playUiClick(settings.soundEnabled);
-            playerVoice.setNoiseSuppressionEnabled(nextEnabled);
-          }}
-          onSetVoiceAudioNormalization={(nextEnabled) => {
-            playUiClick(settings.soundEnabled);
-            playerVoice.setAudioNormalizationEnabled(nextEnabled);
-          }}
-          onSetVoicePushToTalkMode={(ptt) => {
-            playUiClick(settings.soundEnabled);
-            playerVoice.setPushToTalkMode(ptt);
-          }}
-          onSetVoicePushToTalkPressed={(pressed) => {
-            playerVoice.setPushToTalkPressed(pressed);
-          }}
           onToggleMuteVoicePeer={(peerId) => {
             playUiClick(settings.soundEnabled);
             playerVoice.toggleMutePeer(peerId);
@@ -3920,6 +3893,8 @@ export default function App() {
           localSessionId={sessionIdRef.current}
           focusTrigger={chatFocusTrigger}
           activeNearbyBubble={localChatBubble}
+          speakingPeerIds={playerVoice.speakingPeerIds}
+          localSpeaking={playerVoice.localSpeaking}
           onSendMessage={handleSendCommunityChat}
         />
       )}

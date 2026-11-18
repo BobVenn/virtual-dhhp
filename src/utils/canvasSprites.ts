@@ -284,6 +284,40 @@ export function createEmoteBubbleTexture(
   return tex;
 }
 
+let speakingNameplateGlowCache: THREE.CanvasTexture | null = null;
+
+export function createSpeakingNameplateGlowTexture(): THREE.CanvasTexture {
+  if (speakingNameplateGlowCache) return speakingNameplateGlowCache;
+
+  const width = 1024;
+  const height = 256;
+  const [canvas, ctx, runScaled] = createCpuCanvas(width, height, 0.5);
+
+  runScaled(() => {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, width, height);
+
+    const cx = width / 2;
+    const cy = height / 2;
+    const grad = ctx.createRadialGradient(cx, cy, 48, cx, cy, width * 0.48);
+    grad.addColorStop(0, 'rgba(52, 211, 153, 0.65)');
+    grad.addColorStop(0.55, 'rgba(16, 185, 129, 0.32)');
+    grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+
+    ctx.save();
+    ctx.scale(1, 0.42);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy / 0.42, width * 0.48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  const tex = finalizeSpriteTexture(canvas);
+  speakingNameplateGlowCache = tex;
+  return tex;
+}
+
 export function createSpeakingBadgeTexture(): THREE.CanvasTexture {
   if (speakingBadgeTextureCache) return speakingBadgeTextureCache;
 

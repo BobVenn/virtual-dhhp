@@ -111,6 +111,7 @@ interface CampusSceneProps {
   insideBuilding: boolean;
   karaokeState: StadiumKaraokeState;
   speakingPeerIds?: Set<string>;
+  localSpeaking?: boolean;
 }
 
 function isWebGLApiAvailable(): boolean {
@@ -466,6 +467,7 @@ export function CampusScene({
   insideBuilding,
   karaokeState,
   speakingPeerIds,
+  localSpeaking = false,
 }: CampusSceneProps) {
   const isSprintingRef = useMemo(() => ({ current: false }), []);
   const moveIntentRef = useRef({ moving: false, isBackwardOnly: false });
@@ -685,6 +687,7 @@ export function CampusScene({
             gender={gender}
             localChatBubble={localChatBubble}
             localEmote={localEmote}
+            localSpeaking={localSpeaking}
             startPreviewFocus={startPreviewFocus}
             isFlying={isFlying}
             seatedInteractable={seatedInteractable}

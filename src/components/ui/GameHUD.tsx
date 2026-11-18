@@ -94,6 +94,11 @@ import {
 import { CampusMinimap } from './CampusMinimap';
 import type { RewardsModalTab } from './CampusRewardsModal';
 import { QuestTracker } from './QuestTracker';
+import {
+  VoiceActiveSpeakersStrip,
+  VoiceSpeakingIndicator,
+  VoiceSpeakingNameTag,
+} from './VoiceSpeakingIndicator';
 import { WeatherBadgeHUD } from './WeatherBadgeHUD';
 
 interface GameHUDProps {
@@ -199,14 +204,9 @@ interface GameHUDProps {
   voiceMicEnabled: boolean;
   voiceIsMuted: boolean;
   voiceIsDeafened: boolean;
-  voiceGainBoost: number;
-  voiceClearVocalMode: boolean;
-  voiceNoiseSuppression: boolean;
-  voiceAudioNormalization: boolean;
-  voicePushToTalkMode: boolean;
-  voicePttHolding: boolean;
   voiceLocalSpeaking: boolean;
   voicePeers: VoicePeerInfo[];
+  voiceSpeakingPeerIds: Set<string>;
   voiceMutedPeerIds: Set<string>;
   voiceErrorMessage: string | null;
   voiceAudioUnlockNeeded: boolean;
@@ -215,12 +215,6 @@ interface GameHUDProps {
   onLeaveVoice: () => void;
   onToggleVoiceMic: () => void;
   onToggleVoiceDeafen: () => void;
-  onSetVoiceGainBoost: (boost: number) => void;
-  onSetVoiceClearVocalMode: (clear: boolean) => void;
-  onSetVoiceNoiseSuppression: (enabled: boolean) => void;
-  onSetVoiceAudioNormalization: (enabled: boolean) => void;
-  onSetVoicePushToTalkMode: (ptt: boolean) => void;
-  onSetVoicePushToTalkPressed: (pressed: boolean) => void;
   onToggleMuteVoicePeer: (peerId: string) => void;
 }
 
@@ -322,14 +316,9 @@ export function GameHUD({
   voiceMicEnabled,
   voiceIsMuted,
   voiceIsDeafened,
-  voiceGainBoost,
-  voiceClearVocalMode,
-  voiceNoiseSuppression,
-  voiceAudioNormalization,
-  voicePushToTalkMode,
-  voicePttHolding,
   voiceLocalSpeaking,
   voicePeers,
+  voiceSpeakingPeerIds,
   voiceMutedPeerIds,
   voiceErrorMessage,
   voiceAudioUnlockNeeded,
@@ -338,12 +327,6 @@ export function GameHUD({
   onLeaveVoice,
   onToggleVoiceMic,
   onToggleVoiceDeafen,
-  onSetVoiceGainBoost,
-  onSetVoiceClearVocalMode,
-  onSetVoiceNoiseSuppression,
-  onSetVoiceAudioNormalization,
-  onSetVoicePushToTalkMode,
-  onSetVoicePushToTalkPressed,
   onToggleMuteVoicePeer,
 }: GameHUDProps) {
   const [statusCompact, setStatusCompact] = useState(
@@ -1057,10 +1040,18 @@ export function GameHUD({
                     type="button"
                     onClick={onOpenProfile}
                     title="Mở Thẻ Sinh Viên, Đổi đồng phục & Huy hiệu"
-                    className="mt-1.5 w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-[10px] md:text-[11px] text-slate-200 transition-colors cursor-pointer"
+                    className={`mt-1.5 w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg border text-[10px] md:text-[11px] transition-all cursor-pointer ${
+                      voiceLocalSpeaking
+                        ? 'bg-emerald-500/20 border-emerald-400/75 text-emerald-100 shadow-[0_0_14px_rgba(52,211,153,0.45)]'
+                        : 'bg-white/8 hover:bg-white/15 border-white/10 text-slate-200'
+                    }`}
                   >
                     <span className="flex items-center gap-1.5 min-w-0 truncate">
-                      <Shirt className="w-3 h-3 text-sky-300 shrink-0" />
+                      {voiceLocalSpeaking ? (
+                        <VoiceSpeakingIndicator isSpeaking variant="bars" />
+                      ) : (
+                        <Shirt className="w-3 h-3 text-sky-300 shrink-0" />
+                      )}
                       <span className="font-semibold text-white truncate">
                         {studentProfile.name}
                       </span>
@@ -1236,75 +1227,49 @@ export function GameHUD({
             <div className="inline-flex items-center rounded-xl overflow-hidden border border-white/15 shadow-lg shrink-0">
               {voiceStatus === 'connected' ? (
                 <>
-                  {voiceMicEnabled && voicePushToTalkMode ? (
-                    <button
-                      type="button"
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        onSetVoicePushToTalkPressed(true);
-                      }}
-                      onPointerUp={() => onSetVoicePushToTalkPressed(false)}
-                      onPointerLeave={() => onSetVoicePushToTalkPressed(false)}
-                      onPointerCancel={() => onSetVoicePushToTalkPressed(false)}
-                      title="Nhấn giữ nút này (hoặc giữ phím V) để nói"
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap touch-none select-none ${
-                        voicePttHolding
-                          ? 'bg-emerald-500 text-slate-950 animate-pulse'
-                          : 'bg-sky-700 hover:bg-sky-600 text-white'
-                      }`}
-                    >
-                      {voicePttHolding ? (
-                        <Mic className="w-3.5 h-3.5 shrink-0" />
-                      ) : (
-                        <MicOff className="w-3.5 h-3.5 shrink-0" />
-                      )}
-                      <span>{voicePttHolding ? 'Đang nói' : 'Giữ nói'}</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!voiceMicEnabled) {
-                          onJoinVoice(true);
-                        } else {
-                          onToggleVoiceMic();
-                        }
-                      }}
-                      title={
-                        !voiceMicEnabled
-                          ? 'Đang ở chế độ Chỉ nghe — Bấm để bật Mic nói chuyện'
-                          : voiceIsMuted
-                          ? 'Mic đang tắt — Bấm để bật Mic'
-                          : 'Mic đang bật — Bấm để tắt tiếng Mic'
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!voiceMicEnabled) {
+                        onJoinVoice(true);
+                      } else {
+                        onToggleVoiceMic();
                       }
-                      className={`inline-flex items-center gap-1.5 px-2 py-1.5 sm:px-2.5 sm:py-2 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                        !voiceMicEnabled
-                          ? 'bg-sky-700 hover:bg-sky-600 text-white'
-                          : voiceIsMuted
-                          ? 'bg-amber-900/95 hover:bg-amber-800 text-amber-100'
-                          : voiceLocalSpeaking
-                          ? 'bg-emerald-500 text-slate-950 animate-pulse'
-                          : 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                      }`}
-                    >
-                      {!voiceMicEnabled ? (
-                        <Headphones className="w-3.5 h-3.5 shrink-0" />
-                      ) : voiceIsMuted ? (
-                        <MicOff className="w-3.5 h-3.5 shrink-0" />
-                      ) : (
-                        <Mic className="w-3.5 h-3.5 shrink-0" />
-                      )}
-                      <span className="hidden sm:inline">
-                        {!voiceMicEnabled
-                          ? 'Chỉ nghe'
-                          : voiceIsMuted
-                          ? 'Mic tắt'
-                          : voiceLocalSpeaking
-                          ? 'Đang nói'
-                          : 'Mic bật'}
-                      </span>
-                    </button>
-                  )}
+                    }}
+                    title={
+                      !voiceMicEnabled
+                        ? 'Đang ở chế độ Chỉ nghe — Bấm để bật Mic nói chuyện'
+                        : voiceIsMuted
+                        ? 'Mic đang tắt — Bấm để bật Mic'
+                        : 'Mic đang bật — Bấm để tắt tiếng Mic'
+                    }
+                    className={`inline-flex items-center gap-1.5 px-2 py-1.5 sm:px-2.5 sm:py-2 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      !voiceMicEnabled
+                        ? 'bg-sky-700 hover:bg-sky-600 text-white'
+                        : voiceIsMuted
+                        ? 'bg-amber-900/95 hover:bg-amber-800 text-amber-100'
+                        : voiceLocalSpeaking
+                        ? 'bg-emerald-500 text-slate-950 animate-pulse'
+                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    }`}
+                  >
+                    {!voiceMicEnabled ? (
+                      <Headphones className="w-3.5 h-3.5 shrink-0" />
+                    ) : voiceIsMuted ? (
+                      <MicOff className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <Mic className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span className="hidden sm:inline">
+                      {!voiceMicEnabled
+                        ? 'Chỉ nghe'
+                        : voiceIsMuted
+                        ? 'Mic tắt'
+                        : voiceLocalSpeaking
+                        ? 'Đang nói'
+                        : 'Mic bật'}
+                    </span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -1428,6 +1393,15 @@ export function GameHUD({
               <span className="hidden md:inline">Ẩn UI</span>
             </button>
           </div>
+
+          {!voiceMenuOpen && !toolboxOpen && (
+            <VoiceActiveSpeakersStrip
+              peers={voicePeers}
+              speakingPeerIds={voiceSpeakingPeerIds}
+              localPlayerName={studentProfile.name}
+              localSpeaking={voiceLocalSpeaking}
+            />
+          )}
 
           {/* Compact Player Voice Chat Popover */}
           {voiceMenuOpen && !toolboxOpen && (
@@ -1576,136 +1550,12 @@ export function GameHUD({
                 </button>
               )}
 
-              {/* Mic Mode: Open Mic vs Push-to-Talk (reduces echo/feedback when 2 devices are in same room) */}
-              <div className="space-y-1">
-                <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                  Chế độ Mic
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onSetVoicePushToTalkMode(false)}
-                    className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
-                      !voicePushToTalkMode
-                        ? 'bg-emerald-500 text-slate-950 border-emerald-300'
-                        : 'bg-white/8 text-slate-300 border-white/10 hover:bg-white/15'
-                    }`}
-                  >
-                    Mở Mic tự do
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSetVoicePushToTalkMode(true)}
-                    className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
-                      voicePushToTalkMode
-                        ? 'bg-sky-500 text-slate-950 border-sky-300'
-                        : 'bg-white/8 text-slate-300 border-white/10 hover:bg-white/15'
-                    }`}
-                  >
-                    Nhấn giữ nói (V)
-                  </button>
-                </div>
-              </div>
-
-              {/* Receiver Gain Boost (helps boost quiet phone microphones cleanly) */}
-              <div className="space-y-1">
-                <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                  Độ lớn tiếng bạn bè
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {[
-                    { label: 'Vừa', value: 1.5 },
-                    { label: 'To rõ', value: 2.4 },
-                    { label: 'Rất to', value: 3.4 },
-                  ].map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => onSetVoiceGainBoost(opt.value)}
-                      className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
-                        Math.abs(voiceGainBoost - opt.value) < 0.2
-                          ? 'bg-emerald-500 text-slate-950 border-emerald-300'
-                          : 'bg-white/8 text-slate-300 border-white/10 hover:bg-white/15'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Vocal Clarity Studio EQ Mode */}
-              <div className="space-y-1">
-                <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                  Chất âm giọng nói
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onSetVoiceClearVocalMode(true)}
-                    className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
-                      voiceClearVocalMode
-                        ? 'bg-emerald-500 text-slate-950 border-emerald-300'
-                        : 'bg-white/8 text-slate-300 border-white/10 hover:bg-white/15'
-                    }`}
-                  >
-                    Trong trẻo (Studio)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSetVoiceClearVocalMode(false)}
-                    className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
-                      !voiceClearVocalMode
-                        ? 'bg-sky-500 text-slate-950 border-sky-300'
-                        : 'bg-white/8 text-slate-300 border-white/10 hover:bg-white/15'
-                    }`}
-                  >
-                    Tự nhiên (Gốc)
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => onSetVoiceNoiseSuppression(!voiceNoiseSuppression)}
-                    title="Tự động giảm tiếng ồn nền, tiếng quạt và nhiễu micro khi tạm ngắt lời"
-                    className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
-                      voiceNoiseSuppression
-                        ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
-                        : 'bg-white/6 text-slate-400 border-white/10 hover:bg-white/12'
-                    }`}
-                  >
-                    {voiceNoiseSuppression ? '✓ Lọc ồn nền' : 'Lọc ồn nền: Tắt'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSetVoiceAudioNormalization(!voiceAudioNormalization)}
-                    title="Tự động cân bằng âm lượng (nén động & giới hạn đỉnh) giúp tiếng bạn bè đều và êm"
-                    className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
-                      voiceAudioNormalization
-                        ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
-                        : 'bg-white/6 text-slate-400 border-white/10 hover:bg-white/12'
-                    }`}
-                  >
-                    {voiceAudioNormalization ? '✓ Chuẩn hóa tiếng' : 'Chuẩn hóa: Tắt'}
-                  </button>
-                </div>
-              </div>
-
-              {/* Proximity-Only Range Badge */}
-              <div className="rounded-xl bg-emerald-950/45 border border-emerald-400/25 px-2.5 py-2 space-y-1">
-                <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-emerald-200">
-                  <span>Phạm vi thoại: Chỉ khi tới gần</span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] tabular-nums">
-                    ≤ {VOICE_PROXIMITY_MAX_M}m
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-300 leading-snug">
-                  Chỉ khi đi lại gần nhau (≤ {VOICE_PROXIMITY_MAX_M}m) mới nghe thấy tiếng nói; càng gần nghe càng rõ.
-                </p>
-                <p className="text-[10px] text-amber-200/90 leading-snug">
-                  Mẹo: Nếu test 2 máy cạnh nhau trong cùng phòng, hãy đeo tai nghe hoặc bật{' '}
-                  <span className="font-semibold">Nhấn giữ nói</span> để tránh tiếng rè vòng lặp loa–mic.
-                </p>
+              {/* Compact Proximity Notice */}
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-950/40 border border-emerald-400/20 px-2.5 py-1.5 text-[11px] text-emerald-200">
+                <span>Đi gần nhau để nghe tiếng nói</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold tabular-nums shrink-0">
+                  ≤ {VOICE_PROXIMITY_MAX_M}m
+                </span>
               </div>
 
               {/* Connected Voice Peers */}
@@ -1718,21 +1568,19 @@ export function GameHUD({
                 </div>
 
                 {voiceStatus === 'connected' && (
-                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-950/50 border border-emerald-400/30 text-[11px]">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
-                          voiceLocalSpeaking
-                            ? 'bg-emerald-400 animate-pulse'
-                            : voiceMicEnabled && !voiceIsMuted
-                            ? 'bg-emerald-400/70'
-                            : 'bg-slate-400'
-                        }`}
-                      />
-                      <span className="font-semibold text-emerald-100 truncate">
-                        {studentProfile.name} (Bạn)
-                      </span>
-                    </div>
+                  <div
+                    className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] transition-all ${
+                      voiceLocalSpeaking
+                        ? 'bg-emerald-950/75 border-emerald-400/75 shadow-[0_0_16px_rgba(52,211,153,0.4)]'
+                        : 'bg-emerald-950/50 border-emerald-400/30'
+                    }`}
+                  >
+                    <VoiceSpeakingNameTag
+                      name={studentProfile.name}
+                      isSelf
+                      isSpeaking={voiceLocalSpeaking}
+                      muted={!voiceMicEnabled || voiceIsMuted}
+                    />
                     <span className="text-[10px] text-emerald-300 shrink-0">
                       {!voiceMicEnabled
                         ? 'Chỉ nghe'
@@ -1755,33 +1603,28 @@ export function GameHUD({
                   <div className="space-y-1 max-h-40 overflow-y-auto pr-0.5">
                     {voicePeers.map((peer) => {
                       const peerLocallyMuted = voiceMutedPeerIds.has(peer.sessionId);
+                      const peerActivelySpeaking =
+                        voiceSpeakingPeerIds.has(peer.sessionId) &&
+                        !peer.muted &&
+                        !peerLocallyMuted;
                       return (
                         <div
                           key={peer.sessionId}
-                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 text-[11px]"
+                          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] transition-all ${
+                            peerActivelySpeaking
+                              ? 'bg-emerald-950/65 border-emerald-400/70 shadow-[0_0_14px_rgba(52,211,153,0.35)]'
+                              : 'bg-white/5 border-white/10'
+                          }`}
                         >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={`w-2 h-2 rounded-full shrink-0 ${
-                                  peer.speaking && !peer.muted && !peerLocallyMuted && peer.inRange
-                                    ? 'bg-emerald-400 animate-pulse'
-                                    : peer.muted
-                                    ? 'bg-slate-500'
-                                    : peer.inRange
-                                    ? 'bg-sky-400/80'
-                                    : 'bg-slate-600'
-                                }`}
-                              />
-                              <span className="font-semibold text-white truncate">
-                                {peer.name}
-                              </span>
-                              {peer.classGroup && (
-                                <span className="text-[10px] text-slate-400 truncate">
-                                  ({peer.classGroup})
-                                </span>
-                              )}
-                            </div>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <VoiceSpeakingNameTag
+                              name={peer.name}
+                              tag={peer.classGroup || undefined}
+                              peerId={peer.sessionId}
+                              speakingPeerIds={voiceSpeakingPeerIds}
+                              muted={peer.muted || peerLocallyMuted}
+                              inRange={peer.inRange}
+                            />
                             <div className="text-[10px] text-slate-400 pl-3.5">
                               {peer.distanceMeters !== null
                                 ? peer.inRange
@@ -1790,7 +1633,7 @@ export function GameHUD({
                                 : 'Đang đồng bộ vị trí'}
                               {peer.muted
                                 ? ' • Đang tắt mic'
-                                : peer.speaking && peer.inRange
+                                : peerActivelySpeaking
                                 ? ' • Đang nói'
                                 : ''}
                             </div>

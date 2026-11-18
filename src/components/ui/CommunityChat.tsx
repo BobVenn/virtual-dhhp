@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { FACULTIES } from '../../data/studentProfile';
 import { ChatChannel, ChatMessage, MultiplayerStatus } from '../../types/campus';
+import { VoiceSpeakingIndicator } from './VoiceSpeakingIndicator';
 
 interface CommunityChatProps {
   messages: ChatMessage[];
@@ -21,6 +22,8 @@ interface CommunityChatProps {
   localSessionId: string;
   focusTrigger: number;
   activeNearbyBubble?: string | null;
+  speakingPeerIds?: Set<string>;
+  localSpeaking?: boolean;
   onSendMessage: (
     text: string,
     channel: ChatChannel
@@ -36,6 +39,8 @@ export function CommunityChat({
   localSessionId,
   focusTrigger,
   activeNearbyBubble = null,
+  speakingPeerIds,
+  localSpeaking = false,
   onSendMessage,
 }: CommunityChatProps) {
   const [expanded, setExpanded] = useState<boolean>(false);
@@ -335,13 +340,30 @@ export function CommunityChat({
                 FACULTIES.find((f) => f.id === msg.facultyId) ?? FACULTIES[0];
               const tag = msg.senderClass?.trim() || fac.shortName;
               const isMine = msg.senderId === localSessionId;
+              const senderSpeaking = isMine
+                ? localSpeaking
+                : Boolean(speakingPeerIds?.has(msg.senderId));
               return (
                 <div key={msg.id} className="leading-snug break-words">
                   <span
-                    className="font-bold mr-1"
+                    className={`inline-flex items-center gap-1 font-bold mr-1 rounded transition-all ${
+                      senderSpeaking
+                        ? 'px-1 bg-emerald-500/20 ring-1 ring-emerald-400/60 shadow-[0_0_10px_rgba(52,211,153,0.4)]'
+                        : ''
+                    }`}
                     style={{ color: isMine ? '#fbbf24' : '#38bdf8' }}
                   >
-                    [{tag}] {msg.senderName}:
+                    {senderSpeaking && (
+                      <VoiceSpeakingIndicator
+                        peerId={isMine ? undefined : msg.senderId}
+                        speakingPeerIds={speakingPeerIds}
+                        isSpeaking={senderSpeaking}
+                        variant="bars"
+                      />
+                    )}
+                    <span>
+                      [{tag}] {msg.senderName}:
+                    </span>
                   </span>
                   <span className="text-slate-100">{msg.text}</span>
                 </div>

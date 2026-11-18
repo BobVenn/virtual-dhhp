@@ -19,11 +19,11 @@ import {
   createChatBubbleTexture,
   createEmoteBubbleTexture,
   createNameplateTexture,
-  createSpeakingBadgeTexture,
 } from '../../utils/canvasSprites';
 import { isMobileGpuDevice } from '../../utils/mobile';
 import { isCampusSphereVisible } from '../../utils/campusCulling';
 import { FoodDishMesh } from './FoodDishMesh';
+import { VoiceSpeakingIndicator3D } from './VoiceSpeakingIndicator3D';
 import {
   BackAccessoryMesh,
   GroundVehicleMesh,
@@ -169,7 +169,7 @@ interface RemotePlayerActorProps {
   localPlayerPosRef?: MutableRefObject<THREE.Vector3>;
   localPlayerYawRef?: MutableRefObject<number>;
   localSessionId?: string;
-  isSpeaking?: boolean;
+  speakingPeerIds?: Set<string>;
 }
 
 const _camPos = new THREE.Vector3();
@@ -185,7 +185,7 @@ function RemotePlayerActor({
   localPlayerPosRef,
   localPlayerYawRef,
   localSessionId,
-  isSpeaking = false,
+  speakingPeerIds,
 }: RemotePlayerActorProps) {
   const rootRef = useRef<THREE.Group>(null);
   const vehicleGroupRef = useRef<THREE.Group>(null);
@@ -325,10 +325,7 @@ function RemotePlayerActor({
     return createEmoteBubbleTexture(visibleEmote);
   }, [visibleEmote]);
 
-  const speakingTexture = useMemo(
-    () => (isSpeaking ? createSpeakingBadgeTexture() : null),
-    [isSpeaking]
-  );
+  const isSpeaking = Boolean(speakingPeerIds?.has(player.id));
 
   const outfitMats = shared.outfits[player.outfit] ?? shared.outfits.windbreaker;
 
@@ -773,18 +770,12 @@ function RemotePlayerActor({
         />
       </sprite>
 
-      {/* Live WebRTC Speaking Badge */}
-      {speakingTexture && (
-        <sprite position={[0, 2.58, 0]} scale={[1.28, 0.34, 1]}>
-          <spriteMaterial
-            map={speakingTexture}
-            transparent
-            depthWrite={false}
-            toneMapped={false}
-            sizeAttenuation
-          />
-        </sprite>
-      )}
+      {/* Live Pulsing & Glowing WebRTC Speaking Indicator (3D Model Aura + Nameplate Glow + Overhead Badge) */}
+      <VoiceSpeakingIndicator3D
+        peerId={player.id}
+        speakingPeerIds={speakingPeerIds}
+        isSpeaking={isSpeaking}
+      />
 
       {/* 3.5-second Remote Emote Bubble */}
       {emoteTexture && (
@@ -1139,7 +1130,7 @@ export function RemotePlayers({
           localPlayerPosRef={localPlayerPosRef}
           localPlayerYawRef={localPlayerYawRef}
           localSessionId={localSessionId}
-          isSpeaking={Boolean(speakingPeerIds?.has(player.id))}
+          speakingPeerIds={speakingPeerIds}
         />
       ))}
     </group>
