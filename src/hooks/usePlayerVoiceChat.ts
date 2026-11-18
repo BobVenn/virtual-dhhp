@@ -6,6 +6,7 @@ import {
   VoicePeerSignalState,
 } from '../services/multiplayerService';
 import { MultiplayerStatus, RemotePlayerState } from '../types/campus';
+import { setAmbientVoiceDuck } from '../utils/audio';
 import { REMOTE_LIVE_POSES } from '../utils/bikeRideRuntime';
 
 export type VoiceChatStatus = 'off' | 'joining' | 'connected' | 'error';
@@ -18,6 +19,14 @@ export interface VoicePeerInfo {
   speaking: boolean;
   distanceMeters: number | null;
   inRange: boolean;
+}
+
+interface PeerPlaybackGraph {
+  stream: MediaStream;
+  source: MediaStreamAudioSourceNode;
+  highpass: BiquadFilterNode;
+  preGain: GainNode;
+  compressor: DynamicsCompressorNode;
 }
 
 interface UsePlayerVoiceChatOptions {
@@ -37,9 +46,9 @@ const RTC_CONFIG: RTCConfiguration = {
   ],
 };
 
-export const VOICE_PROXIMITY_FULL_M = 6;
-export const VOICE_PROXIMITY_MAX_M = 22;
-const VAD_RMS_THRESHOLD = 0.022;
+export const VOICE_PROXIMITY_FULL_M = 10;
+export const VOICE_PROXIMITY_MAX_M = 24;
+const VAD_RMS_THRESHOLD = 0.02;
 const VAD_HOLD_MS = 380;
 
 function computeProximityVolume(distance: number | null): number {
@@ -50,7 +59,7 @@ function computeProximityVolume(distance: number | null): number {
     1 -
     (distance - VOICE_PROXIMITY_FULL_M) /
       (VOICE_PROXIMITY_MAX_M - VOICE_PROXIMITY_FULL_M);
-  return Math.max(0, Math.min(1, Math.pow(ratio, 1.55)));
+  return Math.max(0, Math.min(1, Math.pow(ratio, 1.15)));
 }
 
 function mapMicErrorMessage(err: unknown): string {
@@ -106,6 +115,7 @@ export function usePlayerVoiceChat({
   const [micEnabled, setMicEnabled] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isDeafened, setIsDeafened] = useState(false);
+  const [voiceGainBoost, setVoiceGainBoostState] = useState<number>(2.4);
   const [pushToTalkMode, setPushToTalkModeState] = useState(false);
   const [pttHolding, setPttHolding] = useState(false);
   const [localSpeaking, setLocalSpeaking] = useState(false);
@@ -125,6 +135,8 @@ export function usePlayerVoiceChat({
   const vadCloneTrackRef = useRef<MediaStreamTrack | null>(null);
   const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const audioElsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
+  const playbackCtxRef = useRef<AudioContext | null>(null);
+  const peerPlaybackGraphRef = useRef<Map<string, PeerPlaybackGraph>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const peerTaskQueueRef = useRef<Map<string, Promise<void>>>(new Map());
 
@@ -160,6 +172,8 @@ export function usePlayerVoiceChat({
   isMutedRef.current = isMuted;
   const isDeafenedRef = useRef(isDeafened);
   isDeafenedRef.current = isDeafened;
+  const voiceGainBoostRef = useRef(voiceGainBoost);
+  voiceGainBoostRef.current = voiceGainBoost;
   const pushToTalkModeRef = useRef(pushToTalkMode);
   pushToTalkModeRef.current = pushToTalkMode;
   const pttHoldingRef = useRef(pttHolding);
@@ -170,6 +184,84 @@ export function usePlayerVoiceChat({
   micEnabledRef.current = micEnabled;
   const statusRef = useRef(status);
   statusRef.current = status;
+
+  const ensurePlaybackAudioCtx = useCallback((): AudioContext | null => {
+    const AudioContextCtor =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioContextCtor) return null;
+    if (!playbackCtxRef.current || playbackCtxRef.current.state === 'closed') {
+      try {
+        playbackCtxRef.current = new AudioContextCtor();
+      } catch {
+        return null;
+      }
+    }
+    if (playbackCtxRef.current.state === 'suspended') {
+      void playbackCtxRef.current.resume().catch(() => {});
+    }
+    return playbackCtxRef.current;
+  }, []);
+
+  const disconnectPeerPlaybackGraph = useCallback((peerId: string) => {
+    const graph = peerPlaybackGraphRef.current.get(peerId);
+    if (!graph) return;
+    try {
+      graph.source.disconnect();
+      graph.highpass.disconnect();
+      graph.preGain.disconnect();
+      graph.compressor.disconnect();
+    } catch {
+      // Ignore disconnect errors
+    }
+    peerPlaybackGraphRef.current.delete(peerId);
+  }, []);
+
+  const attachPeerPlaybackGraph = useCallback(
+    (peerId: string, stream: MediaStream) => {
+      const ctx = ensurePlaybackAudioCtx();
+      if (!ctx) return;
+      const existing = peerPlaybackGraphRef.current.get(peerId);
+      if (existing && existing.stream === stream) return;
+      if (existing) {
+        disconnectPeerPlaybackGraph(peerId);
+      }
+      try {
+        const source = ctx.createMediaStreamSource(stream);
+        const highpass = ctx.createBiquadFilter();
+        highpass.type = 'highpass';
+        highpass.frequency.value = 105;
+
+        const preGain = ctx.createGain();
+        preGain.gain.value = 0;
+
+        // Soft limiter/leveler so quiet phone mics boost cleanly without harsh clipping
+        const compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.value = -14;
+        compressor.knee.value = 12;
+        compressor.ratio.value = 8;
+        compressor.attack.value = 0.003;
+        compressor.release.value = 0.14;
+
+        source.connect(highpass);
+        highpass.connect(preGain);
+        preGain.connect(compressor);
+        compressor.connect(ctx.destination);
+
+        peerPlaybackGraphRef.current.set(peerId, {
+          stream,
+          source,
+          highpass,
+          preGain,
+          compressor,
+        });
+      } catch {
+        // Fallback to raw <audio> element volume if WebAudio source fails
+      }
+    },
+    [disconnectPeerPlaybackGraph, ensurePlaybackAudioCtx]
+  );
 
   const enqueuePeerTask = useCallback(
     (peerId: string, task: () => Promise<void>) => {
@@ -334,19 +426,38 @@ export function usePlayerVoiceChat({
 
   const syncAllPeerAudioVolumes = useCallback((): Record<string, number | null> => {
     const distSnapshot: Record<string, number | null> = {};
+    const ctx = playbackCtxRef.current;
+    const useWebAudioBoost = Boolean(ctx && ctx.state === 'running');
+
     audioElsRef.current.forEach((audioEl, peerId) => {
       const dist = getPeerDistance(peerId);
       distSnapshot[peerId] = dist !== null ? Math.round(dist) : null;
       const vol = computeProximityVolume(dist);
       const isLocallyMuted =
         isDeafenedRef.current || mutedPeerIdsRef.current.has(peerId) || vol <= 0;
-      audioEl.muted = isLocallyMuted;
-      audioEl.volume = isLocallyMuted ? 0 : vol;
+
+      const graph = peerPlaybackGraphRef.current.get(peerId);
+      if (useWebAudioBoost && graph && ctx) {
+        // Keep Chrome's <audio> element active (muted) to pump WebRTC decoder,
+        // while Web Audio GainNode + DynamicsCompressor outputs boosted clear speech
+        audioEl.muted = true;
+        const targetGain = isLocallyMuted ? 0 : vol * voiceGainBoostRef.current;
+        graph.preGain.gain.setTargetAtTime(targetGain, ctx.currentTime, 0.03);
+      } else {
+        audioEl.muted = isLocallyMuted;
+        audioEl.volume = isLocallyMuted ? 0 : Math.min(1, vol);
+      }
     });
     return distSnapshot;
   }, [getPeerDistance]);
 
   const unlockAudioPlayback = useCallback(() => {
+    const ctx = ensurePlaybackAudioCtx();
+    if (ctx && ctx.state === 'suspended') {
+      void ctx.resume().then(() => {
+        syncAllPeerAudioVolumes();
+      });
+    }
     let stillBlocked = false;
     audioElsRef.current.forEach((audioEl) => {
       if (audioEl.paused && audioEl.srcObject) {
@@ -359,48 +470,54 @@ export function usePlayerVoiceChat({
     if (!stillBlocked) {
       setAudioUnlockNeeded(false);
     }
-  }, []);
+    syncAllPeerAudioVolumes();
+  }, [ensurePlaybackAudioCtx, syncAllPeerAudioVolumes]);
 
-  const cleanupPeerConnection = useCallback((peerId: string) => {
-    const timer = outboxTimersRef.current.get(peerId);
-    if (timer !== undefined) {
-      window.clearTimeout(timer);
-      outboxTimersRef.current.delete(peerId);
-    }
-    outboxSdpRef.current.delete(peerId);
-    outboxIceRef.current.delete(peerId);
-    processedSdpAtRef.current.delete(peerId);
-    processedIceStateRef.current.delete(peerId);
-    peerTaskQueueRef.current.delete(peerId);
-    if (transportModeRef.current === 'firebase') {
-      multiplayerClient.clearVoiceTarget(peerId);
-    }
-
-    const pc = pcsRef.current.get(peerId);
-    if (pc) {
-      try {
-        pc.onicecandidate = null;
-        pc.ontrack = null;
-        pc.onconnectionstatechange = null;
-        pc.close();
-      } catch {
-        // Ignore
+  const cleanupPeerConnection = useCallback(
+    (peerId: string) => {
+      const timer = outboxTimersRef.current.get(peerId);
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        outboxTimersRef.current.delete(peerId);
       }
-      pcsRef.current.delete(peerId);
-    }
-    pendingIceRef.current.delete(peerId);
-
-    const audioEl = audioElsRef.current.get(peerId);
-    if (audioEl) {
-      try {
-        audioEl.pause();
-        audioEl.srcObject = null;
-      } catch {
-        // Ignore
+      outboxSdpRef.current.delete(peerId);
+      outboxIceRef.current.delete(peerId);
+      processedSdpAtRef.current.delete(peerId);
+      processedIceStateRef.current.delete(peerId);
+      peerTaskQueueRef.current.delete(peerId);
+      if (transportModeRef.current === 'firebase') {
+        multiplayerClient.clearVoiceTarget(peerId);
       }
-      audioElsRef.current.delete(peerId);
-    }
-  }, []);
+
+      disconnectPeerPlaybackGraph(peerId);
+
+      const pc = pcsRef.current.get(peerId);
+      if (pc) {
+        try {
+          pc.onicecandidate = null;
+          pc.ontrack = null;
+          pc.onconnectionstatechange = null;
+          pc.close();
+        } catch {
+          // Ignore
+        }
+        pcsRef.current.delete(peerId);
+      }
+      pendingIceRef.current.delete(peerId);
+
+      const audioEl = audioElsRef.current.get(peerId);
+      if (audioEl) {
+        try {
+          audioEl.pause();
+          audioEl.srcObject = null;
+        } catch {
+          // Ignore
+        }
+        audioElsRef.current.delete(peerId);
+      }
+    },
+    [disconnectPeerPlaybackGraph]
+  );
 
   const stopVadMonitor = useCallback(() => {
     if (vadTimerRef.current !== null) {
@@ -515,6 +632,15 @@ export function usePlayerVoiceChat({
     });
     pcsRef.current.clear();
     audioElsRef.current.clear();
+    peerPlaybackGraphRef.current.clear();
+    if (playbackCtxRef.current) {
+      try {
+        void playbackCtxRef.current.close();
+      } catch {
+        // Ignore
+      }
+      playbackCtxRef.current = null;
+    }
     pendingIceRef.current.clear();
     peerTaskQueueRef.current.clear();
     outboxTimersRef.current.forEach((t) => window.clearTimeout(t));
@@ -526,6 +652,7 @@ export function usePlayerVoiceChat({
   }, [cleanupPeerConnection, stopVadMonitor]);
 
   const leaveVoice = useCallback(() => {
+    setAmbientVoiceDuck(false);
     if (transportModeRef.current === 'firebase') {
       void multiplayerClient.setVoicePresence({
         active: false,
@@ -594,14 +721,8 @@ export function usePlayerVoiceChat({
         if (audioEl.srcObject !== stream) {
           audioEl.srcObject = stream;
         }
-        const dist = getPeerDistance(peerId);
-        const vol = computeProximityVolume(dist);
-        const mutedNow =
-          isDeafenedRef.current ||
-          mutedPeerIdsRef.current.has(peerId) ||
-          vol <= 0;
-        audioEl.muted = mutedNow;
-        audioEl.volume = mutedNow ? 0 : vol;
+        attachPeerPlaybackGraph(peerId, stream);
+        syncAllPeerAudioVolumes();
         void audioEl.play().catch(() => {
           setAudioUnlockNeeded(true);
         });
@@ -620,7 +741,7 @@ export function usePlayerVoiceChat({
 
       return pc;
     },
-    [getPeerDistance, sendSignalPayload]
+    [attachPeerPlaybackGraph, sendSignalPayload, syncAllPeerAudioVolumes]
   );
 
   const ensurePeerConnection = useCallback(
@@ -629,8 +750,6 @@ export function usePlayerVoiceChat({
         const pc = getOrCreatePeerConnection(peerId);
         if (!pc) return;
 
-        // Only add local transceiver when WE initiate the offer;
-        // When answering, setRemoteDescription(offer) creates the mid-matched transceiver cleanly!
         if (initiateOffer && pc.getTransceivers().length === 0) {
           const localTrack = localStreamRef.current?.getAudioTracks()[0] ?? null;
           if (localTrack && localStreamRef.current) {
@@ -689,7 +808,6 @@ export function usePlayerVoiceChat({
           }
 
           if (desc.type === 'offer') {
-            // Attach local mic track to the transceiver matched by setRemoteDescription(offer)
             const localTrack = localStreamRef.current?.getAudioTracks()[0] ?? null;
             const transceiver = findPrimaryAudioTransceiver(pc);
             if (transceiver) {
@@ -818,8 +936,8 @@ export function usePlayerVoiceChat({
     async ({ withMic }: { withMic: boolean }) => {
       if (!enabled) return;
       setErrorMessage(null);
+      ensurePlaybackAudioCtx();
 
-      // Upgrade in-place from Listen-Only -> Mic
       if (statusRef.current === 'connected' && transportModeRef.current !== 'none') {
         if (withMic && !localStreamRef.current) {
           const stream = await acquireMicStream();
@@ -863,6 +981,7 @@ export function usePlayerVoiceChat({
 
       if (statusRef.current === 'joining') return;
       leaveVoice();
+      ensurePlaybackAudioCtx();
       setStatus('joining');
       setErrorMessage(null);
 
@@ -1059,6 +1178,7 @@ export function usePlayerVoiceChat({
       enabled,
       enqueuePeerTask,
       ensurePeerConnection,
+      ensurePlaybackAudioCtx,
       handleFirebaseSignalEntry,
       handleIncomingSignal,
       leaveVoice,
@@ -1116,6 +1236,16 @@ export function usePlayerVoiceChat({
     [applyEffectiveMicTrackState]
   );
 
+  const setVoiceGainBoost = useCallback(
+    (boost: number) => {
+      const clamped = Math.max(1, Math.min(4, boost));
+      voiceGainBoostRef.current = clamped;
+      setVoiceGainBoostState(clamped);
+      syncAllPeerAudioVolumes();
+    },
+    [syncAllPeerAudioVolumes]
+  );
+
   const toggleDeafen = useCallback(() => {
     setIsDeafened((prev) => {
       const next = !prev;
@@ -1141,6 +1271,14 @@ export function usePlayerVoiceChat({
     },
     [syncAllPeerAudioVolumes]
   );
+
+  // Duck ambient campus noise slightly when voice chat is connected so speech is clearer
+  useEffect(() => {
+    setAmbientVoiceDuck(status === 'connected');
+    return () => {
+      setAmbientVoiceDuck(false);
+    };
+  }, [status]);
 
   // Desktop Push-to-Talk hotkey (Hold V) when Push-to-Talk mode is active
   useEffect(() => {
@@ -1174,7 +1312,7 @@ export function usePlayerVoiceChat({
     };
   }, [enabled, micEnabled, pushToTalkMode, setPushToTalkPressed, status]);
 
-  // Proximity volume & distance polling while connected (strict ≤ 22m)
+  // Proximity volume & distance polling while connected (strict ≤ 24m)
   useEffect(() => {
     if (status !== 'connected') return;
     let tickCount = 0;
@@ -1189,10 +1327,14 @@ export function usePlayerVoiceChat({
     return () => window.clearInterval(interval);
   }, [status, syncAllPeerAudioVolumes]);
 
-  // Auto-unlock remote <audio> playback on next tap if mobile browser blocked async autoplay
+  // Auto-unlock remote <audio> & WebAudio playback on next tap if mobile browser blocked autoplay
   useEffect(() => {
-    if (!audioUnlockNeeded || status !== 'connected') return;
-    const retry = () => unlockAudioPlayback();
+    if (status !== 'connected') return;
+    const retry = () => {
+      if (audioUnlockNeeded || playbackCtxRef.current?.state === 'suspended') {
+        unlockAudioPlayback();
+      }
+    };
     window.addEventListener('pointerdown', retry, { passive: true });
     window.addEventListener('touchstart', retry, { passive: true });
     return () => {
@@ -1234,7 +1376,7 @@ export function usePlayerVoiceChat({
       });
   }, [peerDistances, rawPeers]);
 
-  // Show 3D speaking badge above nearby speaking peers (within ~24m)
+  // Show 3D speaking badge above nearby speaking peers (within ~26m)
   const speakingPeerIds = useMemo(() => {
     const set = new Set<string>();
     for (const p of peers) {
@@ -1258,6 +1400,7 @@ export function usePlayerVoiceChat({
     isMuted: effectiveMicMuted,
     manualMuted: isMuted,
     isDeafened,
+    voiceGainBoost,
     pushToTalkMode,
     pttHolding,
     localSpeaking,
@@ -1272,6 +1415,7 @@ export function usePlayerVoiceChat({
     toggleMic,
     toggleDeafen,
     toggleMutePeer,
+    setVoiceGainBoost,
     setPushToTalkMode,
     setPushToTalkPressed,
   };

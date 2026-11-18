@@ -675,6 +675,7 @@ function runAmbientMusicalTick() {
 }
 
 let ambientDuckFactor = 1;
+let voiceChatDuckFactor = 1;
 
 function syncAmbientEngine() {
   const shouldPlay =
@@ -732,7 +733,11 @@ function syncAmbientEngine() {
   nodes.musicBusFilter.frequency.setTargetAtTime(targetMusicCutoff, now, 0.45);
 
   nodes.masterGain.gain.cancelScheduledValues(now);
-  nodes.masterGain.gain.setTargetAtTime(0.95 * ambientDuckFactor, now, 0.35);
+  nodes.masterGain.gain.setTargetAtTime(
+    0.95 * ambientDuckFactor * voiceChatDuckFactor,
+    now,
+    0.35
+  );
 
   if (ambientTimerId === null && typeof window !== 'undefined') {
     runAmbientMusicalTick();
@@ -746,7 +751,25 @@ export function setAmbientDucking(duckFactor: number): void {
   ambientDuckFactor = clamped;
   if (audioCtx && ambientNodes && ambientState.enabled && ambientState.active) {
     const now = audioCtx.currentTime;
-    ambientNodes.masterGain.gain.setTargetAtTime(0.95 * ambientDuckFactor, now, 0.25);
+    ambientNodes.masterGain.gain.setTargetAtTime(
+      0.95 * ambientDuckFactor * voiceChatDuckFactor,
+      now,
+      0.25
+    );
+  }
+}
+
+export function setAmbientVoiceDuck(ducked: boolean): void {
+  const target = ducked ? 0.25 : 1;
+  if (Math.abs(target - voiceChatDuckFactor) < 0.02) return;
+  voiceChatDuckFactor = target;
+  if (audioCtx && ambientNodes && ambientState.enabled && ambientState.active) {
+    const now = audioCtx.currentTime;
+    ambientNodes.masterGain.gain.setTargetAtTime(
+      0.95 * ambientDuckFactor * voiceChatDuckFactor,
+      now,
+      0.25
+    );
   }
 }
 

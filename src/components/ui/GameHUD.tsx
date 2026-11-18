@@ -199,6 +199,7 @@ interface GameHUDProps {
   voiceMicEnabled: boolean;
   voiceIsMuted: boolean;
   voiceIsDeafened: boolean;
+  voiceGainBoost: number;
   voicePushToTalkMode: boolean;
   voicePttHolding: boolean;
   voiceLocalSpeaking: boolean;
@@ -211,6 +212,7 @@ interface GameHUDProps {
   onLeaveVoice: () => void;
   onToggleVoiceMic: () => void;
   onToggleVoiceDeafen: () => void;
+  onSetVoiceGainBoost: (boost: number) => void;
   onSetVoicePushToTalkMode: (ptt: boolean) => void;
   onSetVoicePushToTalkPressed: (pressed: boolean) => void;
   onToggleMuteVoicePeer: (peerId: string) => void;
@@ -314,6 +316,7 @@ export function GameHUD({
   voiceMicEnabled,
   voiceIsMuted,
   voiceIsDeafened,
+  voiceGainBoost,
   voicePushToTalkMode,
   voicePttHolding,
   voiceLocalSpeaking,
@@ -326,6 +329,7 @@ export function GameHUD({
   onLeaveVoice,
   onToggleVoiceMic,
   onToggleVoiceDeafen,
+  onSetVoiceGainBoost,
   onSetVoicePushToTalkMode,
   onSetVoicePushToTalkPressed,
   onToggleMuteVoicePeer,
@@ -1588,6 +1592,33 @@ export function GameHUD({
                   >
                     Nhấn giữ nói (V)
                   </button>
+                </div>
+              </div>
+
+              {/* Receiver Gain Boost (helps boost quiet phone microphones cleanly) */}
+              <div className="space-y-1">
+                <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                  Độ lớn tiếng bạn bè
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { label: 'Vừa', value: 1.5 },
+                    { label: 'To rõ', value: 2.4 },
+                    { label: 'Rất to', value: 3.4 },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => onSetVoiceGainBoost(opt.value)}
+                      className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
+                        Math.abs(voiceGainBoost - opt.value) < 0.2
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                          : 'bg-white/8 text-slate-300 border-white/10 hover:bg-white/15'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
