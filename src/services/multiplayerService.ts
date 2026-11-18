@@ -148,6 +148,21 @@ export interface LocalSyncPayload {
   ridingHostId?: string;
 }
 
+export interface VoiceOutboxEntry {
+  sdp?: string;
+  sdpAt?: number;
+  ice?: string;
+  iceAt?: number;
+}
+
+export interface VoicePeerSignalState {
+  sessionId: string;
+  name: string;
+  classGroup: string;
+  muted: boolean;
+  speaking: boolean;
+}
+
 export interface MultiplayerCallbacks {
   onStatusChange: (status: MultiplayerStatus) => void;
   onRemotePlayersChange: (players: RemotePlayerState[]) => void;
@@ -286,6 +301,15 @@ export class CampusMultiplayerClient {
   private activeEmoteRef: { emote: EmoteType; at: number } | null = null;
   private seenChatAtByPlayer = new Map<string, { remoteAt: number; localSeenAt: number }>();
   private seenEmoteAtByPlayer = new Map<string, { remoteAt: number; localSeenAt: number }>();
+  private voiceActive = false;
+  private voiceMuted = false;
+  private voiceSpeaking = false;
+  private voiceOutbox: Record<string, VoiceOutboxEntry> = {};
+  private latestVoicePeers: VoicePeerSignalState[] = [];
+  private voiceCallbacks: {
+    onPeers: (peers: VoicePeerSignalState[]) => void;
+    onSignal: (fromId: string, entry: VoiceOutboxEntry) => void;
+  } | null = null;
   private disposed = false;
 
   private setStatus(status: MultiplayerStatus) {
@@ -423,11 +447,47 @@ export class CampusMultiplayerClient {
 
           const now = Date.now();
           const remotes: RemotePlayerState[] = [];
+          const voicePeers: VoicePeerSignalState[] = [];
+          const incomingVoiceSignals: Array<{ fromId: string; entry: VoiceOutboxEntry }> = [];
 
           for (const [id, raw] of Object.entries(val)) {
             if (id === this.sessionId || !raw || typeof raw !== 'object') continue;
             const updatedAt = Number(raw.updatedAt ?? 0);
             if (updatedAt > 0 && now - updatedAt > STALE_PLAYER_MS) continue;
+
+            const cleanRemoteName =
+              typeof raw.name === 'string' && raw.name.trim()
+                ? maskBlockedWords(raw.name, 28) || 'Sinh viên ĐHHP'
+                : 'Sinh viên ĐHHP';
+            const cleanRemoteClass =
+              typeof raw.classGroup === 'string' && raw.classGroup.trim()
+                ? maskBlockedWords(raw.classGroup, 24) || undefined
+                : undefined;
+
+            if (raw.voiceActive === true) {
+              voicePeers.push({
+                sessionId: id,
+                name: cleanRemoteName,
+                classGroup: cleanRemoteClass ?? '',
+                muted: Boolean(raw.voiceMuted),
+                speaking: Boolean(raw.voiceSpeaking),
+              });
+              if (
+                this.voiceActive &&
+                raw.voiceOutbox &&
+                typeof raw.voiceOutbox === 'object'
+              ) {
+                const toMe = (raw.voiceOutbox as Record<string, unknown>)[
+                  this.sessionId
+                ];
+                if (toMe && typeof toMe === 'object') {
+                  incomingVoiceSignals.push({
+                    fromId: id,
+                    entry: toMe as VoiceOutboxEntry,
+                  });
+                }
+              }
+            }
 
             const rawChatText =
               typeof raw.chatMessage === 'string'
@@ -493,14 +553,8 @@ export class CampusMultiplayerClient {
 
             remotes.push({
               id,
-              name:
-                typeof raw.name === 'string' && raw.name.trim()
-                  ? maskBlockedWords(raw.name, 28) || 'Sinh viên ĐHHP'
-                  : 'Sinh viên ĐHHP',
-              classGroup:
-                typeof raw.classGroup === 'string' && raw.classGroup.trim()
-                  ? maskBlockedWords(raw.classGroup, 24) || undefined
-                  : undefined,
+              name: cleanRemoteName,
+              classGroup: cleanRemoteClass,
               gender: normalizeGender(raw.gender),
               facultyId: normalizeFaculty(raw.facultyId),
               outfit: normalizeOutfit(raw.outfit),
@@ -531,7 +585,14 @@ export class CampusMultiplayerClient {
             });
           }
 
+          this.latestVoicePeers = voicePeers;
           this.callbacks?.onRemotePlayersChange(remotes);
+          this.voiceCallbacks?.onPeers(voicePeers);
+          if (incomingVoiceSignals.length > 0 && this.voiceCallbacks) {
+            for (const item of incomingVoiceSignals) {
+              this.voiceCallbacks.onSignal(item.fromId, item.entry);
+            }
+          }
         },
         () => {
           this.fallbackOffline();
@@ -665,6 +726,15 @@ export class CampusMultiplayerClient {
       this.activeEmoteRef = null;
     }
 
+    if (this.voiceActive) {
+      record.voiceActive = true;
+      record.voiceMuted = this.voiceMuted;
+      record.voiceSpeaking = this.voiceMuted ? false : this.voiceSpeaking;
+      if (Object.keys(this.voiceOutbox).length > 0) {
+        record.voiceOutbox = this.voiceOutbox;
+      }
+    }
+
     this.dbMod.set(this.playerRef, record).catch(() => {
       this.fallbackOffline();
     });
@@ -673,6 +743,108 @@ export class CampusMultiplayerClient {
   public syncLocalPlayer(payload: LocalSyncPayload): void {
     this.lastPayload = payload;
     this.pushPlayerState(payload, false);
+  }
+
+  public subscribeVoiceSignals(callbacks: {
+    onPeers: (peers: VoicePeerSignalState[]) => void;
+    onSignal: (fromId: string, entry: VoiceOutboxEntry) => void;
+  }): () => void {
+    this.voiceCallbacks = callbacks;
+    callbacks.onPeers(this.latestVoicePeers);
+    return () => {
+      if (this.voiceCallbacks === callbacks) {
+        this.voiceCallbacks = null;
+      }
+    };
+  }
+
+  public async setVoicePresence(params: {
+    active: boolean;
+    muted: boolean;
+    speaking: boolean;
+  }): Promise<{ ok: boolean; error?: string }> {
+    this.voiceActive = params.active;
+    this.voiceMuted = params.muted;
+    this.voiceSpeaking = params.muted ? false : params.speaking;
+    if (!params.active) {
+      this.voiceOutbox = {};
+    }
+
+    if (
+      this.disposed ||
+      this.currentStatus !== 'online' ||
+      !this.dbMod ||
+      !this.playerRef
+    ) {
+      return { ok: false, error: 'Chưa kết nối máy chủ online.' };
+    }
+
+    try {
+      await this.dbMod.update(this.playerRef, {
+        ...(this.authUid ? { uid: this.authUid } : {}),
+        voiceActive: this.voiceActive ? true : null,
+        voiceMuted: this.voiceActive ? this.voiceMuted : null,
+        voiceSpeaking: this.voiceActive ? this.voiceSpeaking : null,
+        ...(!this.voiceActive ? { voiceOutbox: null } : {}),
+        updatedAt: Date.now(),
+      });
+      return { ok: true };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      return {
+        ok: false,
+        error: /PERMISSION_DENIED/i.test(msg)
+          ? 'Firebase Rules chưa cho phép đồng bộ trạng thái thoại.'
+          : 'Không thể đồng bộ trạng thái thoại lên Firebase.',
+      };
+    }
+  }
+
+  public async sendVoiceSignal(
+    targetId: string,
+    entry: VoiceOutboxEntry
+  ): Promise<void> {
+    if (!this.voiceActive || !targetId) return;
+    this.voiceOutbox[targetId] = entry;
+    if (
+      this.disposed ||
+      this.currentStatus !== 'online' ||
+      !this.dbMod ||
+      !this.db
+    ) {
+      return;
+    }
+    try {
+      const signalRef = this.dbMod.ref(
+        this.db,
+        `players/${this.sessionId}/voiceOutbox/${targetId}`
+      );
+      await this.dbMod.set(signalRef, entry);
+    } catch {
+      // Safe ignore transient signaling drop
+    }
+  }
+
+  public clearVoiceTarget(targetId: string): void {
+    if (!targetId) return;
+    delete this.voiceOutbox[targetId];
+    if (
+      this.disposed ||
+      this.currentStatus !== 'online' ||
+      !this.dbMod ||
+      !this.db
+    ) {
+      return;
+    }
+    try {
+      const signalRef = this.dbMod.ref(
+        this.db,
+        `players/${this.sessionId}/voiceOutbox/${targetId}`
+      );
+      void this.dbMod.remove(signalRef).catch(() => {});
+    } catch {
+      // Ignore
+    }
   }
 
   public async triggerEmote(emote: EmoteType): Promise<void> {
@@ -1566,6 +1738,12 @@ export class CampusMultiplayerClient {
     this.lastKaraokeEmitSig = '';
     this.seenChatAtByPlayer.clear();
     this.seenEmoteAtByPlayer.clear();
+    this.voiceActive = false;
+    this.voiceMuted = false;
+    this.voiceSpeaking = false;
+    this.voiceOutbox = {};
+    this.latestVoicePeers = [];
+    this.voiceCallbacks = null;
     this.currentStatus = 'offline';
   }
 }

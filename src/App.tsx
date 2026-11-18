@@ -655,6 +655,7 @@ export default function App() {
   const isInWorldSession = gamePhase !== 'start' && !isCreatingCard;
   const playerVoice = usePlayerVoiceChat({
     enabled: isInWorldSession,
+    multiplayerStatus,
     sessionId: sessionIdRef.current,
     playerName: profile.name,
     classGroup: profile.classGroup ?? '',
@@ -3848,11 +3849,15 @@ export default function App() {
           voiceMicEnabled={playerVoice.micEnabled}
           voiceIsMuted={playerVoice.isMuted}
           voiceIsDeafened={playerVoice.isDeafened}
-          voiceRangeMode={playerVoice.rangeMode}
           voiceLocalSpeaking={playerVoice.localSpeaking}
           voicePeers={playerVoice.peers}
           voiceMutedPeerIds={playerVoice.mutedPeerIds}
           voiceErrorMessage={playerVoice.errorMessage}
+          voiceAudioUnlockNeeded={playerVoice.audioUnlockNeeded}
+          onUnlockVoiceAudio={() => {
+            playUiClick(settings.soundEnabled);
+            playerVoice.unlockAudioPlayback();
+          }}
           onJoinVoice={(withMic) => {
             playUiClick(settings.soundEnabled);
             void playerVoice.joinVoice({ withMic });
@@ -3868,10 +3873,6 @@ export default function App() {
           onToggleVoiceDeafen={() => {
             playUiClick(settings.soundEnabled);
             playerVoice.toggleDeafen();
-          }}
-          onSetVoiceRangeMode={(mode) => {
-            playUiClick(settings.soundEnabled);
-            playerVoice.setRangeMode(mode);
           }}
           onToggleMuteVoicePeer={(peerId) => {
             playUiClick(settings.soundEnabled);

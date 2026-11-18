@@ -86,10 +86,10 @@ import {
   WorldInteractable,
 } from '../../types/campus';
 import type { KaraokeAudioSnapshot } from '../../utils/karaokeAudio';
-import type {
-  VoiceChatStatus,
-  VoicePeerInfo,
-  VoiceRangeMode,
+import {
+  VOICE_PROXIMITY_MAX_M,
+  type VoiceChatStatus,
+  type VoicePeerInfo,
 } from '../../hooks/usePlayerVoiceChat';
 import { CampusMinimap } from './CampusMinimap';
 import type { RewardsModalTab } from './CampusRewardsModal';
@@ -199,16 +199,16 @@ interface GameHUDProps {
   voiceMicEnabled: boolean;
   voiceIsMuted: boolean;
   voiceIsDeafened: boolean;
-  voiceRangeMode: VoiceRangeMode;
   voiceLocalSpeaking: boolean;
   voicePeers: VoicePeerInfo[];
   voiceMutedPeerIds: Set<string>;
   voiceErrorMessage: string | null;
+  voiceAudioUnlockNeeded: boolean;
+  onUnlockVoiceAudio: () => void;
   onJoinVoice: (withMic: boolean) => void;
   onLeaveVoice: () => void;
   onToggleVoiceMic: () => void;
   onToggleVoiceDeafen: () => void;
-  onSetVoiceRangeMode: (mode: VoiceRangeMode) => void;
   onToggleMuteVoicePeer: (peerId: string) => void;
 }
 
@@ -310,16 +310,16 @@ export function GameHUD({
   voiceMicEnabled,
   voiceIsMuted,
   voiceIsDeafened,
-  voiceRangeMode,
   voiceLocalSpeaking,
   voicePeers,
   voiceMutedPeerIds,
   voiceErrorMessage,
+  voiceAudioUnlockNeeded,
+  onUnlockVoiceAudio,
   onJoinVoice,
   onLeaveVoice,
   onToggleVoiceMic,
   onToggleVoiceDeafen,
-  onSetVoiceRangeMode,
   onToggleMuteVoicePeer,
 }: GameHUDProps) {
   const [statusCompact, setStatusCompact] = useState(
@@ -976,7 +976,7 @@ export function GameHUD({
         {/* Top-Left Column */}
         <div className="flex flex-col items-start min-w-0">
           {showStatusPanel && (
-            <div className="pointer-events-auto rounded-xl bg-slate-950/90 text-white px-2 py-1.5 sm:px-3 md:px-3.5 md:py-2 border border-white/15 shadow-lg w-[144px] sm:w-[230px] md:w-auto md:min-w-[240px]">
+            <div className="pointer-events-auto rounded-xl bg-slate-950/90 text-white px-2 py-1.5 sm:px-3 md:px-3.5 md:py-2 border border-white/15 shadow-lg w-[116px] sm:w-[230px] md:w-auto md:min-w-[240px]">
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
@@ -1504,46 +1504,33 @@ export function GameHUD({
                 </div>
               )}
 
-              {/* Range Mode Selector */}
-              <div className="space-y-1">
-                <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                  Phạm vi nghe
+              {voiceAudioUnlockNeeded && voiceStatus === 'connected' && (
+                <button
+                  type="button"
+                  onClick={onUnlockVoiceAudio}
+                  className="w-full py-2 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer transition-colors"
+                >
+                  🔊 Bấm để cho phép phát tiếng nói từ bạn bè
+                </button>
+              )}
+
+              {/* Proximity-Only Range Badge */}
+              <div className="rounded-xl bg-emerald-950/45 border border-emerald-400/25 px-2.5 py-2 space-y-0.5">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-emerald-200">
+                  <span>Phạm vi thoại: Chỉ khi tới gần</span>
+                  <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] tabular-nums">
+                    ≤ {VOICE_PROXIMITY_MAX_M}m
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onSetVoiceRangeMode('proximity')}
-                    className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
-                      voiceRangeMode === 'proximity'
-                        ? 'bg-emerald-500 text-slate-950 border-emerald-300'
-                        : 'bg-white/8 text-slate-300 border-white/10 hover:bg-white/15'
-                    }`}
-                  >
-                    Gần nhau (~40m)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSetVoiceRangeMode('campus')}
-                    className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
-                      voiceRangeMode === 'campus'
-                        ? 'bg-sky-500 text-slate-950 border-sky-300'
-                        : 'bg-white/8 text-slate-300 border-white/10 hover:bg-white/15'
-                    }`}
-                  >
-                    Toàn trường
-                  </button>
-                </div>
-                <p className="text-[10px] text-slate-400 leading-snug">
-                  {voiceRangeMode === 'proximity'
-                    ? 'Âm lượng tự nhỏ dần khi đi xa và rõ nhất trong bán kính 40m.'
-                    : 'Nghe rõ toàn bộ sinh viên đang bật thoại trong sân trường.'}
+                <p className="text-[10px] text-slate-300 leading-snug">
+                  Chỉ khi bạn và người khác đi lại gần nhau (trong bán kính {VOICE_PROXIMITY_MAX_M}m) mới nghe thấy tiếng nói; càng gần nghe càng rõ.
                 </p>
               </div>
 
               {/* Connected Voice Peers */}
               <div className="space-y-1.5 pt-1 border-t border-white/10">
                 <div className="flex items-center justify-between text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                  <span>Trong phòng thoại</span>
+                  <span>Trong kênh thoại</span>
                   <span>
                     {voiceStatus === 'connected' ? `${1 + voicePeers.length} người` : `${voicePeers.length} người`}
                   </span>
@@ -1579,18 +1566,14 @@ export function GameHUD({
 
                 {voicePeers.length === 0 ? (
                   <p className="text-[11px] text-slate-400 leading-relaxed py-1">
-                    Chưa có sinh viên nào khác trong kênh thoại. Bạn bè bấm{' '}
+                    Chưa có sinh viên nào khác bật thoại. Bạn bè bấm{' '}
                     <span className="text-emerald-300 font-semibold">Bật Mic</span> hoặc{' '}
-                    <span className="text-sky-300 font-semibold">Chỉ nghe</span> sẽ nói chuyện ngay với nhau!
+                    <span className="text-sky-300 font-semibold">Chỉ nghe</span> rồi đứng gần nhau (≤ {VOICE_PROXIMITY_MAX_M}m) là nói chuyện được ngay!
                   </p>
                 ) : (
                   <div className="space-y-1 max-h-40 overflow-y-auto pr-0.5">
                     {voicePeers.map((peer) => {
                       const peerLocallyMuted = voiceMutedPeerIds.has(peer.sessionId);
-                      const isTooFar =
-                        voiceRangeMode === 'proximity' &&
-                        peer.distanceMeters !== null &&
-                        peer.distanceMeters > 42;
                       return (
                         <div
                           key={peer.sessionId}
@@ -1600,11 +1583,13 @@ export function GameHUD({
                             <div className="flex items-center gap-1.5">
                               <span
                                 className={`w-2 h-2 rounded-full shrink-0 ${
-                                  peer.speaking && !peer.muted && !peerLocallyMuted
+                                  peer.speaking && !peer.muted && !peerLocallyMuted && peer.inRange
                                     ? 'bg-emerald-400 animate-pulse'
                                     : peer.muted
                                     ? 'bg-slate-500'
-                                    : 'bg-sky-400/70'
+                                    : peer.inRange
+                                    ? 'bg-sky-400/80'
+                                    : 'bg-slate-600'
                                 }`}
                               />
                               <span className="font-semibold text-white truncate">
@@ -1618,13 +1603,13 @@ export function GameHUD({
                             </div>
                             <div className="text-[10px] text-slate-400 pl-3.5">
                               {peer.distanceMeters !== null
-                                ? isTooFar
-                                  ? `Cách ~${peer.distanceMeters}m (ngoài vùng nghe)`
-                                  : `Cách ~${peer.distanceMeters}m`
+                                ? peer.inRange
+                                  ? `Trong vùng nghe (~${peer.distanceMeters}m)`
+                                  : `Ở xa (~${peer.distanceMeters}m) • Lại gần để nghe`
                                 : 'Đang đồng bộ vị trí'}
                               {peer.muted
                                 ? ' • Đang tắt mic'
-                                : peer.speaking
+                                : peer.speaking && peer.inRange
                                 ? ' • Đang nói'
                                 : ''}
                             </div>
