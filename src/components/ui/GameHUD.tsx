@@ -201,6 +201,8 @@ interface GameHUDProps {
   voiceIsDeafened: boolean;
   voiceGainBoost: number;
   voiceClearVocalMode: boolean;
+  voiceNoiseSuppression: boolean;
+  voiceAudioNormalization: boolean;
   voicePushToTalkMode: boolean;
   voicePttHolding: boolean;
   voiceLocalSpeaking: boolean;
@@ -215,6 +217,8 @@ interface GameHUDProps {
   onToggleVoiceDeafen: () => void;
   onSetVoiceGainBoost: (boost: number) => void;
   onSetVoiceClearVocalMode: (clear: boolean) => void;
+  onSetVoiceNoiseSuppression: (enabled: boolean) => void;
+  onSetVoiceAudioNormalization: (enabled: boolean) => void;
   onSetVoicePushToTalkMode: (ptt: boolean) => void;
   onSetVoicePushToTalkPressed: (pressed: boolean) => void;
   onToggleMuteVoicePeer: (peerId: string) => void;
@@ -320,6 +324,8 @@ export function GameHUD({
   voiceIsDeafened,
   voiceGainBoost,
   voiceClearVocalMode,
+  voiceNoiseSuppression,
+  voiceAudioNormalization,
   voicePushToTalkMode,
   voicePttHolding,
   voiceLocalSpeaking,
@@ -334,6 +340,8 @@ export function GameHUD({
   onToggleVoiceDeafen,
   onSetVoiceGainBoost,
   onSetVoiceClearVocalMode,
+  onSetVoiceNoiseSuppression,
+  onSetVoiceAudioNormalization,
   onSetVoicePushToTalkMode,
   onSetVoicePushToTalkPressed,
   onToggleMuteVoicePeer,
@@ -1653,6 +1661,32 @@ export function GameHUD({
                     }`}
                   >
                     Tự nhiên (Gốc)
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => onSetVoiceNoiseSuppression(!voiceNoiseSuppression)}
+                    title="Tự động giảm tiếng ồn nền, tiếng quạt và nhiễu micro khi tạm ngắt lời"
+                    className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
+                      voiceNoiseSuppression
+                        ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
+                        : 'bg-white/6 text-slate-400 border-white/10 hover:bg-white/12'
+                    }`}
+                  >
+                    {voiceNoiseSuppression ? '✓ Lọc ồn nền' : 'Lọc ồn nền: Tắt'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSetVoiceAudioNormalization(!voiceAudioNormalization)}
+                    title="Tự động cân bằng âm lượng (nén động & giới hạn đỉnh) giúp tiếng bạn bè đều và êm"
+                    className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
+                      voiceAudioNormalization
+                        ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
+                        : 'bg-white/6 text-slate-400 border-white/10 hover:bg-white/12'
+                    }`}
+                  >
+                    {voiceAudioNormalization ? '✓ Chuẩn hóa tiếng' : 'Chuẩn hóa: Tắt'}
                   </button>
                 </div>
               </div>

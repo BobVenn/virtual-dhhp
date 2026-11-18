@@ -29,8 +29,15 @@ interface PeerPlaybackGraph {
   presenceFilter: BiquadFilterNode;
   airShelf: BiquadFilterNode;
   hissCut: BiquadFilterNode;
+  noiseAnalyser: AnalyserNode;
+  noiseBuffer: Float32Array<ArrayBuffer>;
+  noiseGateGain: GainNode;
+  normalizer: DynamicsCompressorNode;
+  makeupGain: GainNode;
   preGain: GainNode;
-  compressor: DynamicsCompressorNode;
+  limiter: DynamicsCompressorNode;
+  gateHoldUntil: number;
+  gateOpen: boolean;
 }
 
 interface UsePlayerVoiceChatOptions {
@@ -54,6 +61,10 @@ export const VOICE_PROXIMITY_FULL_M = 10;
 export const VOICE_PROXIMITY_MAX_M = 24;
 const VAD_RMS_THRESHOLD = 0.02;
 const VAD_HOLD_MS = 380;
+const NOISE_GATE_OPEN_RMS = 0.0075;
+const NOISE_GATE_CLOSE_RMS = 0.0045;
+const NOISE_GATE_HOLD_MS = 260;
+const NOISE_GATE_FLOOR_GAIN = 0.12;
 
 function computeProximityVolume(distance: number | null): number {
   if (distance === null || !Number.isFinite(distance)) return 0;
@@ -217,7 +228,7 @@ function applyVocalEqToGraph(
 ): void {
   const t = ctx.currentTime;
   if (clearMode) {
-    graph.highpass.frequency.setTargetAtTime(90, t, 0.03);
+    graph.highpass.frequency.setTargetAtTime(95, t, 0.03);
     graph.deMudFilter.gain.setTargetAtTime(-3.5, t, 0.03);
     graph.presenceFilter.gain.setTargetAtTime(3.5, t, 0.03);
     graph.airShelf.gain.setTargetAtTime(2.5, t, 0.03);
@@ -229,6 +240,35 @@ function applyVocalEqToGraph(
     graph.airShelf.gain.setTargetAtTime(0, t, 0.03);
     graph.hissCut.frequency.setTargetAtTime(18000, t, 0.03);
   }
+}
+
+function applyAudioNormalizationToGraph(
+  graph: PeerPlaybackGraph,
+  ctx: AudioContext,
+  normalizeEnabled: boolean
+): void {
+  const t = ctx.currentTime;
+  if (normalizeEnabled) {
+    // Stage 1: Gentle RMS leveler brings quiet phone mics up & smooths loud speakers
+    graph.normalizer.threshold.setTargetAtTime(-30, t, 0.03);
+    graph.normalizer.knee.setTargetAtTime(24, t, 0.03);
+    graph.normalizer.ratio.setTargetAtTime(3.5, t, 0.03);
+    graph.normalizer.attack.setTargetAtTime(0.012, t, 0.03);
+    graph.normalizer.release.setTargetAtTime(0.24, t, 0.03);
+    graph.makeupGain.gain.setTargetAtTime(1.35, t, 0.03);
+  } else {
+    // Transparent bypass on normalizer stage while keeping safety limiter active
+    graph.normalizer.threshold.setTargetAtTime(0, t, 0.03);
+    graph.normalizer.knee.setTargetAtTime(0, t, 0.03);
+    graph.normalizer.ratio.setTargetAtTime(1, t, 0.03);
+    graph.makeupGain.gain.setTargetAtTime(1.0, t, 0.03);
+  }
+  // Stage 2: Safety brickwall soft limiter prevents clipping for all players
+  graph.limiter.threshold.setTargetAtTime(-8, t, 0.03);
+  graph.limiter.knee.setTargetAtTime(6, t, 0.03);
+  graph.limiter.ratio.setTargetAtTime(12, t, 0.03);
+  graph.limiter.attack.setTargetAtTime(0.002, t, 0.03);
+  graph.limiter.release.setTargetAtTime(0.12, t, 0.03);
 }
 
 export function usePlayerVoiceChat({
@@ -246,6 +286,10 @@ export function usePlayerVoiceChat({
   const [isDeafened, setIsDeafened] = useState(false);
   const [voiceGainBoost, setVoiceGainBoostState] = useState<number>(2.4);
   const [clearVocalMode, setClearVocalModeState] = useState<boolean>(true);
+  const [noiseSuppressionEnabled, setNoiseSuppressionEnabledState] =
+    useState<boolean>(true);
+  const [audioNormalizationEnabled, setAudioNormalizationEnabledState] =
+    useState<boolean>(true);
   const [pushToTalkMode, setPushToTalkModeState] = useState(false);
   const [pttHolding, setPttHolding] = useState(false);
   const [localSpeaking, setLocalSpeaking] = useState(false);
@@ -306,6 +350,10 @@ export function usePlayerVoiceChat({
   voiceGainBoostRef.current = voiceGainBoost;
   const clearVocalModeRef = useRef(clearVocalMode);
   clearVocalModeRef.current = clearVocalMode;
+  const noiseSuppressionEnabledRef = useRef(noiseSuppressionEnabled);
+  noiseSuppressionEnabledRef.current = noiseSuppressionEnabled;
+  const audioNormalizationEnabledRef = useRef(audioNormalizationEnabled);
+  audioNormalizationEnabledRef.current = audioNormalizationEnabled;
   const pushToTalkModeRef = useRef(pushToTalkMode);
   pushToTalkModeRef.current = pushToTalkMode;
   const pttHoldingRef = useRef(pttHolding);
@@ -346,8 +394,12 @@ export function usePlayerVoiceChat({
       graph.presenceFilter.disconnect();
       graph.airShelf.disconnect();
       graph.hissCut.disconnect();
+      graph.noiseAnalyser.disconnect();
+      graph.noiseGateGain.disconnect();
+      graph.normalizer.disconnect();
+      graph.makeupGain.disconnect();
       graph.preGain.disconnect();
-      graph.compressor.disconnect();
+      graph.limiter.disconnect();
     } catch {
       // Ignore disconnect errors
     }
@@ -368,7 +420,7 @@ export function usePlayerVoiceChat({
 
         const highpass = ctx.createBiquadFilter();
         highpass.type = 'highpass';
-        highpass.frequency.value = clearVocalModeRef.current ? 90 : 85;
+        highpass.frequency.value = clearVocalModeRef.current ? 95 : 85;
 
         const deMudFilter = ctx.createBiquadFilter();
         deMudFilter.type = 'peaking';
@@ -392,25 +444,51 @@ export function usePlayerVoiceChat({
         hissCut.frequency.value = clearVocalModeRef.current ? 13500 : 18000;
         hissCut.Q.value = 0.7;
 
+        // Analyser + adaptive noise-gate GainNode attenuates room hiss/fan noise between words
+        const noiseAnalyser = ctx.createAnalyser();
+        noiseAnalyser.fftSize = 256;
+        noiseAnalyser.smoothingTimeConstant = 0.4;
+        const noiseBuffer = new Float32Array(
+          new ArrayBuffer(noiseAnalyser.fftSize * Float32Array.BYTES_PER_ELEMENT)
+        );
+
+        const noiseGateGain = ctx.createGain();
+        noiseGateGain.gain.value = 1.0;
+
+        // Stage 1 audio normalizer: levels quiet & loud voices consistently
+        const normalizer = ctx.createDynamicsCompressor();
+        normalizer.threshold.value = -30;
+        normalizer.knee.value = 24;
+        normalizer.ratio.value = 3.5;
+        normalizer.attack.value = 0.012;
+        normalizer.release.value = 0.24;
+
+        const makeupGain = ctx.createGain();
+        makeupGain.gain.value = audioNormalizationEnabledRef.current ? 1.35 : 1.0;
+
         const preGain = ctx.createGain();
         preGain.gain.value = 0;
 
-        // Smooth studio vocal limiter/leveler to keep voice full and pleasant without harsh clipping
-        const compressor = ctx.createDynamicsCompressor();
-        compressor.threshold.value = -18;
-        compressor.knee.value = 16;
-        compressor.ratio.value = 4.5;
-        compressor.attack.value = 0.005;
-        compressor.release.value = 0.16;
+        // Stage 2 safety brickwall limiter: prevents distortion when boosted
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -8;
+        limiter.knee.value = 6;
+        limiter.ratio.value = 12;
+        limiter.attack.value = 0.002;
+        limiter.release.value = 0.12;
 
         source.connect(highpass);
         highpass.connect(deMudFilter);
         deMudFilter.connect(presenceFilter);
         presenceFilter.connect(airShelf);
         airShelf.connect(hissCut);
-        hissCut.connect(preGain);
-        preGain.connect(compressor);
-        compressor.connect(ctx.destination);
+        hissCut.connect(noiseAnalyser);
+        hissCut.connect(noiseGateGain);
+        noiseGateGain.connect(normalizer);
+        normalizer.connect(makeupGain);
+        makeupGain.connect(preGain);
+        preGain.connect(limiter);
+        limiter.connect(ctx.destination);
 
         const graph: PeerPlaybackGraph = {
           stream,
@@ -420,10 +498,18 @@ export function usePlayerVoiceChat({
           presenceFilter,
           airShelf,
           hissCut,
+          noiseAnalyser,
+          noiseBuffer,
+          noiseGateGain,
+          normalizer,
+          makeupGain,
           preGain,
-          compressor,
+          limiter,
+          gateHoldUntil: 0,
+          gateOpen: true,
         };
         applyVocalEqToGraph(graph, ctx, clearVocalModeRef.current);
+        applyAudioNormalizationToGraph(graph, ctx, audioNormalizationEnabledRef.current);
         peerPlaybackGraphRef.current.set(peerId, graph);
       } catch {
         // Fallback to raw <audio> element volume if WebAudio source fails
@@ -734,10 +820,14 @@ export function usePlayerVoiceChat({
           void ctx.resume();
         }
         const source = ctx.createMediaStreamSource(vadStream);
+        const vadHighpass = ctx.createBiquadFilter();
+        vadHighpass.type = 'highpass';
+        vadHighpass.frequency.value = 95;
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 512;
         analyser.smoothingTimeConstant = 0.35;
-        source.connect(analyser);
+        source.connect(vadHighpass);
+        vadHighpass.connect(analyser);
 
         audioCtxRef.current = ctx;
         analyserRef.current = analyser;
@@ -1090,7 +1180,7 @@ export function usePlayerVoiceChat({
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
-          noiseSuppression: true,
+          noiseSuppression: noiseSuppressionEnabledRef.current,
           autoGainControl: true,
           channelCount: 1,
           sampleRate: 48000,
@@ -1106,7 +1196,7 @@ export function usePlayerVoiceChat({
           return await navigator.mediaDevices.getUserMedia({
             audio: {
               echoCancellation: true,
-              noiseSuppression: true,
+              noiseSuppression: noiseSuppressionEnabledRef.current,
               autoGainControl: true,
               channelCount: 1,
             },
@@ -1447,6 +1537,44 @@ export function usePlayerVoiceChat({
     });
   }, []);
 
+  const setNoiseSuppressionEnabled = useCallback((nextEnabled: boolean) => {
+    noiseSuppressionEnabledRef.current = nextEnabled;
+    setNoiseSuppressionEnabledState(nextEnabled);
+
+    if (localStreamRef.current) {
+      localStreamRef.current.getAudioTracks().forEach((track) => {
+        if (typeof track.applyConstraints === 'function') {
+          void track
+            .applyConstraints({
+              echoCancellation: true,
+              noiseSuppression: nextEnabled,
+              autoGainControl: true,
+            })
+            .catch(() => {});
+        }
+      });
+    }
+
+    const ctx = playbackCtxRef.current;
+    if (!ctx) return;
+    if (!nextEnabled) {
+      peerPlaybackGraphRef.current.forEach((graph) => {
+        graph.gateOpen = true;
+        graph.noiseGateGain.gain.setTargetAtTime(1.0, ctx.currentTime, 0.02);
+      });
+    }
+  }, []);
+
+  const setAudioNormalizationEnabled = useCallback((nextEnabled: boolean) => {
+    audioNormalizationEnabledRef.current = nextEnabled;
+    setAudioNormalizationEnabledState(nextEnabled);
+    const ctx = playbackCtxRef.current;
+    if (!ctx) return;
+    peerPlaybackGraphRef.current.forEach((graph) => {
+      applyAudioNormalizationToGraph(graph, ctx, nextEnabled);
+    });
+  }, []);
+
   const toggleDeafen = useCallback(() => {
     setIsDeafened((prev) => {
       const next = !prev;
@@ -1528,6 +1656,53 @@ export function usePlayerVoiceChat({
     return () => window.clearInterval(interval);
   }, [status, syncAllPeerAudioVolumes]);
 
+  // Real-time Web Audio adaptive noise-gate loop per remote peer (suppresses background fan/mic hiss between words)
+  useEffect(() => {
+    if (status !== 'connected') return;
+    const gateTimer = window.setInterval(() => {
+      const ctx = playbackCtxRef.current;
+      if (!ctx || ctx.state !== 'running' || peerPlaybackGraphRef.current.size === 0) {
+        return;
+      }
+      const now = Date.now();
+      const gateActive = noiseSuppressionEnabledRef.current;
+      peerPlaybackGraphRef.current.forEach((graph) => {
+        if (!gateActive) {
+          if (!graph.gateOpen) {
+            graph.gateOpen = true;
+            graph.noiseGateGain.gain.setTargetAtTime(1.0, ctx.currentTime, 0.02);
+          }
+          return;
+        }
+        graph.noiseAnalyser.getFloatTimeDomainData(graph.noiseBuffer);
+        let sumSq = 0;
+        const buf = graph.noiseBuffer;
+        for (let i = 0; i < buf.length; i++) {
+          const s = buf[i];
+          sumSq += s * s;
+        }
+        const rms = Math.sqrt(sumSq / buf.length);
+        if (rms >= NOISE_GATE_OPEN_RMS) {
+          graph.gateHoldUntil = now + NOISE_GATE_HOLD_MS;
+          if (!graph.gateOpen) {
+            graph.gateOpen = true;
+            graph.noiseGateGain.gain.setTargetAtTime(1.0, ctx.currentTime, 0.015);
+          }
+        } else if (rms < NOISE_GATE_CLOSE_RMS && now > graph.gateHoldUntil) {
+          if (graph.gateOpen) {
+            graph.gateOpen = false;
+            graph.noiseGateGain.gain.setTargetAtTime(
+              NOISE_GATE_FLOOR_GAIN,
+              ctx.currentTime,
+              0.08
+            );
+          }
+        }
+      });
+    }, 45);
+    return () => window.clearInterval(gateTimer);
+  }, [status]);
+
   // Auto-unlock remote <audio> & WebAudio playback on next tap if mobile browser blocked autoplay
   useEffect(() => {
     if (status !== 'connected') return;
@@ -1603,6 +1778,8 @@ export function usePlayerVoiceChat({
     isDeafened,
     voiceGainBoost,
     clearVocalMode,
+    noiseSuppressionEnabled,
+    audioNormalizationEnabled,
     pushToTalkMode,
     pttHolding,
     localSpeaking,
@@ -1619,6 +1796,8 @@ export function usePlayerVoiceChat({
     toggleMutePeer,
     setVoiceGainBoost,
     setClearVocalMode,
+    setNoiseSuppressionEnabled,
+    setAudioNormalizationEnabled,
     setPushToTalkMode,
     setPushToTalkPressed,
   };
