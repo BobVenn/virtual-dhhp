@@ -7,6 +7,7 @@ import {
   Bike,
   BookMarked,
   BookOpen,
+  Calendar,
   Camera,
   ChevronDown,
   ChevronUp,
@@ -529,6 +530,9 @@ export function GameHUD({
                   {activeInteractablePrompt.kind === 'office_service' && (
                     <Printer className="w-3.5 h-3.5 text-sky-300 shrink-0" />
                   )}
+                  {activeInteractablePrompt.kind === 'event_billboard' && (
+                    <Calendar className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  )}
                   <span className="truncate">
                     {activeInteractablePrompt.promptLabel} · {activeInteractablePrompt.title}
                   </span>
@@ -569,6 +573,9 @@ export function GameHUD({
                     )}
                     {activeInteractablePrompt.kind === 'karaoke_speaker' && (
                       <Music2 className="w-3.5 h-3.5 text-[#1ed760] shrink-0" />
+                    )}
+                    {activeInteractablePrompt.kind === 'event_billboard' && (
+                      <Calendar className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                     )}
                     <span className="truncate">
                       Tương tác · {activeInteractablePrompt.promptLabel}

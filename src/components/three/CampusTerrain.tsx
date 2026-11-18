@@ -84,7 +84,6 @@ const SURROUNDING_CONTEXT: { x: number; z: number; w: number; h: number; d: numb
   { x: -64, z: 187.5, w: 24, h: 11, d: 12, color: '#e3dcd0' },
   { x: -36, z: 187.0, w: 22, h: 9, d: 11, color: '#d6cfc2' },
   { x: 18, z: 143, w: 24, h: 10, d: 10, color: '#e0d8c8' },
-  { x: 64, z: 141, w: 20, h: 9, d: 12, color: '#d8d0c2' },
   { x: -92, z: 80, w: 14, h: 10, d: 24, color: '#ded6c7' },
   { x: -93, z: 20, w: 14, h: 9, d: 30, color: '#d7cfc1' },
   { x: -94, z: -45, w: 15, h: 12, d: 28, color: '#e2d9c9' },
