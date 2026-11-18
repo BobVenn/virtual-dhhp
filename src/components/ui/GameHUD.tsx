@@ -470,40 +470,42 @@ export function GameHUD({
             </button>
           )}
 
-          {activeBikePrompt && (
-            <button
-              type="button"
-              onClick={onBoardBike ?? onInspect}
-              className="pointer-events-auto flex items-center gap-2 sm:gap-2.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-slate-950/92 text-white border border-amber-400/75 shadow-2xl hover:bg-slate-900 active:scale-[0.98] transition-all cursor-pointer"
-            >
-              <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 rounded-md bg-amber-400 text-slate-950 text-xs font-bold shrink-0">
-                E
-              </span>
-              <div className="text-left min-w-0">
-                <div className="text-xs sm:text-sm font-semibold leading-tight flex items-center gap-1.5">
-                  <Bike className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span className="truncate">
-                    Ngồi sau xe của {activeBikePrompt.name}
-                  </span>
-                </div>
-                <div className="text-[10px] sm:text-[11px] text-slate-300 mt-0.5 truncate">
-                  {activeBikePrompt.classGroup
-                    ? `${activeBikePrompt.classGroup} · Chở 2 dạo quanh ĐHHP`
-                    : 'Cùng dạo quanh sân trường ĐHHP'}
-                </div>
+          {activeBikePrompt &&
+            (showTouchControls ? (
+              <div className="pointer-events-none px-3 py-1 rounded-lg bg-slate-950/78 text-slate-100 border border-amber-400/45 shadow text-[11px] font-medium flex items-center gap-1.5 truncate">
+                <Bike className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span className="truncate">
+                  Ngồi sau xe của {activeBikePrompt.name}
+                </span>
               </div>
-            </button>
-          )}
-          {activeInteractablePrompt && (
-            <button
-              onClick={onInspect}
-              className="pointer-events-auto flex items-center gap-2 sm:gap-2.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-slate-950/92 text-white border border-amber-400/70 shadow-2xl hover:bg-slate-900 active:scale-[0.98] transition-all cursor-pointer"
-            >
-              <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 rounded-md bg-amber-400 text-slate-950 text-xs font-bold shrink-0">
-                E
-              </span>
-              <div className="text-left min-w-0">
-                <div className="text-xs sm:text-sm font-semibold leading-tight flex items-center gap-1.5">
+            ) : (
+              <button
+                type="button"
+                onClick={onBoardBike ?? onInspect}
+                className="pointer-events-auto flex items-center gap-2 sm:gap-2.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-slate-950/92 text-white border border-amber-400/75 shadow-2xl hover:bg-slate-900 active:scale-[0.98] transition-all cursor-pointer"
+              >
+                <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 rounded-md bg-amber-400 text-slate-950 text-xs font-bold shrink-0">
+                  E
+                </span>
+                <div className="text-left min-w-0">
+                  <div className="text-xs sm:text-sm font-semibold leading-tight flex items-center gap-1.5">
+                    <Bike className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span className="truncate">
+                      Ngồi sau xe của {activeBikePrompt.name}
+                    </span>
+                  </div>
+                  <div className="text-[10px] sm:text-[11px] text-slate-300 mt-0.5 truncate">
+                    {activeBikePrompt.classGroup
+                      ? `${activeBikePrompt.classGroup} · Chở 2 dạo quanh ĐHHP`
+                      : 'Cùng dạo quanh sân trường ĐHHP'}
+                  </div>
+                </div>
+              </button>
+            ))}
+          {activeInteractablePrompt &&
+            (showTouchControls ? (
+              activeInteractablePrompt.kind === 'karaoke_speaker' ? null : (
+                <div className="pointer-events-none px-3 py-1 rounded-lg bg-slate-950/78 text-slate-100 border border-amber-400/40 shadow text-[11px] font-medium flex items-center gap-1.5 truncate">
                   {activeInteractablePrompt.kind === 'canteen_vendor' && (
                     <UtensilsCrossed className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                   )}
@@ -527,21 +529,57 @@ export function GameHUD({
                   {activeInteractablePrompt.kind === 'office_service' && (
                     <Printer className="w-3.5 h-3.5 text-sky-300 shrink-0" />
                   )}
-                  {activeInteractablePrompt.kind === 'karaoke_speaker' && (
-                    <Music2 className="w-3.5 h-3.5 text-[#1ed760] shrink-0" />
-                  )}
                   <span className="truncate">
-                    {showTouchControls
-                      ? activeInteractablePrompt.promptLabel
-                      : `Tương tác · ${activeInteractablePrompt.promptLabel}`}
+                    {activeInteractablePrompt.promptLabel} · {activeInteractablePrompt.title}
                   </span>
                 </div>
-                <div className="text-[10px] sm:text-[11px] text-slate-300 mt-0.5 truncate">
-                  {activeInteractablePrompt.title}
+              )
+            ) : (
+              <button
+                onClick={onInspect}
+                className="pointer-events-auto flex items-center gap-2 sm:gap-2.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-slate-950/92 text-white border border-amber-400/70 shadow-2xl hover:bg-slate-900 active:scale-[0.98] transition-all cursor-pointer"
+              >
+                <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 rounded-md bg-amber-400 text-slate-950 text-xs font-bold shrink-0">
+                  E
+                </span>
+                <div className="text-left min-w-0">
+                  <div className="text-xs sm:text-sm font-semibold leading-tight flex items-center gap-1.5">
+                    {activeInteractablePrompt.kind === 'canteen_vendor' && (
+                      <UtensilsCrossed className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    )}
+                    {activeInteractablePrompt.kind === 'tv' && (
+                      <Tv className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                    )}
+                    {activeInteractablePrompt.kind === 'seat' && (
+                      <Armchair className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                    )}
+                    {(activeInteractablePrompt.kind === 'bookshelf' ||
+                      activeInteractablePrompt.kind === 'librarian' ||
+                      activeInteractablePrompt.kind === 'chalkboard') && (
+                      <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    )}
+                    {activeInteractablePrompt.kind === 'fitness_equipment' && (
+                      <Dumbbell className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                    )}
+                    {activeInteractablePrompt.kind === 'track_start' && (
+                      <Timer className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    )}
+                    {activeInteractablePrompt.kind === 'office_service' && (
+                      <Printer className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                    )}
+                    {activeInteractablePrompt.kind === 'karaoke_speaker' && (
+                      <Music2 className="w-3.5 h-3.5 text-[#1ed760] shrink-0" />
+                    )}
+                    <span className="truncate">
+                      Tương tác · {activeInteractablePrompt.promptLabel}
+                    </span>
+                  </div>
+                  <div className="text-[10px] sm:text-[11px] text-slate-300 mt-0.5 truncate">
+                    {activeInteractablePrompt.title}
+                  </div>
                 </div>
-              </div>
-            </button>
-          )}
+              </button>
+            ))}
 
           {!seatedInteractable && diningOrder?.status === 'carrying' && diningDishInfo && (
             <div className="pointer-events-none px-3 py-1.5 rounded-xl bg-amber-950/90 text-amber-100 border border-amber-400/60 shadow-lg text-[11px] sm:text-xs font-medium text-center">
@@ -645,20 +683,24 @@ export function GameHUD({
         </div>
       )}
 
-      {footballHUD.nearBall && !isFlying && !seatedInteractable && !activeInteractablePrompt && (
-        <div className="fixed bottom-24 md:bottom-20 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
-          <button
-            type="button"
-            onClick={onShootBall}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-950/92 hover:bg-emerald-900 text-white border-2 border-emerald-400/80 shadow-2xl text-xs sm:text-sm font-bold cursor-pointer active:scale-95 transition-all"
-          >
-            <span className="font-mono-key px-1.5 py-0.5 rounded bg-emerald-400 text-slate-950 text-xs font-extrabold">
-              F / Click
-            </span>
-            <span>Sút bóng</span>
-          </button>
-        </div>
-      )}
+      {!showTouchControls &&
+        footballHUD.nearBall &&
+        !isFlying &&
+        !seatedInteractable &&
+        !activeInteractablePrompt && (
+          <div className="fixed bottom-24 md:bottom-20 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
+            <button
+              type="button"
+              onClick={onShootBall}
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-950/92 hover:bg-emerald-900 text-white border-2 border-emerald-400/80 shadow-2xl text-xs sm:text-sm font-bold cursor-pointer active:scale-95 transition-all"
+            >
+              <span className="font-mono-key px-1.5 py-0.5 rounded bg-emerald-400 text-slate-950 text-xs font-extrabold">
+                F / Click
+              </span>
+              <span>Sút bóng</span>
+            </button>
+          </div>
+        )}
 
       {footballHUD.inStadium && footballHUD.goalBanner && (
         <div className="fixed top-20 md:top-24 left-1/2 -translate-x-1/2 z-30 pointer-events-none max-w-lg w-[92%] sm:w-auto">
@@ -724,41 +766,55 @@ export function GameHUD({
         {(activeNpcPrompt || activeGuestbookPrompt || activeLandmarkPrompt) && (
           <div
             className={`flex justify-center ${
-              showTouchControls ? 'mb-24 md:mb-4' : 'mb-2'
+              showTouchControls ? 'mb-20 md:mb-4' : 'mb-2'
             }`}
           >
-            {activeNpcPrompt && (
-              <button
-                onClick={onInspect}
-                className="pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-950/90 text-white border border-amber-400/60 shadow-xl text-xs font-semibold cursor-pointer"
-              >
-                <span className="font-mono-key px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-bold">
-                  E
-                </span>
-                <span>{activeNpcPrompt.name}</span>
-              </button>
-            )}
-            {activeGuestbookPrompt && (
-              <button
-                onClick={onInspect}
-                className="pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0c3570]/95 text-white border border-amber-400/70 shadow-xl text-xs font-semibold cursor-pointer"
-              >
-                <span className="font-mono-key px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-bold">
-                  E
-                </span>
-                <span>{activeGuestbookPrompt.title}</span>
-              </button>
-            )}
-            {activeLandmarkPrompt && (
-              <button
-                onClick={onInspect}
-                className="pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-950/90 text-white border border-white/25 shadow-xl text-xs font-semibold cursor-pointer"
-              >
-                <span className="font-mono-key px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-bold">
-                  E
-                </span>
-                <span>Xem {activeLandmarkPrompt.code}</span>
-              </button>
+            {showTouchControls ? (
+              <div className="pointer-events-none px-3 py-1 rounded-lg bg-slate-950/80 text-white border border-white/15 shadow text-[11px] font-medium truncate max-w-[60vw]">
+                {activeNpcPrompt
+                  ? activeNpcPrompt.name
+                  : activeGuestbookPrompt
+                  ? activeGuestbookPrompt.title
+                  : activeLandmarkPrompt
+                  ? activeLandmarkPrompt.code
+                  : ''}
+              </div>
+            ) : (
+              <>
+                {activeNpcPrompt && (
+                  <button
+                    onClick={onInspect}
+                    className="pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-950/90 text-white border border-amber-400/60 shadow-xl text-xs font-semibold cursor-pointer"
+                  >
+                    <span className="font-mono-key px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-bold">
+                      E
+                    </span>
+                    <span>{activeNpcPrompt.name}</span>
+                  </button>
+                )}
+                {activeGuestbookPrompt && (
+                  <button
+                    onClick={onInspect}
+                    className="pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0c3570]/95 text-white border border-amber-400/70 shadow-xl text-xs font-semibold cursor-pointer"
+                  >
+                    <span className="font-mono-key px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-bold">
+                      E
+                    </span>
+                    <span>{activeGuestbookPrompt.title}</span>
+                  </button>
+                )}
+                {activeLandmarkPrompt && (
+                  <button
+                    onClick={onInspect}
+                    className="pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-950/90 text-white border border-white/25 shadow-xl text-xs font-semibold cursor-pointer"
+                  >
+                    <span className="font-mono-key px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-bold">
+                      E
+                    </span>
+                    <span>Xem {activeLandmarkPrompt.code}</span>
+                  </button>
+                )}
+              </>
             )}
           </div>
         )}
@@ -1514,73 +1570,83 @@ export function GameHUD({
 
         <div
           className={`flex flex-col items-center gap-2 mx-auto ${
-            showTouchControls ? 'mb-24 md:mb-0 max-w-[60vw] md:max-w-none' : ''
+            showTouchControls ? 'mb-20 md:mb-0 max-w-[58vw] md:max-w-none' : ''
           }`}
         >
-          {activeNpcPrompt && (
-            <button
-              onClick={onInspect}
-              className={`pointer-events-auto flex items-center gap-2.5 md:gap-3 px-3.5 py-2.5 md:px-5 md:py-3 rounded-xl border shadow-xl active:scale-[0.99] transition-all cursor-pointer ${
-                activeNpcPrompt.isGuard
-                  ? 'bg-slate-900 text-white border-amber-400/70 hover:bg-slate-800'
-                  : activeNpcPrompt.isVolunteer
-                  ? 'bg-sky-950 text-white border-sky-400/60 hover:bg-sky-900'
-                  : 'bg-[#faf8f4] text-slate-900 border-stone-300 hover:bg-white'
-              }`}
-            >
-              <span
-                className={`font-mono-key inline-flex items-center justify-center w-6 h-6 md:w-7 md:h-7 rounded-md text-xs font-bold shrink-0 ${
+          {activeNpcPrompt &&
+            (showTouchControls ? (
+              <div className="pointer-events-none px-3 py-1 rounded-lg bg-slate-950/80 text-white border border-white/15 shadow text-[11px] font-medium truncate max-w-full">
+                {activeNpcPrompt.name} · {activeNpcPrompt.locationLabel}
+              </div>
+            ) : (
+              <button
+                onClick={onInspect}
+                className={`pointer-events-auto flex items-center gap-2.5 md:gap-3 px-3.5 py-2.5 md:px-5 md:py-3 rounded-xl border shadow-xl active:scale-[0.99] transition-all cursor-pointer ${
                   activeNpcPrompt.isGuard
-                    ? 'bg-amber-400 text-slate-950'
+                    ? 'bg-slate-900 text-white border-amber-400/70 hover:bg-slate-800'
                     : activeNpcPrompt.isVolunteer
-                    ? 'bg-sky-400 text-slate-950'
-                    : 'bg-amber-500 text-slate-950'
+                    ? 'bg-sky-950 text-white border-sky-400/60 hover:bg-sky-900'
+                    : 'bg-[#faf8f4] text-slate-900 border-stone-300 hover:bg-white'
                 }`}
               >
-                E
-              </span>
-              <div className="text-left min-w-0">
-                <div className="text-xs md:text-sm font-semibold leading-tight truncate">
-                  {activeNpcPrompt.isGuard
-                    ? questStep === 1
-                      ? `Báo danh nhận Thẻ SV · ${activeNpcPrompt.name}`
-                      : `Trò chuyện với ${activeNpcPrompt.name}`
-                    : activeNpcPrompt.isVolunteer
-                    ? questStep === 1
-                      ? `Báo danh nhận Thẻ SV · ${activeNpcPrompt.name}`
-                      : `Trò chuyện với ${activeNpcPrompt.name}`
-                    : `Hỏi thăm ${activeNpcPrompt.name}`}
-                </div>
-                <div
-                  className={`text-[10px] md:text-xs truncate ${
-                    activeNpcPrompt.isVolunteer ? 'text-sky-200' : 'text-slate-500'
+                <span
+                  className={`font-mono-key inline-flex items-center justify-center w-6 h-6 md:w-7 md:h-7 rounded-md text-xs font-bold shrink-0 ${
+                    activeNpcPrompt.isGuard
+                      ? 'bg-amber-400 text-slate-950'
+                      : activeNpcPrompt.isVolunteer
+                      ? 'bg-sky-400 text-slate-950'
+                      : 'bg-amber-500 text-slate-950'
                   }`}
                 >
-                  {activeNpcPrompt.majorYear} · {activeNpcPrompt.locationLabel}
+                  E
+                </span>
+                <div className="text-left min-w-0">
+                  <div className="text-xs md:text-sm font-semibold leading-tight truncate">
+                    {activeNpcPrompt.isGuard
+                      ? questStep === 1
+                        ? `Báo danh nhận Thẻ SV · ${activeNpcPrompt.name}`
+                        : `Trò chuyện với ${activeNpcPrompt.name}`
+                      : activeNpcPrompt.isVolunteer
+                      ? questStep === 1
+                        ? `Báo danh nhận Thẻ SV · ${activeNpcPrompt.name}`
+                        : `Trò chuyện với ${activeNpcPrompt.name}`
+                      : `Hỏi thăm ${activeNpcPrompt.name}`}
+                  </div>
+                  <div
+                    className={`text-[10px] md:text-xs truncate ${
+                      activeNpcPrompt.isVolunteer ? 'text-sky-200' : 'text-slate-500'
+                    }`}
+                  >
+                    {activeNpcPrompt.majorYear} · {activeNpcPrompt.locationLabel}
+                  </div>
                 </div>
-              </div>
-            </button>
-          )}
+              </button>
+            ))}
 
-          {activeGuestbookPrompt && (
-            <button
-              onClick={onInspect}
-              className="pointer-events-auto flex items-center gap-2.5 md:gap-3 px-3.5 py-2.5 md:px-5 md:py-3 rounded-xl bg-[#0c3570] text-white border-2 border-amber-400/80 shadow-2xl hover:bg-[#124a98] active:scale-[0.99] transition-all cursor-pointer"
-            >
-              <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 md:w-7 md:h-7 rounded-md bg-amber-400 text-slate-950 text-xs font-bold shrink-0">
-                E
-              </span>
-              <BookMarked className="w-4 h-4 text-amber-300 shrink-0" />
-              <div className="text-left min-w-0">
-                <div className="text-xs md:text-sm font-semibold leading-tight truncate">
-                  Mở {activeGuestbookPrompt.title}
-                </div>
-                <div className="text-[10px] md:text-xs text-sky-200 truncate">
-                  {activeGuestbookPrompt.subtitle}
-                </div>
+          {activeGuestbookPrompt &&
+            (showTouchControls ? (
+              <div className="pointer-events-none px-3 py-1 rounded-lg bg-[#0c3570]/90 text-white border border-amber-400/50 shadow text-[11px] font-medium truncate max-w-full">
+                {activeGuestbookPrompt.title}
               </div>
-            </button>
-          )}
+            ) : (
+              <button
+                onClick={onInspect}
+                className="pointer-events-auto flex items-center gap-2.5 md:gap-3 px-3.5 py-2.5 md:px-5 md:py-3 rounded-xl bg-[#0c3570] text-white border-2 border-amber-400/80 shadow-2xl hover:bg-[#124a98] active:scale-[0.99] transition-all cursor-pointer"
+              >
+                <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 md:w-7 md:h-7 rounded-md bg-amber-400 text-slate-950 text-xs font-bold shrink-0">
+                  E
+                </span>
+                <BookMarked className="w-4 h-4 text-amber-300 shrink-0" />
+                <div className="text-left min-w-0">
+                  <div className="text-xs md:text-sm font-semibold leading-tight truncate">
+                    Mở {activeGuestbookPrompt.title}
+                  </div>
+                  <div className="text-[10px] md:text-xs text-sky-200 truncate">
+                    {activeGuestbookPrompt.subtitle}
+                  </div>
+                </div>
+              </button>
+            ))}
 
           {nearbyCheckinSpot && !isFlying && !seatedInteractable && !ridingBikeHost && (
             <button
@@ -1588,9 +1654,11 @@ export function GameHUD({
               onClick={onTakePhoto}
               className="pointer-events-auto flex items-center gap-2.5 md:gap-3 px-3.5 py-2 md:px-4 md:py-2.5 rounded-xl bg-slate-950/94 text-white border-2 border-sky-400/80 shadow-2xl hover:bg-slate-900 active:scale-[0.99] transition-all cursor-pointer"
             >
-              <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 md:w-7 md:h-7 rounded-md bg-sky-400 text-slate-950 text-xs font-bold shrink-0">
-                H
-              </span>
+              {!showTouchControls && (
+                <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 md:w-7 md:h-7 rounded-md bg-sky-400 text-slate-950 text-xs font-bold shrink-0">
+                  H
+                </span>
+              )}
               <Camera className="w-4 h-4 text-amber-300 shrink-0" />
               <div className="text-left min-w-0">
                 <div className="text-xs md:text-sm font-semibold leading-tight truncate">
@@ -1605,24 +1673,29 @@ export function GameHUD({
             </button>
           )}
 
-          {activeLandmarkPrompt && (
-            <button
-              onClick={onInspect}
-              className="pointer-events-auto flex items-center gap-2.5 md:gap-3 px-3.5 py-2.5 md:px-5 md:py-3 rounded-xl bg-[#faf8f4] text-slate-900 border border-stone-300 shadow-xl hover:bg-white active:scale-[0.99] transition-all cursor-pointer"
-            >
-              <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 md:w-7 md:h-7 rounded-md bg-amber-500 text-slate-950 text-xs font-bold shrink-0">
-                E
-              </span>
-              <div className="text-left min-w-0">
-                <div className="text-xs md:text-sm font-semibold leading-tight truncate">
-                  Xem {activeLandmarkPrompt.name}
-                </div>
-                <div className="text-[10px] md:text-xs text-slate-500 truncate">
-                  {activeLandmarkPrompt.departments.slice(0, 2).join(' · ')}
-                </div>
+          {activeLandmarkPrompt &&
+            (showTouchControls ? (
+              <div className="pointer-events-none px-3 py-1 rounded-lg bg-slate-950/80 text-white border border-white/15 shadow text-[11px] font-medium truncate max-w-full">
+                {activeLandmarkPrompt.name}
               </div>
-            </button>
-          )}
+            ) : (
+              <button
+                onClick={onInspect}
+                className="pointer-events-auto flex items-center gap-2.5 md:gap-3 px-3.5 py-2.5 md:px-5 md:py-3 rounded-xl bg-[#faf8f4] text-slate-900 border border-stone-300 shadow-xl hover:bg-white active:scale-[0.99] transition-all cursor-pointer"
+              >
+                <span className="font-mono-key inline-flex items-center justify-center w-6 h-6 md:w-7 md:h-7 rounded-md bg-amber-500 text-slate-950 text-xs font-bold shrink-0">
+                  E
+                </span>
+                <div className="text-left min-w-0">
+                  <div className="text-xs md:text-sm font-semibold leading-tight truncate">
+                    Xem {activeLandmarkPrompt.name}
+                  </div>
+                  <div className="text-[10px] md:text-xs text-slate-500 truncate">
+                    {activeLandmarkPrompt.departments.slice(0, 2).join(' · ')}
+                  </div>
+                </div>
+              </button>
+            ))}
 
           {settings.showControls && !showTouchControls && (
             <div className="hidden md:flex rounded-xl bg-slate-950/86 text-slate-200 px-3.5 py-1.5 border border-white/10 text-[11px] flex-wrap items-center justify-center gap-x-2.5 gap-y-1 shadow-md">

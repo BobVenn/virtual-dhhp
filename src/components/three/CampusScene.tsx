@@ -288,7 +288,7 @@ function AdaptivePixelRatio({
   isWebView: boolean;
 }) {
   const { gl, camera } = useThree();
-  const accumRef = useRef({ frames: 0, time: 0 });
+  const accumRef = useRef({ frames: 0, time: 0, lowStreak: 0, highStreak: 0 });
   const scaleRef = useRef(1.0);
 
   const maxDpr = useMemo(
@@ -305,6 +305,8 @@ function AdaptivePixelRatio({
 
   useEffect(() => {
     scaleRef.current = 1.0;
+    accumRef.current.lowStreak = 0;
+    accumRef.current.highStreak = 0;
     gl.setPixelRatio(maxDpr);
 
     const handleResize = () => {
@@ -315,7 +317,7 @@ function AdaptivePixelRatio({
         isMobileDevice,
         quality,
       });
-      const floorDpr = isWebView ? 1.15 : isMobileDevice ? 1.25 : 1.25;
+      const floorDpr = isWebView ? 1.0 : isMobileDevice ? 1.05 : 1.1;
       gl.setPixelRatio(
         isSoftwareGl ? 1 : Math.min(clamped, Math.max(floorDpr, clamped * scaleRef.current))
       );
@@ -351,15 +353,27 @@ function AdaptivePixelRatio({
       const avgFps = acc.frames / Math.max(0.001, acc.time);
       acc.frames = 0;
       acc.time = 0;
-      // Keep DPR crisp (>= 1.25–1.35) so scene text and edges never become blurry
-      const floorDpr = isWebView ? 1.15 : isMobileDevice ? 1.35 : 1.25;
+      const floorDpr = isWebView ? 1.0 : isMobileDevice ? 1.05 : 1.1;
 
-      if (avgFps < 26 && scaleRef.current > 0.78) {
-        scaleRef.current = Math.max(0.78, scaleRef.current - 0.1);
-        gl.setPixelRatio(Math.min(maxDpr, Math.max(floorDpr, maxDpr * scaleRef.current)));
-      } else if (avgFps > 48 && scaleRef.current < 1.0) {
-        scaleRef.current = Math.min(1.0, scaleRef.current + 0.08);
-        gl.setPixelRatio(Math.min(maxDpr, Math.max(floorDpr, maxDpr * scaleRef.current)));
+      if (avgFps < 27) {
+        acc.lowStreak += 1;
+        acc.highStreak = 0;
+        if (acc.lowStreak >= 2 && scaleRef.current > 0.72) {
+          scaleRef.current = Math.max(0.72, scaleRef.current - 0.12);
+          acc.lowStreak = 0;
+          gl.setPixelRatio(Math.min(maxDpr, Math.max(floorDpr, maxDpr * scaleRef.current)));
+        }
+      } else if (avgFps > 52) {
+        acc.highStreak += 1;
+        acc.lowStreak = 0;
+        if (acc.highStreak >= 3 && scaleRef.current < 1.0) {
+          scaleRef.current = Math.min(1.0, scaleRef.current + 0.08);
+          acc.highStreak = 0;
+          gl.setPixelRatio(Math.min(maxDpr, Math.max(floorDpr, maxDpr * scaleRef.current)));
+        }
+      } else {
+        acc.lowStreak = 0;
+        acc.highStreak = 0;
       }
     }
   });

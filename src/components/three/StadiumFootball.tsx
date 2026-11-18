@@ -245,7 +245,8 @@ function drawScoreboardCanvas(
   // Footer ticker
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(14, h - 64, w - 28, 50);
-  const recentGoal = lastGoal && Date.now() - lastGoal.at < 8000 ? lastGoal : null;
+  const recentGoal =
+    lastGoal && multiplayerClient.getServerNow() - lastGoal.at < 8000 ? lastGoal : null;
   ctx.fillStyle = recentGoal ? '#fde047' : '#cbd5e1';
   ctx.font = '600 24px system-ui, -apple-system, sans-serif';
   const footerText = recentGoal
@@ -501,6 +502,8 @@ export function StadiumFootball({
     }
   };
 
+  const lastRemoteUpdatedAtRef = useRef(0);
+
   const publishNow = () => {
     if (multiplayerStatus !== 'online') return;
     const st = ballStateRef.current;
@@ -515,7 +518,7 @@ export function StadiumFootball({
       lastTouchName: st.lastTouchName,
       lastTouchId: st.lastTouchId,
       seq: st.seq,
-      updatedAt: Date.now(),
+      updatedAt: multiplayerClient.getServerNow(),
       scoreRed: st.scoreRed,
       scoreBlue: st.scoreBlue,
       resetAt: st.resetBallAt || undefined,
@@ -531,7 +534,7 @@ export function StadiumFootball({
 
     const unsub = multiplayerClient.subscribeFootball((remote) => {
       if (!remote) return;
-      const now = Date.now();
+      const now = multiplayerClient.getServerNow();
       const st = ballStateRef.current;
 
       // Sync scoreboard & goal events immediately
@@ -562,23 +565,47 @@ export function StadiumFootball({
 
       refreshScoreboard(st.scoreRed, st.scoreBlue, st.lastTouchName, st.lastGoal);
 
-      // Ignore own echo while local impulse authority window is active
+      // Ignore own echo while local impulse authority window is active or if older seq
       if (
         remote.lastTouchId === mySessionId &&
-        now < localAuthoritativeUntilRef.current
+        (now < localAuthoritativeUntilRef.current || remote.seq < st.seq)
       ) {
         return;
       }
 
+      // Drop out-of-order stale remote updates
+      if (
+        remote.seq > 0 &&
+        st.seq > 0 &&
+        remote.seq < st.seq &&
+        remote.updatedAt < lastRemoteUpdatedAtRef.current - 120
+      ) {
+        return;
+      }
+      lastRemoteUpdatedAtRef.current = Math.max(
+        lastRemoteUpdatedAtRef.current,
+        remote.updatedAt
+      );
+
       const rlx = remote.x - STADIUM_CENTER_X;
       const rlz = remote.z - STADIUM_CENTER_Z;
-      const elapsedSec = Math.max(0, Math.min(0.4, (now - remote.updatedAt) / 1000));
-      const extrapLx = rlx + remote.vx * elapsedSec;
-      const extrapLz = rlz + remote.vz * elapsedSec;
+      const elapsedSec = Math.max(0, Math.min(0.35, (now - remote.updatedAt) / 1000));
+      const isGroundRoll = remote.y <= BALL_REST_Y + 0.08 && Math.abs(remote.vy) < 0.5;
+      const horizDamp = isGroundRoll
+        ? (1 - Math.exp(-1.55 * Math.max(elapsedSec, 0.001))) / 1.55
+        : elapsedSec;
+      const extrapLx = rlx + remote.vx * (elapsedSec > 0.001 ? horizDamp : 0);
+      const extrapLz = rlz + remote.vz * (elapsedSec > 0.001 ? horizDamp : 0);
+      const extrapY = isGroundRoll
+        ? BALL_REST_Y
+        : Math.max(
+            BALL_REST_Y,
+            remote.y + remote.vy * elapsedSec - 0.5 * GRAVITY * elapsedSec * elapsedSec
+          );
 
-      st.vx = remote.vx;
-      st.vy = remote.vy;
-      st.vz = remote.vz;
+      st.vx = isGroundRoll ? remote.vx * Math.exp(-1.55 * elapsedSec) : remote.vx;
+      st.vy = isGroundRoll ? 0 : remote.vy - GRAVITY * elapsedSec;
+      st.vz = isGroundRoll ? remote.vz * Math.exp(-1.55 * elapsedSec) : remote.vz;
       st.seq = Math.max(st.seq, remote.seq);
 
       const speed = Math.hypot(remote.vx, remote.vy, remote.vz);
@@ -587,16 +614,16 @@ export function StadiumFootball({
       }
 
       const dist = Math.hypot(st.lx - extrapLx, st.lz - extrapLz);
-      if (dist > 4.2) {
+      if (dist > 4.5) {
         st.lx = extrapLx;
-        st.y = Math.max(BALL_REST_Y, remote.y);
+        st.y = extrapY;
         st.lz = extrapLz;
         remoteTargetRef.current.active = false;
       } else {
         remoteTargetRef.current = {
           active: true,
           lx: extrapLx,
-          y: Math.max(BALL_REST_Y, remote.y),
+          y: extrapY,
           lz: extrapLz,
           blendUntil: performance.now() + 180,
         };
@@ -621,7 +648,7 @@ export function StadiumFootball({
     if (dist > SHOOT_RADIUS) return;
 
     lastShotAtRef.current = nowPerf;
-    localAuthoritativeUntilRef.current = Date.now() + 650;
+    localAuthoritativeUntilRef.current = multiplayerClient.getServerNow() + 650;
     remoteTargetRef.current.active = false;
 
     const yaw = playerYawRef.current;
@@ -750,7 +777,7 @@ export function StadiumFootball({
 
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
-    const now = Date.now();
+    const now = multiplayerClient.getServerNow();
     const nowPerf = performance.now();
     const st = ballStateRef.current;
 
@@ -767,11 +794,13 @@ export function StadiumFootball({
       remoteTargetRef.current.active = false;
     }
 
-    // 2. Smooth remote reconciliation when another player recently kicked
+    // 2. Smooth remote reconciliation (advance target by ball velocity while blending to prevent rubber-banding)
     if (remoteTargetRef.current.active) {
       if (nowPerf > remoteTargetRef.current.blendUntil) {
         remoteTargetRef.current.active = false;
       } else {
+        remoteTargetRef.current.lx += st.vx * dt;
+        remoteTargetRef.current.lz += st.vz * dt;
         const alpha = 1 - Math.exp(-16 * dt);
         st.lx = THREE.MathUtils.lerp(st.lx, remoteTargetRef.current.lx, alpha);
         st.y = THREE.MathUtils.lerp(st.y, remoteTargetRef.current.y, alpha);

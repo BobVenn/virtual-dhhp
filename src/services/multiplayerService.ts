@@ -864,7 +864,7 @@ export class CampusMultiplayerClient {
             scorerId:
               typeof rawGoal.scorerId === 'string' ? rawGoal.scorerId : undefined,
             goalSide: rawGoal.goalSide === 'blue' ? 'blue' : 'red',
-            at: Number(rawGoal.at ?? 0) || Date.now(),
+            at: Number(rawGoal.at ?? 0) || this.getServerNow(),
           };
         }
 
@@ -884,7 +884,7 @@ export class CampusMultiplayerClient {
           seq: Number.isFinite(Number(raw.seq)) ? Number(raw.seq) : 0,
           updatedAt: Number.isFinite(Number(raw.updatedAt))
             ? Number(raw.updatedAt)
-            : Date.now(),
+            : this.getServerNow(),
           scoreRed: Math.max(0, Math.floor(Number(raw.scoreRed ?? 0) || 0)),
           scoreBlue: Math.max(0, Math.floor(Number(raw.scoreBlue ?? 0) || 0)),
           resetAt: Number.isFinite(Number(raw.resetAt))

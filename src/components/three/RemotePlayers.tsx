@@ -416,7 +416,9 @@ function RemotePlayerActor({
         nameplateSpriteRef.current.visible = true;
         const opacity =
           camDist <= 30 ? 1 : Math.max(0, 1 - (camDist - 30) / (52 - 30));
-        nameplateMatRef.current.opacity = opacity;
+        if (Math.abs(nameplateMatRef.current.opacity - opacity) > 0.02) {
+          nameplateMatRef.current.opacity = opacity;
+        }
       }
     }
     if (chatSpriteRef.current && chatMatRef.current) {

@@ -46,7 +46,9 @@ export function CommunityChat({
 
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const prevMsgLenRef = useRef(messages.length);
+  const knownMsgIdsRef = useRef<Set<string>>(new Set());
+  const historyHydratedRef = useRef(false);
+  const joinedAtRef = useRef<number>(Date.now());
   const hintTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -59,19 +61,41 @@ export function CommunityChat({
   }, [focusTrigger, photoMode]);
 
   useEffect(() => {
-    if (messages.length > prevMsgLenRef.current) {
-      if (!expanded || channel !== 'global') {
-        setUnreadGlobalCount((c) =>
-          Math.min(99, c + (messages.length - prevMsgLenRef.current))
-        );
+    if (messages.length === 0) {
+      if (historyHydratedRef.current) {
+        knownMsgIdsRef.current.clear();
+        historyHydratedRef.current = false;
       }
+      return;
     }
-    prevMsgLenRef.current = messages.length;
+
+    const unseenRemote = messages.filter(
+      (m) =>
+        !knownMsgIdsRef.current.has(m.id) &&
+        !m.isLocalOnly &&
+        m.senderId !== localSessionId
+    );
+    for (let i = 0; i < messages.length; i++) {
+      knownMsgIdsRef.current.add(messages[i].id);
+    }
+
+    if (!historyHydratedRef.current) {
+      historyHydratedRef.current = true;
+      // Ignore historical messages loaded on initial connect; only count messages sent genuinely after joining
+      const liveAfterJoin = unseenRemote.filter(
+        (m) => m.createdAt > joinedAtRef.current + 2500
+      );
+      if (liveAfterJoin.length > 0 && (!expanded || channel !== 'global')) {
+        setUnreadGlobalCount((c) => Math.min(99, c + liveAfterJoin.length));
+      }
+    } else if (unseenRemote.length > 0 && (!expanded || channel !== 'global')) {
+      setUnreadGlobalCount((c) => Math.min(99, c + unseenRemote.length));
+    }
 
     if (expanded && channel === 'global' && listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
-  }, [channel, expanded, messages.length]);
+  }, [channel, expanded, localSessionId, messages]);
 
   useEffect(() => {
     if (expanded && channel === 'global') {
