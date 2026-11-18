@@ -1026,8 +1026,7 @@ export class CampusMultiplayerClient {
             : 'Sinh viên ĐHHP',
         djId: typeof raw.djId === 'string' ? raw.djId : '',
         updatedAt: Number(raw.updatedAt ?? Date.now()) || Date.now(),
-        playbackMode:
-          raw.playbackMode === 'spotify_embed' ? 'spotify_embed' : 'speaker',
+        playbackMode: 'speaker',
         embedUri:
           typeof raw.embedUri === 'string' && raw.embedUri
             ? raw.embedUri.slice(0, 80)
@@ -1155,7 +1154,7 @@ export class CampusMultiplayerClient {
       djName: state.djName.slice(0, 28),
       djId: state.djId.slice(0, 40),
       updatedAt: Math.round(state.updatedAt || this.getServerNow()),
-      playbackMode: state.playbackMode,
+      playbackMode: 'speaker',
       embedUri: state.embedUri.slice(0, 80),
     };
 

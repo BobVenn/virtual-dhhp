@@ -96,7 +96,6 @@ import {
 } from './data/studentProfile';
 import { multiplayerClient } from './services/multiplayerService';
 import {
-  buildSpotifyEmbedUrl,
   DEFAULT_KARAOKE_STATE,
   fetchFullTrackYoutubeIds,
   fetchSpotifyPlaylistTracks,
@@ -4058,21 +4057,6 @@ export default function App() {
         onPrevTrack={() => {
           void stepKaraokeTrack(-1);
         }}
-        onSetPlaybackMode={(mode, embedUri) => {
-          const cur = karaokeStateRef.current;
-          const serverNow = multiplayerClient.getServerNow();
-          publishKaraokeState({
-            ...cur,
-            playbackMode: mode,
-            embedUri: embedUri ?? cur.embedUri,
-            isPlaying: mode === 'spotify_embed' ? true : cur.isPlaying,
-            seq: (cur.seq ?? 0) + 1,
-            lastAction: 'mode',
-            djName: profile.name,
-            djId: sessionIdRef.current,
-            updatedAt: serverNow,
-          });
-        }}
         onVolumeChange={(vol) => {
           setKaraokeLocalVolume(vol);
           if (vol > 0 && karaokeLocalMuted) {
@@ -4105,38 +4089,6 @@ export default function App() {
           className="w-full aspect-video bg-black"
         />
       </div>
-
-      {karaokeState.playbackMode === 'spotify_embed' &&
-        !karaokeModalOpen &&
-        gamePhase === 'playing' &&
-        footballHUD.inStadium && (
-          <div className="fixed bottom-3 right-3 z-30 w-[268px] sm:w-[300px] rounded-xl bg-[#0c1218] border border-emerald-400/50 shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-2.5 py-1 bg-[#121c24] text-[10px] font-bold text-emerald-300">
-              <span>Spotify Widget · Khán đài Nam</span>
-              <button
-                type="button"
-                onClick={() =>
-                  publishKaraokeState({
-                    ...karaokeStateRef.current,
-                    playbackMode: 'speaker',
-                    updatedAt: Date.now(),
-                  })
-                }
-                className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-rose-500/70 text-white cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-            <iframe
-              title="Spotify Mini Dock"
-              src={buildSpotifyEmbedUrl(karaokeState.embedUri)}
-              width="100%"
-              height="80"
-              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-              className="border-0 block"
-            />
-          </div>
-        )}
     </main>
   );
 }
