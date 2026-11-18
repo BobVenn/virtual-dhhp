@@ -17,13 +17,13 @@ export const STAND_STAIR_AISLES = [-11.0, -2.75, 2.75, 11.0] as const;
 export const STAND_STAIR_HALF_W = 0.75; // 1.50m wide walkable stairways
 
 export const KARAOKE_SPEAKER_ID = 'svd-south-karaoke';
-export const KARAOKE_SPEAKER_LOCAL_D = 1.48;
+export const KARAOKE_SPEAKER_LOCAL_D = 0.54;
 export const KARAOKE_SPEAKER_POS: [number, number, number] = [
   STADIUM_CENTER_X,
   STAND_TUNNEL_CEILING_Y,
   STADIUM_CENTER_Z + 14.65 + KARAOKE_SPEAKER_LOCAL_D,
 ];
-export const KARAOKE_SPEAKER_ROT_Y = 0.24;
+export const KARAOKE_SPEAKER_ROT_Y = Math.PI;
 
 export interface StadiumStandSpec {
   id: 'south' | 'north';
@@ -421,17 +421,17 @@ export function getStadiumWorldColliders(): CampusCollider[] {
 
     if (stand.id === 'south') {
       const spkZ = toWorldZBox(
-        KARAOKE_SPEAKER_LOCAL_D - 0.38,
-        KARAOKE_SPEAKER_LOCAL_D + 0.38
+        KARAOKE_SPEAKER_LOCAL_D - 0.34,
+        KARAOKE_SPEAKER_LOCAL_D + 0.34
       );
       cols.push({
         id: 'svd-w-south-karaoke-speaker',
         type: 'box',
-        minX: STADIUM_CENTER_X - 0.48,
-        maxX: STADIUM_CENTER_X + 0.48,
+        minX: STADIUM_CENTER_X - 1.02,
+        maxX: STADIUM_CENTER_X + 1.02,
         ...spkZ,
         minY: STAND_TUNNEL_CEILING_Y - 0.02,
-        maxY: STAND_TUNNEL_CEILING_Y + 1.55,
+        maxY: STAND_TUNNEL_CEILING_Y + 1.95,
       });
     }
   }
@@ -641,12 +641,12 @@ export function resolveStadiumGrandstandMovement(
       colliders.push({
         id: 'south-karaoke-speaker',
         type: 'box',
-        minX: -0.48,
-        maxX: 0.48,
-        minZ: KARAOKE_SPEAKER_LOCAL_D - 0.38,
-        maxZ: KARAOKE_SPEAKER_LOCAL_D + 0.38,
+        minX: -1.02,
+        maxX: 1.02,
+        minZ: KARAOKE_SPEAKER_LOCAL_D - 0.34,
+        maxZ: KARAOKE_SPEAKER_LOCAL_D + 0.34,
         minY: STAND_TUNNEL_CEILING_Y - 0.02,
-        maxY: STAND_TUNNEL_CEILING_Y + 1.55,
+        maxY: STAND_TUNNEL_CEILING_Y + 1.95,
       });
     }
 
