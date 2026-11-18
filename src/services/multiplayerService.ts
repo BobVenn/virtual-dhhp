@@ -914,10 +914,82 @@ export class CampusMultiplayerClient {
   public subscribeStadiumKaraoke(
     onUpdate: (state: StadiumKaraokeState | null) => void
   ): () => void {
+    const parseRawKaraoke = (
+      raw: Record<string, unknown> | null
+    ): StadiumKaraokeState | null => {
+      if (!raw || typeof raw !== 'object' || typeof raw.trackId !== 'string') {
+        return null;
+      }
+      const youtubeIds = Array.isArray(raw.youtubeIds)
+        ? raw.youtubeIds
+            .filter(
+              (id): id is string =>
+                typeof id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(id)
+            )
+            .slice(0, 6)
+        : [];
+      const rawDur = Number(raw.durationMs ?? 200_000);
+      const durationMs =
+        Number.isFinite(rawDur) && rawDur > 35_000 ? rawDur : 200_000;
+
+      return {
+        playlistId:
+          typeof raw.playlistId === 'string' && raw.playlistId
+            ? raw.playlistId
+            : '37i9dQZEVXbLdGSmz6xilI',
+        playlistTitle:
+          typeof raw.playlistTitle === 'string' && raw.playlistTitle
+            ? raw.playlistTitle.slice(0, 80)
+            : 'Top 50 Việt Nam',
+        trackId: raw.trackId.slice(0, 40),
+        uri:
+          typeof raw.uri === 'string'
+            ? raw.uri.slice(0, 80)
+            : `spotify:track:${raw.trackId}`,
+        title:
+          typeof raw.title === 'string' && raw.title.trim()
+            ? raw.title.trim().slice(0, 90)
+            : 'Spotify Track',
+        artist:
+          typeof raw.artist === 'string' && raw.artist.trim()
+            ? raw.artist.trim().slice(0, 90)
+            : 'Nhiều nghệ sĩ',
+        durationMs,
+        youtubeIds,
+        audioVariant: raw.audioVariant === 'karaoke' ? 'karaoke' : 'vocal',
+        previewUrl:
+          typeof raw.previewUrl === 'string' && raw.previewUrl.startsWith('https://')
+            ? raw.previewUrl
+            : null,
+        spotifyUrl:
+          typeof raw.spotifyUrl === 'string' && raw.spotifyUrl.startsWith('https://')
+            ? raw.spotifyUrl
+            : `https://open.spotify.com/track/${raw.trackId}`,
+        coverUrl:
+          typeof raw.coverUrl === 'string' && raw.coverUrl.startsWith('https://')
+            ? raw.coverUrl
+            : undefined,
+        isPlaying: Boolean(raw.isPlaying),
+        startedAt: Number(raw.startedAt ?? Date.now()) || Date.now(),
+        djName:
+          typeof raw.djName === 'string' && raw.djName.trim()
+            ? raw.djName.trim().slice(0, 28)
+            : 'Sinh viên ĐHHP',
+        djId: typeof raw.djId === 'string' ? raw.djId : '',
+        updatedAt: Number(raw.updatedAt ?? Date.now()) || Date.now(),
+        playbackMode:
+          raw.playbackMode === 'spotify_embed' ? 'spotify_embed' : 'speaker',
+        embedUri:
+          typeof raw.embedUri === 'string' && raw.embedUri
+            ? raw.embedUri.slice(0, 80)
+            : `spotify:track:${raw.trackId}`,
+      };
+    };
+
     const loadLocal = (): StadiumKaraokeState | null => {
       try {
         const raw = localStorage.getItem('dhhp-stadium-karaoke-v1');
-        return raw ? (JSON.parse(raw) as StadiumKaraokeState) : null;
+        return raw ? parseRawKaraoke(JSON.parse(raw) as Record<string, unknown>) : null;
       } catch {
         return null;
       }
@@ -933,59 +1005,7 @@ export class CampusMultiplayerClient {
       karaokeRef,
       (snap) => {
         const raw = snap.val() as Record<string, unknown> | null;
-        if (!raw || typeof raw !== 'object' || typeof raw.trackId !== 'string') {
-          onUpdate(null);
-          return;
-        }
-        onUpdate({
-          playlistId:
-            typeof raw.playlistId === 'string' && raw.playlistId
-              ? raw.playlistId
-              : '37i9dQZEVXbLdGSmz6xilI',
-          playlistTitle:
-            typeof raw.playlistTitle === 'string' && raw.playlistTitle
-              ? raw.playlistTitle.slice(0, 80)
-              : 'Top 50 Việt Nam',
-          trackId: raw.trackId.slice(0, 40),
-          uri:
-            typeof raw.uri === 'string'
-              ? raw.uri.slice(0, 80)
-              : `spotify:track:${raw.trackId}`,
-          title:
-            typeof raw.title === 'string' && raw.title.trim()
-              ? raw.title.trim().slice(0, 90)
-              : 'Spotify Track',
-          artist:
-            typeof raw.artist === 'string' && raw.artist.trim()
-              ? raw.artist.trim().slice(0, 90)
-              : 'Nhiều nghệ sĩ',
-          previewUrl:
-            typeof raw.previewUrl === 'string' && raw.previewUrl.startsWith('https://')
-              ? raw.previewUrl
-              : null,
-          spotifyUrl:
-            typeof raw.spotifyUrl === 'string' && raw.spotifyUrl.startsWith('https://')
-              ? raw.spotifyUrl
-              : `https://open.spotify.com/track/${raw.trackId}`,
-          coverUrl:
-            typeof raw.coverUrl === 'string' && raw.coverUrl.startsWith('https://')
-              ? raw.coverUrl
-              : undefined,
-          isPlaying: Boolean(raw.isPlaying),
-          startedAt: Number(raw.startedAt ?? Date.now()) || Date.now(),
-          djName:
-            typeof raw.djName === 'string' && raw.djName.trim()
-              ? raw.djName.trim().slice(0, 28)
-              : 'Sinh viên ĐHHP',
-          djId: typeof raw.djId === 'string' ? raw.djId : '',
-          updatedAt: Number(raw.updatedAt ?? Date.now()) || Date.now(),
-          playbackMode:
-            raw.playbackMode === 'spotify_embed' ? 'spotify_embed' : 'speaker',
-          embedUri:
-            typeof raw.embedUri === 'string' && raw.embedUri
-              ? raw.embedUri.slice(0, 80)
-              : `spotify:track:${raw.trackId}`,
-        });
+        onUpdate(parseRawKaraoke(raw));
       },
       () => {
         onUpdate(loadLocal());
@@ -1018,6 +1038,11 @@ export class CampusMultiplayerClient {
         uri: state.uri.slice(0, 80),
         title: state.title.slice(0, 90),
         artist: state.artist.slice(0, 90),
+        durationMs: Math.max(40_000, Math.round(state.durationMs || 200_000)),
+        youtubeIds: (state.youtubeIds ?? [])
+          .filter((id) => /^[A-Za-z0-9_-]{11}$/.test(id))
+          .slice(0, 6),
+        audioVariant: state.audioVariant === 'karaoke' ? 'karaoke' : 'vocal',
         previewUrl: state.previewUrl ?? '',
         spotifyUrl: state.spotifyUrl.slice(0, 120),
         coverUrl: state.coverUrl ?? '',

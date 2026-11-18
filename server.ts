@@ -4,6 +4,12 @@ import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  loadSpotifyPlaylistCached,
+  resolveFullTrackYoutubeIds,
+  resolveMusicLinkPayload,
+  SPOTIFY_PRESETS,
+} from './server/spotifyBackend';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -458,171 +464,10 @@ async function startServer() {
     }
   });
 
-  interface ServerSpotifyTrack {
-    trackId: string;
-    uri: string;
-    title: string;
-    artist: string;
-    durationMs: number;
-    previewUrl: string | null;
-    spotifyUrl: string;
-    coverUrl?: string;
-  }
-
-  interface CachedSpotifyPlaylist {
-    playlistId: string;
-    title: string;
-    coverUrl?: string;
-    tracks: ServerSpotifyTrack[];
-    fetchedAt: number;
-  }
-
-  const SPOTIFY_PLAYLIST_CACHE_TTL_MS = 15 * 60 * 1000;
-  const spotifyPlaylistCache = new Map<string, CachedSpotifyPlaylist>();
-
-  const SPOTIFY_PRESETS = [
-    {
-      id: '37i9dQZEVXbLdGSmz6xilI',
-      label: 'Top 50 Việt Nam',
-      subtitle: 'BXH Spotify Hot nhất tại Việt Nam',
-      spotifyUrl: 'https://open.spotify.com/playlist/37i9dQZEVXbLdGSmz6xilI',
-    },
-    {
-      id: '37i9dQZF1DX0F4i7Q9pshJ',
-      label: 'Hot Hits Vietnam',
-      subtitle: 'Những bản hit V-Pop & US-UK thịnh hành',
-      spotifyUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX0F4i7Q9pshJ',
-    },
-    {
-      id: '37i9dQZF1DX4g8Gs5nUhpp',
-      label: 'V-Pop Không Thể Thiếu',
-      subtitle: 'Tuyển tập V-Pop chill & sôi động',
-      spotifyUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX4g8Gs5nUhpp',
-    },
-    {
-      id: '37i9dQZF1DX9tPFwDMOaN1',
-      label: 'K-Pop ON! (온)',
-      subtitle: 'K-Pop hot nhất hiện nay',
-      spotifyUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX9tPFwDMOaN1',
-    },
-    {
-      id: '37i9dQZEVXbMDoHDwVN2tF',
-      label: 'Top 50 Global',
-      subtitle: 'BXH Spotify toàn cầu',
-      spotifyUrl: 'https://open.spotify.com/playlist/37i9dQZEVXbMDoHDwVN2tF',
-    },
-    {
-      id: '37i9dQZF1DX4WYpdgoIcn6',
-      label: 'Chill Hits',
-      subtitle: 'Nhạc chill thư giãn trên khán đài',
-      spotifyUrl: 'https://open.spotify.com/playlist/37i9dQZF1DX4WYpdgoIcn6',
-    },
-  ];
-
-  async function fetchSpotifyEmbedEntity(
-    kind: 'playlist' | 'track',
-    id: string
-  ): Promise<Record<string, unknown> | null> {
-    if (!/^[A-Za-z0-9]{10,32}$/.test(id)) return null;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6500);
-    try {
-      const res = await fetch(`https://open.spotify.com/embed/${kind}/${id}`, {
-        signal: controller.signal,
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-          Accept: 'text/html,application/xhtml+xml',
-        },
-      });
-      if (!res.ok) return null;
-      const html = await res.text();
-      const match = html.match(
-        /<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/
-      );
-      if (!match) return null;
-      const parsed = JSON.parse(match[1]) as {
-        props?: { pageProps?: { state?: { data?: { entity?: Record<string, unknown> } } } };
-      };
-      return parsed?.props?.pageProps?.state?.data?.entity ?? null;
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  async function loadSpotifyPlaylistCached(
-    playlistId: string
-  ): Promise<CachedSpotifyPlaylist | null> {
-    const cached = spotifyPlaylistCache.get(playlistId);
-    if (cached && Date.now() - cached.fetchedAt < SPOTIFY_PLAYLIST_CACHE_TTL_MS) {
-      return cached;
-    }
-    const entity = await fetchSpotifyEmbedEntity('playlist', playlistId);
-    if (!entity) return cached ?? null;
-
-    const rawTracks = Array.isArray(entity.trackList) ? entity.trackList : [];
-    const visualImages = (
-      entity.visualIdentity as { image?: Array<{ url?: string }> } | undefined
-    )?.image;
-    const playlistCover =
-      Array.isArray(visualImages) && typeof visualImages[0]?.url === 'string'
-        ? visualImages[0].url
-        : undefined;
-
-    const tracks: ServerSpotifyTrack[] = [];
-    for (const item of rawTracks) {
-      if (!item || typeof item !== 'object') continue;
-      const rec = item as Record<string, unknown>;
-      const uri = typeof rec.uri === 'string' ? rec.uri : '';
-      const idPart = uri.startsWith('spotify:track:')
-        ? uri.slice('spotify:track:'.length)
-        : '';
-      if (!idPart) continue;
-      const title =
-        typeof rec.title === 'string' && rec.title.trim() ? rec.title.trim() : 'Spotify Track';
-      const artist =
-        typeof rec.subtitle === 'string' && rec.subtitle.trim()
-          ? rec.subtitle.replace(/\u00a0/g, ' ').trim()
-          : 'Nhiều nghệ sĩ';
-      const audioPreview = rec.audioPreview as { url?: unknown } | undefined;
-      const previewUrl =
-        audioPreview && typeof audioPreview.url === 'string' ? audioPreview.url : null;
-      const durationMs =
-        typeof rec.duration === 'number' && Number.isFinite(rec.duration)
-          ? rec.duration
-          : 180_000;
-
-      tracks.push({
-        trackId: idPart,
-        uri,
-        title,
-        artist,
-        durationMs,
-        previewUrl,
-        spotifyUrl: `https://open.spotify.com/track/${idPart}`,
-        coverUrl: playlistCover,
-      });
-    }
-
-    const result: CachedSpotifyPlaylist = {
-      playlistId,
-      title:
-        typeof entity.name === 'string' && entity.name.trim()
-          ? entity.name.trim()
-          : 'Spotify Playlist',
-      coverUrl: playlistCover,
-      tracks,
-      fetchedAt: Date.now(),
-    };
-    spotifyPlaylistCache.set(playlistId, result);
-    return result;
-  }
-
   app.get('/api/spotify/playlists', async (req: Request, res: Response) => {
     const requestedId =
-      typeof req.query.playlistId === 'string' && /^[A-Za-z0-9]{10,32}$/.test(req.query.playlistId)
+      typeof req.query.playlistId === 'string' &&
+      /^[A-Za-z0-9]{10,32}$/.test(req.query.playlistId)
         ? req.query.playlistId
         : SPOTIFY_PRESETS[0].id;
     const loaded = await loadSpotifyPlaylistCached(requestedId);
@@ -630,97 +475,47 @@ async function startServer() {
     res.json({
       presets: SPOTIFY_PRESETS,
       playlistId: requestedId,
-      title: loaded?.title ?? SPOTIFY_PRESETS.find((p) => p.id === requestedId)?.label ?? 'Top 50 Việt Nam',
+      title:
+        loaded?.title ??
+        SPOTIFY_PRESETS.find((p) => p.id === requestedId)?.label ??
+        'Top 50 Việt Nam',
       coverUrl: loaded?.coverUrl ?? null,
       tracks: loaded?.tracks ?? [],
       live: Boolean(loaded && loaded.tracks.length > 0),
     });
   });
 
-  app.get('/api/spotify/resolve', async (req: Request, res: Response) => {
-    const rawInput = typeof req.query.url === 'string' ? req.query.url.trim() : '';
-    if (!rawInput) {
-      res.status(400).json({ error: 'Vui lòng dán link hoặc URI Spotify.' });
-      return;
-    }
-
-    const match = rawInput.match(
-      /(?:open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|playlist)\/|spotify:(track|playlist):)([A-Za-z0-9]{10,32})/i
-    );
-    if (!match) {
-      res.status(400).json({
-        error: 'Link chưa đúng định dạng Spotify (hỗ trợ link bài hát hoặc playlist open.spotify.com).',
-      });
-      return;
-    }
-
-    const kind = (match[1] || match[2]).toLowerCase() as 'track' | 'playlist';
-    const id = match[3];
-
-    if (kind === 'playlist') {
-      const loaded = await loadSpotifyPlaylistCached(id);
-      if (!loaded) {
-        res.status(404).json({ error: 'Không tải được playlist Spotify này.' });
-        return;
-      }
-      res.json({
-        kind: 'playlist',
-        playlistId: id,
-        title: loaded.title,
-        coverUrl: loaded.coverUrl ?? null,
-        spotifyUrl: `https://open.spotify.com/playlist/${id}`,
-        embedUri: `spotify:playlist:${id}`,
-        tracks: loaded.tracks,
-      });
-      return;
-    }
-
-    const entity = await fetchSpotifyEmbedEntity('track', id);
-    if (!entity) {
-      res.status(404).json({ error: 'Không tìm thấy bài hát Spotify này.' });
-      return;
-    }
-    const artistsRaw = Array.isArray(entity.artists) ? entity.artists : [];
-    const artistNames = artistsRaw
-      .map((a) => (a && typeof (a as { name?: unknown }).name === 'string' ? (a as { name: string }).name : ''))
-      .filter(Boolean)
-      .join(', ');
-    const visualImages = (
-      entity.visualIdentity as { image?: Array<{ url?: string }> } | undefined
-    )?.image;
-    const coverUrl =
-      Array.isArray(visualImages) && typeof visualImages[0]?.url === 'string'
-        ? visualImages[0].url
-        : undefined;
-    const audioPreview = entity.audioPreview as { url?: unknown } | undefined;
-    const previewUrl =
-      audioPreview && typeof audioPreview.url === 'string' ? audioPreview.url : null;
+  app.get('/api/spotify/full-track', async (req: Request, res: Response) => {
     const title =
-      typeof entity.name === 'string' && entity.name.trim()
-        ? entity.name.trim()
-        : typeof entity.title === 'string' && entity.title.trim()
-        ? entity.title.trim()
-        : 'Spotify Track';
+      typeof req.query.title === 'string' ? req.query.title.trim() : '';
+    const artist =
+      typeof req.query.artist === 'string' ? req.query.artist.trim() : '';
+    const trackId =
+      typeof req.query.trackId === 'string' ? req.query.trackId.trim() : '';
+    const durationMs = Number(req.query.durationMs ?? 200_000) || 200_000;
+    const variant = req.query.variant === 'karaoke' ? 'karaoke' : 'vocal';
 
-    const track: ServerSpotifyTrack = {
-      trackId: id,
-      uri: `spotify:track:${id}`,
+    if (!title) {
+      res.status(400).json({ error: 'Thiếu tên bài hát.' });
+      return;
+    }
+
+    const resolved = await resolveFullTrackYoutubeIds({
+      trackId: trackId || undefined,
       title,
-      artist: artistNames || 'Spotify Artist',
-      durationMs:
-        typeof entity.duration === 'number' && Number.isFinite(entity.duration)
-          ? entity.duration
-          : 180_000,
-      previewUrl,
-      spotifyUrl: `https://open.spotify.com/track/${id}`,
-      coverUrl,
-    };
-
-    res.json({
-      kind: 'track',
-      track,
-      embedUri: `spotify:track:${id}`,
+      artist,
+      durationMs,
+      variant,
     });
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.json(resolved);
+  });
+
+  app.get('/api/spotify/resolve', async (req: Request, res: Response) => {
+    const rawInput =
+      typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    const result = await resolveMusicLinkPayload(rawInput);
+    res.status(result.status).json(result.body);
   });
 
   if (!IS_PROD) {

@@ -50,6 +50,15 @@ export const DEFAULT_KARAOKE_STATE: StadiumKaraokeState = {
   uri: 'spotify:track:3vazRRgWcQXqWVmD0PJejS',
   title: 'Như Một Người Rưng',
   artist: 'Osad, Hà An Huy',
+  durationMs: 177_313,
+  youtubeIds: [
+    'rj6QZTPPRL4',
+    'Azxg4VMJzPs',
+    'VRzjUqHtuxE',
+    'm37FbV0kIjw',
+    'hGu7BVQy5G0',
+  ],
+  audioVariant: 'vocal',
   previewUrl: null,
   spotifyUrl: 'https://open.spotify.com/track/3vazRRgWcQXqWVmD0PJejS',
   isPlaying: false,
@@ -70,6 +79,11 @@ export interface SpotifyPlaylistFetchResult {
   live: boolean;
 }
 
+const clientFullTrackCache = new Map<
+  string,
+  { youtubeIds: string[]; durationSec: number }
+>();
+
 export async function fetchSpotifyPlaylistTracks(
   playlistId: string
 ): Promise<SpotifyPlaylistFetchResult> {
@@ -79,7 +93,131 @@ export async function fetchSpotifyPlaylistTracks(
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
   }
-  return (await res.json()) as SpotifyPlaylistFetchResult;
+  const data = (await res.json()) as SpotifyPlaylistFetchResult;
+  for (const t of data.tracks) {
+    if (t.youtubeIds && t.youtubeIds.length > 0) {
+      clientFullTrackCache.set(`${t.trackId}:vocal`, {
+        youtubeIds: t.youtubeIds,
+        durationSec: Math.round(t.durationMs / 1000),
+      });
+    }
+  }
+  return data;
+}
+
+async function fallbackPipedSearch(params: {
+  title: string;
+  artist: string;
+  durationMs: number;
+  variant: 'vocal' | 'karaoke';
+}): Promise<{ youtubeIds: string[]; durationSec: number }> {
+  const targetSec = Math.max(
+    65,
+    Math.min(600, Math.round((params.durationMs || 200_000) / 1000))
+  );
+  const primaryArtist = params.artist.split(',')[0]?.trim() || params.artist;
+  const query =
+    params.variant === 'karaoke'
+      ? `${params.title} ${primaryArtist} karaoke beat chuẩn`
+      : `${params.title} ${params.artist} official lyrics audio`;
+
+  try {
+    const res = await fetch(
+      `https://api.piped.private.coffee/search?q=${encodeURIComponent(
+        query
+      )}&filter=videos`
+    );
+    if (!res.ok) return { youtubeIds: [], durationSec: targetSec };
+    const data = (await res.json()) as {
+      items?: Array<{
+        url?: string;
+        title?: string;
+        duration?: number;
+        uploaderName?: string;
+      }>;
+    };
+    const items = Array.isArray(data.items) ? data.items : [];
+    const scored: Array<{ videoId: string; secLen: number; score: number }> = [];
+    for (const item of items) {
+      const m = (item.url ?? '').match(/v=([A-Za-z0-9_-]{11})/);
+      if (!m) continue;
+      const secLen = Number(item.duration ?? 0);
+      if (!Number.isFinite(secLen) || secLen < 65 || secLen > 660) continue;
+      const lower = (item.title ?? '').toLowerCase();
+      let score = Math.abs(secLen - targetSec);
+      const isKaraokeTitle =
+        /karaoke|beat|instrumental|nhạc sống|tone nam|tone nữ/i.test(lower);
+      if (params.variant === 'vocal') {
+        if (isKaraokeTitle) score += 140;
+        if (/lyric|lyrics|lời bài hát/i.test(lower)) score -= 10;
+      } else if (!isKaraokeTitle) {
+        score += 140;
+      }
+      scored.push({ videoId: m[1], secLen, score });
+    }
+    scored.sort((a, b) => a.score - b.score);
+    return {
+      youtubeIds: scored.slice(0, 6).map((s) => s.videoId),
+      durationSec: scored[0]?.secLen ?? targetSec,
+    };
+  } catch {
+    return { youtubeIds: [], durationSec: targetSec };
+  }
+}
+
+export async function fetchFullTrackYoutubeIds(params: {
+  trackId: string;
+  title: string;
+  artist: string;
+  durationMs: number;
+  variant?: 'vocal' | 'karaoke';
+}): Promise<{ youtubeIds: string[]; durationSec: number }> {
+  const variant = params.variant === 'karaoke' ? 'karaoke' : 'vocal';
+  const cacheKey = `${params.trackId || `${params.title}__${params.artist}`}:${variant}`;
+  const cached = clientFullTrackCache.get(cacheKey);
+  if (cached && cached.youtubeIds.length > 0) {
+    return cached;
+  }
+
+  try {
+    const qs = new URLSearchParams({
+      trackId: params.trackId,
+      title: params.title,
+      artist: params.artist,
+      durationMs: String(params.durationMs || 200_000),
+      variant,
+    });
+    const res = await fetch(`/api/spotify/full-track?${qs.toString()}`);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        youtubeIds?: string[];
+        durationSec?: number;
+      };
+      if (Array.isArray(data.youtubeIds) && data.youtubeIds.length > 0) {
+        const result = {
+          youtubeIds: data.youtubeIds,
+          durationSec:
+            Number(data.durationSec) ||
+            Math.round((params.durationMs || 200_000) / 1000),
+        };
+        clientFullTrackCache.set(cacheKey, result);
+        return result;
+      }
+    }
+  } catch {
+    // Fall through to browser CORS search fallback
+  }
+
+  const fallback = await fallbackPipedSearch({
+    title: params.title,
+    artist: params.artist,
+    durationMs: params.durationMs,
+    variant,
+  });
+  if (fallback.youtubeIds.length > 0) {
+    clientFullTrackCache.set(cacheKey, fallback);
+  }
+  return fallback;
 }
 
 export type SpotifyResolveResult =
@@ -101,14 +239,40 @@ export type SpotifyResolveResult =
 export async function resolveSpotifyLink(
   url: string
 ): Promise<SpotifyResolveResult> {
-  const res = await fetch(
-    `/api/spotify/resolve?url=${encodeURIComponent(url.trim())}`
+  const trimmed = url.trim();
+  const ytMatch = trimmed.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
   );
-  const data = (await res.json()) as SpotifyResolveResult & { error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || 'Không thể đọc link Spotify này.');
+  try {
+    const res = await fetch(
+      `/api/spotify/resolve?url=${encodeURIComponent(trimmed)}`
+    );
+    const data = (await res.json()) as SpotifyResolveResult & { error?: string };
+    if (!res.ok) {
+      throw new Error(data.error || 'Không thể đọc link nhạc này.');
+    }
+    return data;
+  } catch (err) {
+    if (ytMatch) {
+      const vid = ytMatch[1];
+      return {
+        kind: 'track',
+        track: {
+          trackId: `yt_${vid}`,
+          uri: `youtube:video:${vid}`,
+          title: 'Bài hát YouTube',
+          artist: 'YouTube Music',
+          durationMs: 240_000,
+          previewUrl: null,
+          spotifyUrl: `https://www.youtube.com/watch?v=${vid}`,
+          coverUrl: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
+          youtubeIds: [vid],
+        },
+        embedUri: `spotify:playlist:${SPOTIFY_PLAYLIST_PRESETS[0].id}`,
+      };
+    }
+    throw err;
   }
-  return data;
 }
 
 export function buildSpotifyEmbedUrl(uriOrId: string): string {
@@ -128,5 +292,12 @@ export function formatTrackDuration(ms: number): string {
   const totalSec = Math.max(0, Math.round(ms / 1000));
   const m = Math.floor(totalSec / 60);
   const s = totalSec % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+export function formatSecondsClock(sec: number): string {
+  const safe = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
   return `${m}:${s.toString().padStart(2, '0')}`;
 }

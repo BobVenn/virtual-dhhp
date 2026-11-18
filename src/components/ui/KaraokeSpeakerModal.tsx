@@ -5,12 +5,14 @@ import {
   Link2,
   ListMusic,
   Mic2,
+  Music2,
   Pause,
   Play,
   Radio,
   Search,
   SkipBack,
   SkipForward,
+  Tv,
   Volume2,
   VolumeX,
   X,
@@ -18,6 +20,7 @@ import {
 import {
   buildSpotifyEmbedUrl,
   fetchSpotifyPlaylistTracks,
+  formatSecondsClock,
   formatTrackDuration,
   resolveSpotifyLink,
   SPOTIFY_PLAYLIST_PRESETS,
@@ -32,6 +35,8 @@ interface KaraokeSpeakerModalProps {
   open: boolean;
   karaokeState: StadiumKaraokeState;
   audioSnap: KaraokeAudioSnapshot;
+  resolvingFullTrack: boolean;
+  showMvScreen: boolean;
   localMuted: boolean;
   localVolume: number;
   playlistTracks: KaraokeTrackInfo[];
@@ -41,6 +46,9 @@ interface KaraokeSpeakerModalProps {
     playlistId: string,
     playlistTitle: string
   ) => void;
+  onChangeAudioVariant: (variant: 'vocal' | 'karaoke') => void;
+  onToggleMvScreen: () => void;
+  onSeek: (seconds: number) => void;
   onTogglePlay: () => void;
   onNextTrack: () => void;
   onPrevTrack: () => void;
@@ -55,11 +63,16 @@ export function KaraokeSpeakerModal({
   open,
   karaokeState,
   audioSnap,
+  resolvingFullTrack,
+  showMvScreen,
   localMuted,
   localVolume,
   playlistTracks,
   onTracksLoaded,
   onSelectTrack,
+  onChangeAudioVariant,
+  onToggleMvScreen,
+  onSeek,
   onTogglePlay,
   onNextTrack,
   onPrevTrack,
@@ -129,6 +142,7 @@ export function KaraokeSpeakerModal({
   const handleResolveCustomLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customLink.trim() || resolvingLink) return;
+    onUnlockAudio();
     setResolvingLink(true);
     setLinkError(null);
     try {
@@ -137,10 +151,9 @@ export function KaraokeSpeakerModal({
         setSelectedPlaylistId(res.playlistId);
         setActivePlaylistTitle(res.title);
         onTracksLoaded(res.playlistId, res.title, res.tracks);
-        const firstPlayable =
-          res.tracks.find((t) => Boolean(t.previewUrl)) ?? res.tracks[0];
-        if (firstPlayable) {
-          onSelectTrack(firstPlayable, res.playlistId, res.title);
+        const firstTrack = res.tracks[0];
+        if (firstTrack) {
+          onSelectTrack(firstTrack, res.playlistId, res.title);
         }
         setCustomLink('');
       } else {
@@ -149,21 +162,41 @@ export function KaraokeSpeakerModal({
       }
     } catch (err) {
       setLinkError(
-        err instanceof Error ? err.message : 'Không đọc được link Spotify.'
+        err instanceof Error
+          ? err.message
+          : 'Không đọc được link Spotify / YouTube.'
       );
     } finally {
       setResolvingLink(false);
     }
   };
 
+  const displayDurationSec =
+    audioSnap.durationSec > 35
+      ? audioSnap.durationSec
+      : Math.max(60, Math.round((karaokeState.durationMs || 200_000) / 1000));
+
   const progressPct =
-    audioSnap.durationSec > 0
-      ? Math.min(100, Math.round((audioSnap.currentTimeSec / audioSnap.durationSec) * 100))
+    displayDurationSec > 0
+      ? Math.min(
+          100,
+          Math.max(0, (audioSnap.currentTimeSec / displayDurationSec) * 100)
+        )
       : 0;
 
   const embedUrl = buildSpotifyEmbedUrl(
-    karaokeState.embedUri || karaokeState.uri || `spotify:playlist:${selectedPlaylistId}`
+    karaokeState.embedUri ||
+      karaokeState.uri ||
+      `spotify:playlist:${selectedPlaylistId}`
   );
+
+  const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!karaokeState.isPlaying || displayDurationSec <= 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    onSeek(ratio * displayDurationSec);
+  };
 
   return (
     <div
@@ -183,10 +216,10 @@ export function KaraokeSpeakerModal({
             </div>
             <div className="min-w-0">
               <h2 className="font-display text-sm sm:text-base font-bold text-white truncate">
-                Loa Karaoke Khán đài Nam · Spotify Hot
+                Loa Karaoke Khán đài Nam · Phát Trọn Bài
               </h2>
               <p className="text-[11px] sm:text-xs text-slate-400 truncate">
-                Phát nhạc đồng bộ cho mọi người đang ngồi & đứng tại Sân vận động ĐHHP
+                Phát cả bài hát đồng bộ cho mọi người đang ngồi & đứng tại Sân vận động ĐHHP
               </p>
             </div>
           </div>
@@ -219,8 +252,14 @@ export function KaraokeSpeakerModal({
                 <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#1ed760]">
                   <Radio className="w-3 h-3 shrink-0" />
                   <span className="truncate">
-                    {karaokeState.isPlaying ? 'Đang phát trên Loa SVĐ' : 'Đang tạm dừng'} ·{' '}
-                    {karaokeState.playlistTitle}
+                    {resolvingFullTrack || audioSnap.isBuffering
+                      ? 'Đang nạp cả bài hát...'
+                      : karaokeState.isPlaying
+                      ? karaokeState.audioVariant === 'karaoke'
+                        ? 'Đang phát Beat Karaoke (Full bài)'
+                        : 'Đang phát trọn bài trên Loa SVĐ'
+                      : 'Đang tạm dừng'}{' '}
+                    · {karaokeState.playlistTitle}
                   </span>
                 </div>
                 <div className="text-sm sm:text-base font-bold text-white truncate mt-0.5">
@@ -239,7 +278,10 @@ export function KaraokeSpeakerModal({
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={onPrevTrack}
+                onClick={() => {
+                  onUnlockAudio();
+                  onPrevTrack();
+                }}
                 title="Bài trước"
                 className="p-2 rounded-xl bg-white/8 hover:bg-white/15 text-slate-200 cursor-pointer transition-colors"
               >
@@ -261,13 +303,16 @@ export function KaraokeSpeakerModal({
                 ) : (
                   <>
                     <Play className="w-4 h-4" />
-                    <span>Phát nhạc</span>
+                    <span>Phát cả bài</span>
                   </>
                 )}
               </button>
               <button
                 type="button"
-                onClick={onNextTrack}
+                onClick={() => {
+                  onUnlockAudio();
+                  onNextTrack();
+                }}
                 title="Bài tiếp theo"
                 className="p-2 rounded-xl bg-white/8 hover:bg-white/15 text-slate-200 cursor-pointer transition-colors"
               >
@@ -276,18 +321,24 @@ export function KaraokeSpeakerModal({
             </div>
           </div>
 
-          {/* Spatial Volume + Progress Bar */}
+          {/* Full-Song Seekable Progress Bar + Spatial Volume */}
           <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
-            <div className="flex items-center gap-2 flex-1 min-w-[160px]">
-              <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div className="flex items-center gap-2 flex-1 min-w-[180px]">
+              <span className="tabular-nums text-[10px] text-slate-400 shrink-0">
+                {formatSecondsClock(audioSnap.currentTimeSec)}
+              </span>
+              <div
+                onClick={handleProgressClick}
+                title="Bấm để tua đến đoạn bất kỳ trong bài"
+                className="flex-1 h-2 rounded bg-white/12 overflow-hidden cursor-pointer relative"
+              >
                 <div
                   className="h-full bg-[#1ed760] transition-all duration-200"
                   style={{ width: `${karaokeState.isPlaying ? progressPct : 0}%` }}
                 />
               </div>
-              <span className="tabular-nums text-[10px] text-slate-400 shrink-0">
-                {Math.floor(audioSnap.currentTimeSec)}s /{' '}
-                {Math.max(30, Math.round(audioSnap.durationSec))}s
+              <span className="tabular-nums text-[10px] text-slate-300 font-semibold shrink-0">
+                {formatSecondsClock(displayDurationSec)}
               </span>
             </div>
 
@@ -320,9 +371,58 @@ export function KaraokeSpeakerModal({
                 className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/8 hover:bg-white/15 text-[11px] font-semibold text-emerald-300 transition-colors"
               >
                 <ExternalLink className="w-3 h-3" />
-                <span className="hidden sm:inline">Spotify</span>
+                <span className="hidden sm:inline">Gốc</span>
               </a>
             </div>
+          </div>
+
+          {/* Vocal vs Karaoke Beat + Lyrics Screen Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/8">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onUnlockAudio();
+                  onChangeAudioVariant('vocal');
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                  karaokeState.audioVariant !== 'karaoke'
+                    ? 'bg-[#1ed760] text-slate-950'
+                    : 'bg-white/8 hover:bg-white/15 text-slate-300'
+                }`}
+              >
+                <Music2 className="w-3.5 h-3.5" />
+                <span>Bản gốc (Ca sĩ hát full)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onUnlockAudio();
+                  onChangeAudioVariant('karaoke');
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                  karaokeState.audioVariant === 'karaoke'
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'bg-white/8 hover:bg-white/15 text-slate-300'
+                }`}
+              >
+                <Mic2 className="w-3.5 h-3.5" />
+                <span>Beat Karaoke (Hát có chữ)</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={onToggleMvScreen}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors border ${
+                showMvScreen
+                  ? 'bg-sky-400/20 border-sky-400 text-sky-200'
+                  : 'bg-white/6 hover:bg-white/12 border-white/12 text-slate-300'
+              }`}
+            >
+              <Tv className="w-3.5 h-3.5" />
+              <span>{showMvScreen ? 'Đang bật màn hình chữ' : 'Bật màn hình chữ / MV'}</span>
+            </button>
           </div>
 
           {audioSnap.autoplayBlocked && karaokeState.isPlaying && (
@@ -355,7 +455,7 @@ export function KaraokeSpeakerModal({
               }`}
             >
               <ListMusic className="w-3.5 h-3.5" />
-              <span>BXH Spotify (Loa 3D chung)</span>
+              <span>BXH Spotify Hot (Loa 3D cả bài)</span>
             </button>
             <button
               type="button"
@@ -373,11 +473,11 @@ export function KaraokeSpeakerModal({
               }`}
             >
               <Disc3 className="w-3.5 h-3.5" />
-              <span>Spotify Player đầy đủ</span>
+              <span>Spotify Widget</span>
             </button>
           </div>
           <span className="text-[11px] text-slate-400">
-            Âm lượng tự giảm dần khi đi xa khỏi Khán đài Nam
+            Âm lượng to ở Khán đài Nam & giảm dần khi rời sân
           </span>
         </div>
 
@@ -389,9 +489,10 @@ export function KaraokeSpeakerModal({
           {activeTab === 'embed' ? (
             <div className="space-y-3">
               <div className="text-xs text-slate-300 leading-relaxed">
-                Trình phát chính thức của <strong className="text-[#1ed760]">Spotify</strong>{' '}
-                (nếu bạn đang đăng nhập Spotify trên trình duyệt sẽ nghe được trọn bài không
-                giới hạn; đóng bảng này nếu muốn giữ trình phát thu gọn bên góc khi ngồi khán đài).
+                Widget nhúng của <strong className="text-[#1ed760]">Spotify</strong>{' '}
+                (lưu ý: nếu trình duyệt chưa đăng nhập tài khoản Spotify thì widget của Spotify chỉ cho nghe thử 30 giây — hãy dùng tab{' '}
+                <strong className="text-[#1ed760]">BXH Spotify Hot (Loa 3D cả bài)</strong>{' '}
+                bên cạnh để phát trọn vẹn cả bài hát miễn phí cho mọi người cùng nghe!).
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {SPOTIFY_PLAYLIST_PRESETS.map((preset) => {
@@ -433,7 +534,7 @@ export function KaraokeSpeakerModal({
               {/* Playlist Presets */}
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  Bảng xếp hạng đang Hot trên Spotify
+                  Bảng xếp hạng đang Hot trên Spotify (Phát trọn bài)
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {SPOTIFY_PLAYLIST_PRESETS.map((preset) => {
@@ -456,7 +557,7 @@ export function KaraokeSpeakerModal({
                 </div>
               </div>
 
-              {/* Paste Any Spotify Link + Search Filter */}
+              {/* Paste Any Spotify / YouTube Link + Search Filter */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <form onSubmit={handleResolveCustomLink} className="flex gap-1.5">
                   <div className="relative flex-1 min-w-0">
@@ -465,7 +566,7 @@ export function KaraokeSpeakerModal({
                       type="text"
                       value={customLink}
                       onChange={(e) => setCustomLink(e.target.value)}
-                      placeholder="Dán link Spotify (track/playlist)..."
+                      placeholder="Dán link Spotify hoặc YouTube bất kỳ..."
                       className="w-full pl-8 pr-2.5 py-2 rounded-xl bg-white/8 border border-white/12 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#1ed760]"
                     />
                   </div>
@@ -474,7 +575,7 @@ export function KaraokeSpeakerModal({
                     disabled={resolvingLink || !customLink.trim()}
                     className="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 text-xs font-bold cursor-pointer shrink-0 transition-colors"
                   >
-                    {resolvingLink ? 'Đang tải...' : 'Phát link'}
+                    {resolvingLink ? 'Đang tải...' : 'Phát ngay'}
                   </button>
                 </form>
 
@@ -502,7 +603,7 @@ export function KaraokeSpeakerModal({
                 </div>
               )}
 
-              {/* Live Track List */}
+              {/* Live Track List - All 50/50 Tracks Play Full Length */}
               <div className="space-y-1.5">
                 {loadingList ? (
                   <div className="py-10 text-center text-xs text-slate-400">
@@ -515,23 +616,17 @@ export function KaraokeSpeakerModal({
                 ) : (
                   filteredTracks.map((track, idx) => {
                     const isCurrent = karaokeState.trackId === track.trackId;
-                    const hasPreview = Boolean(track.previewUrl);
                     return (
                       <button
                         key={track.trackId}
                         type="button"
                         onClick={() => {
                           onUnlockAudio();
-                          if (hasPreview) {
-                            onSelectTrack(
-                              track,
-                              selectedPlaylistId,
-                              activePlaylistTitle
-                            );
-                          } else {
-                            setActiveTab('embed');
-                            onSetPlaybackMode('spotify_embed', track.uri);
-                          }
+                          onSelectTrack(
+                            track,
+                            selectedPlaylistId,
+                            activePlaylistTitle
+                          );
                         }}
                         className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
                           isCurrent
@@ -553,22 +648,21 @@ export function KaraokeSpeakerModal({
                             </div>
                             <div className="text-[11px] text-slate-400 truncate">
                               {track.artist}
-                              {!hasPreview && ' · Chỉ phát qua Spotify Embed'}
                             </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[11px] text-slate-400 tabular-nums">
+                          <span className="text-[11px] text-slate-300 font-medium tabular-nums">
                             {formatTrackDuration(track.durationMs)}
                           </span>
                           <span
                             className={`px-2 py-1 rounded-lg text-[10px] font-bold ${
                               isCurrent
                                 ? 'bg-[#1ed760] text-slate-950'
-                                : 'bg-white/10 text-slate-200'
+                                : 'bg-white/10 text-emerald-300'
                             }`}
                           >
-                            {isCurrent ? 'Đang chọn' : hasPreview ? 'Phát loa' : 'Embed'}
+                            {isCurrent ? 'Đang phát' : 'Phát cả bài'}
                           </span>
                         </div>
                       </button>

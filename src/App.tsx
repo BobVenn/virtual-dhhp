@@ -93,6 +93,7 @@ import { multiplayerClient } from './services/multiplayerService';
 import {
   buildSpotifyEmbedUrl,
   DEFAULT_KARAOKE_STATE,
+  fetchFullTrackYoutubeIds,
   fetchSpotifyPlaylistTracks,
 } from './services/spotifyService';
 import {
@@ -438,7 +439,10 @@ export default function App() {
   const [karaokeAudioSnap, setKaraokeAudioSnap] =
     useState<KaraokeAudioSnapshot>(() => karaokeAudioEngine.getSnapshot());
   const [karaokeLocalMuted, setKaraokeLocalMuted] = useState(false);
-  const [karaokeLocalVolume, setKaraokeLocalVolume] = useState(0.72);
+  const [karaokeLocalVolume, setKaraokeLocalVolume] = useState(0.78);
+  const [karaokeResolvingFull, setKaraokeResolvingFull] = useState(false);
+  const [showKaraokeMv, setShowKaraokeMv] = useState(false);
+  const karaokeResolveSeqRef = useRef(0);
   const karaokeTracksCacheRef = useRef<Map<string, KaraokeTrackInfo[]>>(new Map());
   const karaokeStateRef = useRef<StadiumKaraokeState>(karaokeState);
   karaokeStateRef.current = karaokeState;
@@ -927,14 +931,79 @@ export default function App() {
       karaokeState.isPlaying &&
       karaokeState.playbackMode === 'speaker';
     karaokeAudioEngine.syncPlayback({
+      trackKey: `${karaokeState.trackId}:${karaokeState.audioVariant ?? 'vocal'}`,
+      youtubeIds: karaokeState.youtubeIds ?? [],
       previewUrl: karaokeState.previewUrl,
+      durationMs: karaokeState.durationMs || 200_000,
+      startedAt: karaokeState.startedAt || 0,
       shouldPlay,
     });
   }, [
     isInWorldSession,
+    karaokeState.audioVariant,
+    karaokeState.durationMs,
     karaokeState.isPlaying,
     karaokeState.playbackMode,
     karaokeState.previewUrl,
+    karaokeState.startedAt,
+    karaokeState.trackId,
+    karaokeState.youtubeIds,
+  ]);
+
+  // Auto-resolve full-length YouTube IDs if incoming state has empty youtubeIds
+  useEffect(() => {
+    if (
+      !isInWorldSession ||
+      !karaokeState.isPlaying ||
+      karaokeState.playbackMode !== 'speaker'
+    ) {
+      return;
+    }
+    if (karaokeState.youtubeIds && karaokeState.youtubeIds.length > 0) {
+      return;
+    }
+    let cancelled = false;
+    setKaraokeResolvingFull(true);
+    fetchFullTrackYoutubeIds({
+      trackId: karaokeState.trackId,
+      title: karaokeState.title,
+      artist: karaokeState.artist,
+      durationMs: karaokeState.durationMs || 200_000,
+      variant: karaokeState.audioVariant ?? 'vocal',
+    })
+      .then((res) => {
+        if (cancelled || res.youtubeIds.length === 0) return;
+        setKaraokeState((prev) => {
+          if (prev.trackId !== karaokeState.trackId) return prev;
+          const updated: StadiumKaraokeState = {
+            ...prev,
+            youtubeIds: res.youtubeIds,
+            durationMs:
+              res.durationSec > 40 ? res.durationSec * 1000 : prev.durationMs,
+          };
+          if (prev.djId === sessionIdRef.current) {
+            multiplayerClient.publishStadiumKaraoke(updated);
+          }
+          return updated;
+        });
+      })
+      .finally(() => {
+        if (!cancelled) setKaraokeResolvingFull(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isInWorldSession,
+    karaokeState.artist,
+    karaokeState.audioVariant,
+    karaokeState.durationMs,
+    karaokeState.isPlaying,
+    karaokeState.playbackMode,
+    karaokeState.title,
+    karaokeState.trackId,
+    karaokeState.youtubeIds,
   ]);
 
   useEffect(() => {
@@ -967,19 +1036,35 @@ export default function App() {
     multiplayerClient.publishStadiumKaraoke(next);
   }, []);
 
-  const handleSelectKaraokeTrack = useCallback(
-    (track: KaraokeTrackInfo, playlistId: string, playlistTitle: string) => {
-      const next: StadiumKaraokeState = {
+  const activateFullKaraokeTrack = useCallback(
+    async (
+      track: KaraokeTrackInfo,
+      playlistId: string,
+      playlistTitle: string,
+      variant: 'vocal' | 'karaoke',
+      announce = true
+    ) => {
+      karaokeAudioEngine.primeGesture();
+      const reqId = ++karaokeResolveSeqRef.current;
+      const prewarmedIds =
+        variant === 'vocal' && track.youtubeIds && track.youtubeIds.length > 0
+          ? track.youtubeIds
+          : [];
+
+      const initialState: StadiumKaraokeState = {
         playlistId,
         playlistTitle,
         trackId: track.trackId,
         uri: track.uri,
         title: track.title,
         artist: track.artist,
+        durationMs: track.durationMs || 200_000,
+        youtubeIds: prewarmedIds,
+        audioVariant: variant,
         previewUrl: track.previewUrl,
         spotifyUrl: track.spotifyUrl,
         coverUrl: track.coverUrl,
-        isPlaying: Boolean(track.previewUrl),
+        isPlaying: true,
         startedAt: Date.now(),
         djName: profile.name,
         djId: sessionIdRef.current,
@@ -987,10 +1072,97 @@ export default function App() {
         playbackMode: 'speaker',
         embedUri: track.uri,
       };
-      publishKaraokeState(next);
-      showNotice(`🎵 Đang phát trên Loa SVĐ: ${track.title} - ${track.artist}`, 'info');
+      publishKaraokeState(initialState);
+
+      if (announce) {
+        showNotice(
+          `🎵 Phát trọn bài trên Loa SVĐ: ${track.title} - ${track.artist}`,
+          'info'
+        );
+      }
+
+      if (prewarmedIds.length > 0) {
+        setKaraokeResolvingFull(false);
+        return;
+      }
+
+      setKaraokeResolvingFull(true);
+      try {
+        const resolved = await fetchFullTrackYoutubeIds({
+          trackId: track.trackId,
+          title: track.title,
+          artist: track.artist,
+          durationMs: track.durationMs || 200_000,
+          variant,
+        });
+        if (reqId !== karaokeResolveSeqRef.current) return;
+        if (resolved.youtubeIds.length > 0) {
+          if (variant === 'vocal') {
+            track.youtubeIds = resolved.youtubeIds;
+          }
+          const finalState: StadiumKaraokeState = {
+            ...karaokeStateRef.current,
+            trackId: track.trackId,
+            youtubeIds: resolved.youtubeIds,
+            durationMs:
+              resolved.durationSec > 40
+                ? resolved.durationSec * 1000
+                : track.durationMs || 200_000,
+            audioVariant: variant,
+            isPlaying: true,
+            startedAt: Date.now(),
+            updatedAt: Date.now(),
+          };
+          publishKaraokeState(finalState);
+        }
+      } finally {
+        if (reqId === karaokeResolveSeqRef.current) {
+          setKaraokeResolvingFull(false);
+        }
+      }
     },
     [profile.name, publishKaraokeState, showNotice]
+  );
+
+  const handleSelectKaraokeTrack = useCallback(
+    (track: KaraokeTrackInfo, playlistId: string, playlistTitle: string) => {
+      const variant = karaokeStateRef.current.audioVariant ?? 'vocal';
+      void activateFullKaraokeTrack(
+        track,
+        playlistId,
+        playlistTitle,
+        variant,
+        true
+      );
+    },
+    [activateFullKaraokeTrack]
+  );
+
+  const handleChangeKaraokeVariant = useCallback(
+    (variant: 'vocal' | 'karaoke') => {
+      const cur = karaokeStateRef.current;
+      if (cur.audioVariant === variant && cur.youtubeIds.length > 0) return;
+      if (variant === 'karaoke') {
+        setShowKaraokeMv(true);
+      }
+      void activateFullKaraokeTrack(
+        {
+          trackId: cur.trackId,
+          uri: cur.uri,
+          title: cur.title,
+          artist: cur.artist,
+          durationMs: cur.durationMs,
+          previewUrl: cur.previewUrl,
+          spotifyUrl: cur.spotifyUrl,
+          coverUrl: cur.coverUrl,
+        },
+        cur.playlistId,
+        cur.playlistTitle,
+        variant,
+        false
+      );
+    },
+    [activateFullKaraokeTrack]
   );
 
   const stepKaraokeTrack = useCallback(
@@ -1007,34 +1179,20 @@ export default function App() {
           return;
         }
       }
-      const playable = list.filter((t) => Boolean(t.previewUrl));
-      if (playable.length === 0) return;
-      const idx = playable.findIndex((t) => t.trackId === cur.trackId);
+      if (list.length === 0) return;
+      const idx = list.findIndex((t) => t.trackId === cur.trackId);
       const nextIdx =
-        idx < 0
-          ? 0
-          : (idx + delta + playable.length) % playable.length;
-      const picked = playable[nextIdx];
-      publishKaraokeState({
-        playlistId: cur.playlistId,
-        playlistTitle: cur.playlistTitle,
-        trackId: picked.trackId,
-        uri: picked.uri,
-        title: picked.title,
-        artist: picked.artist,
-        previewUrl: picked.previewUrl,
-        spotifyUrl: picked.spotifyUrl,
-        coverUrl: picked.coverUrl,
-        isPlaying: true,
-        startedAt: Date.now(),
-        djName: profile.name,
-        djId: sessionIdRef.current,
-        updatedAt: Date.now(),
-        playbackMode: 'speaker',
-        embedUri: picked.uri,
-      });
+        idx < 0 ? 0 : (idx + delta + list.length) % list.length;
+      const picked = list[nextIdx];
+      await activateFullKaraokeTrack(
+        picked,
+        cur.playlistId,
+        cur.playlistTitle,
+        cur.audioVariant ?? 'vocal',
+        false
+      );
     },
-    [profile.name, publishKaraokeState]
+    [activateFullKaraokeTrack]
   );
 
   useEffect(() => {
@@ -1055,30 +1213,37 @@ export default function App() {
   }, [remotePlayers, stepKaraokeTrack]);
 
   const handleToggleKaraokePlay = useCallback(async () => {
+    karaokeAudioEngine.primeGesture();
     const cur = karaokeStateRef.current;
-    if (!cur.previewUrl) {
-      try {
-        const loaded = await fetchSpotifyPlaylistTracks(cur.playlistId);
-        karaokeTracksCacheRef.current.set(cur.playlistId, loaded.tracks);
-        setKaraokePlaylistTracks(loaded.tracks);
-        const firstPlayable = loaded.tracks.find((t) => Boolean(t.previewUrl));
-        if (firstPlayable) {
-          handleSelectKaraokeTrack(firstPlayable, loaded.playlistId, loaded.title);
-          return;
-        }
-      } catch {
-        // Fallback below
-      }
+    if (!cur.isPlaying && (!cur.youtubeIds || cur.youtubeIds.length === 0)) {
+      await activateFullKaraokeTrack(
+        {
+          trackId: cur.trackId,
+          uri: cur.uri,
+          title: cur.title,
+          artist: cur.artist,
+          durationMs: cur.durationMs,
+          previewUrl: cur.previewUrl,
+          spotifyUrl: cur.spotifyUrl,
+          coverUrl: cur.coverUrl,
+        },
+        cur.playlistId,
+        cur.playlistTitle,
+        cur.audioVariant ?? 'vocal',
+        false
+      );
+      return;
     }
     publishKaraokeState({
       ...cur,
       isPlaying: !cur.isPlaying,
+      startedAt: !cur.isPlaying ? Date.now() : cur.startedAt,
       djName: profile.name,
       djId: sessionIdRef.current,
       updatedAt: Date.now(),
       playbackMode: 'speaker',
     });
-  }, [handleSelectKaraokeTrack, profile.name, publishKaraokeState]);
+  }, [activateFullKaraokeTrack, profile.name, publishKaraokeState]);
 
   useEffect(() => {
     return () => {
@@ -3676,11 +3841,16 @@ export default function App() {
         open={karaokeModalOpen && gamePhase === 'playing'}
         karaokeState={karaokeState}
         audioSnap={karaokeAudioSnap}
+        resolvingFullTrack={karaokeResolvingFull}
+        showMvScreen={showKaraokeMv}
         localMuted={karaokeLocalMuted}
         localVolume={karaokeLocalVolume}
         playlistTracks={karaokePlaylistTracks}
         onTracksLoaded={handleTracksLoaded}
         onSelectTrack={handleSelectKaraokeTrack}
+        onChangeAudioVariant={handleChangeKaraokeVariant}
+        onToggleMvScreen={() => setShowKaraokeMv((v) => !v)}
+        onSeek={(sec) => karaokeAudioEngine.seekTo(sec)}
         onTogglePlay={() => {
           void handleToggleKaraokePlay();
         }}
@@ -3725,6 +3895,48 @@ export default function App() {
         }}
       />
 
+      {/* Persistent Full-Song YouTube Stage (never display:none so audio plays uninterrupted; toggles into Lyrics/MV monitor) */}
+      <div
+        className={
+          showKaraokeMv &&
+          karaokeState.playbackMode === 'speaker' &&
+          gamePhase === 'playing' &&
+          (footballHUD.inStadium ||
+            Boolean(seatedInteractable?.buildingId?.startsWith('svd-')))
+            ? 'fixed bottom-3 right-3 z-40 w-[236px] sm:w-[296px] rounded-xl bg-[#0c1218] border border-emerald-400/55 shadow-2xl overflow-hidden'
+            : 'fixed bottom-0 right-0 w-[2px] h-[2px] opacity-[0.01] pointer-events-none overflow-hidden -z-10'
+        }
+      >
+        {showKaraokeMv && (
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1 bg-[#121c24] text-[10px] font-bold text-emerald-300 border-b border-white/10">
+            <span className="truncate">
+              Màn hình Chữ / MV · {karaokeState.title}
+            </span>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setKaraokeModalOpen(true)}
+                className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              >
+                Chọn bài
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowKaraokeMv(false)}
+                className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-rose-500/70 text-white cursor-pointer"
+              >
+                Thu ẩn
+              </button>
+            </div>
+          </div>
+        )}
+        <div
+          id="dhhp-karaoke-yt-stage"
+          ref={(el) => karaokeAudioEngine.attachStageElement(el)}
+          className="w-full aspect-video bg-black"
+        />
+      </div>
+
       {karaokeState.playbackMode === 'spotify_embed' &&
         !karaokeModalOpen &&
         gamePhase === 'playing' &&
@@ -3732,7 +3944,7 @@ export default function App() {
           Boolean(seatedInteractable?.buildingId?.startsWith('svd-'))) && (
           <div className="fixed bottom-3 right-3 z-30 w-[268px] sm:w-[300px] rounded-xl bg-[#0c1218] border border-emerald-400/50 shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between px-2.5 py-1 bg-[#121c24] text-[10px] font-bold text-emerald-300">
-              <span>Spotify Player · Khán đài Nam</span>
+              <span>Spotify Widget · Khán đài Nam</span>
               <button
                 type="button"
                 onClick={() =>

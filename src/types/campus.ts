@@ -526,6 +526,7 @@ export interface KaraokeTrackInfo {
   previewUrl: string | null;
   spotifyUrl: string;
   coverUrl?: string;
+  youtubeIds?: string[];
 }
 
 export interface SpotifyPlaylistPreset {
@@ -542,6 +543,9 @@ export interface StadiumKaraokeState {
   uri: string;
   title: string;
   artist: string;
+  durationMs: number;
+  youtubeIds: string[];
+  audioVariant: 'vocal' | 'karaoke';
   previewUrl: string | null;
   spotifyUrl: string;
   coverUrl?: string;
