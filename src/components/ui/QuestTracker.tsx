@@ -26,29 +26,34 @@ export function QuestTracker({ questStep, hasStudentCard, onHide }: QuestTracker
   const activeQuest = ONBOARDING_QUESTS.find((q) => q.step === questStep) ?? null;
 
   return (
-    <div className="pointer-events-auto mt-1.5 md:mt-2 w-[190px] sm:w-[235px] md:w-[292px] rounded-xl bg-slate-950/90 text-white border border-white/15 shadow-lg overflow-hidden">
-      <div className="flex items-center justify-between gap-1 px-2.5 py-1.5 md:px-3 md:py-2 hover:bg-white/5 transition-colors">
+    <div className="pointer-events-auto mt-1.5 md:mt-2 w-full sm:w-[235px] md:w-[292px] rounded-xl bg-slate-950/90 text-white border border-white/15 shadow-lg overflow-hidden">
+      <div className="flex items-center justify-between gap-1 px-2 py-1.5 md:px-3 md:py-2 hover:bg-white/5 transition-colors">
         <button
           type="button"
           onClick={() => setCollapsed((c) => !c)}
-          className="flex-1 min-w-0 flex items-center justify-between gap-1.5 cursor-pointer text-left"
+          className="flex-1 min-w-0 flex items-center justify-between gap-1 cursor-pointer text-left"
         >
           <div className="flex items-center gap-1.5 md:gap-2 min-w-0">
             <ClipboardList className="w-3.5 h-3.5 md:w-4 md:h-4 text-amber-400 shrink-0" />
             <span className="text-[11px] md:text-xs font-semibold tracking-tight truncate">
-              {questStep === 5
-                ? 'Đã hoàn thành (4/4)'
-                : `Nhiệm vụ (${completedCount}/4)`}
+              <span className="sm:hidden">
+                {questStep === 5 ? 'Xong 4/4' : `NV ${completedCount}/4`}
+              </span>
+              <span className="hidden sm:inline">
+                {questStep === 5
+                  ? 'Đã hoàn thành (4/4)'
+                  : `Nhiệm vụ (${completedCount}/4)`}
+              </span>
             </span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {hasStudentCard && (
               <span
                 title="Đã nhận Thẻ Sinh Viên ĐHHP"
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-[9px] md:text-[10px] font-semibold text-emerald-300"
+                className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-[9px] md:text-[10px] font-semibold text-emerald-300"
               >
                 <CreditCard className="w-2.5 h-2.5 md:w-3 md:h-3" />
-                <span className="hidden sm:inline">Thẻ SV</span>
+                <span>Thẻ SV</span>
               </span>
             )}
             {collapsed ? (

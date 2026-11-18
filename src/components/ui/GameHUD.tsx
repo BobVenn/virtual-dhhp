@@ -981,21 +981,22 @@ export function GameHUD({
             </div>
           )}
         {/* Top-Left Column */}
-        <div className="flex flex-col items-start min-w-0">
+        <div className="flex flex-col items-start min-w-0 flex-1 max-w-[152px] sm:max-w-none sm:flex-initial">
           {showStatusPanel && (
-            <div className="pointer-events-auto rounded-xl bg-slate-950/90 text-white px-2 py-1.5 sm:px-3 md:px-3.5 md:py-2 border border-white/15 shadow-lg w-[116px] sm:w-[230px] md:w-auto md:min-w-[240px]">
-              <div className="flex items-center justify-between gap-2">
+            <div className="pointer-events-auto rounded-xl bg-slate-950/90 text-white px-2 py-1.5 sm:px-3 md:px-3.5 md:py-2 border border-white/15 shadow-lg w-full sm:w-[230px] md:w-auto md:min-w-[240px]">
+              <div className="flex items-center justify-between gap-1.5 sm:gap-2">
                 <button
                   type="button"
                   onClick={() => setStatusCompact((c) => !c)}
-                  className="flex-1 min-w-0 flex items-center justify-between gap-1.5 text-left cursor-pointer"
+                  className="flex-1 min-w-0 flex items-center justify-between gap-1 text-left cursor-pointer"
                   title={statusCompact ? 'Mở rộng thông tin' : 'Thu gọn thông tin'}
                 >
                   <div className="font-display text-xs sm:text-sm font-semibold leading-tight truncate">
-                    <span className="md:hidden">ĐH Hải Phòng</span>
+                    <span className="sm:hidden">ĐHHP</span>
+                    <span className="hidden sm:inline md:hidden">ĐH Hải Phòng</span>
                     <span className="hidden md:inline">Đại học Hải Phòng · 171 PĐL</span>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
                     <span className="text-[10px] font-semibold text-amber-300 tabular-nums">
                       {visitedIds.size}/{LANDMARKS.length}
                     </span>
@@ -1172,7 +1173,7 @@ export function GameHUD({
         {/* Top-Right Compact Bar (4 clean controls) + Collapsible Kho Tiện Ích Drawer */}
         <div className="flex flex-col items-end gap-1.5 relative shrink-0">
           <div className="pointer-events-auto flex items-center justify-end gap-1 sm:gap-1.5">
-            {/* Online Status Pill */}
+            {/* Online Status Pill (Row 1 on sm+, moved cleanly to Row 2 on mobile to prevent top-bar collision) */}
             <div
               title={
                 multiplayerStatus === 'online'
@@ -1181,7 +1182,7 @@ export function GameHUD({
                   ? 'Đang kết nối máy chủ Firebase...'
                   : 'Chế độ Offline'
               }
-              className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold border shadow-lg whitespace-nowrap shrink-0 ${
+              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border shadow-lg whitespace-nowrap shrink-0 ${
                 multiplayerStatus === 'online'
                   ? 'bg-emerald-950/92 text-emerald-200 border-emerald-400/50'
                   : multiplayerStatus === 'connecting'
@@ -1201,10 +1202,10 @@ export function GameHUD({
               <span className="tabular-nums">
                 {multiplayerStatus === 'online' ? (
                   <>
-                    {onlineCount} <span className="hidden sm:inline">online</span>
+                    {onlineCount} <span>online</span>
                   </>
                 ) : multiplayerStatus === 'connecting' ? (
-                  <span className="hidden sm:inline">Kết nối...</span>
+                  <span>Kết nối...</span>
                 ) : (
                   'Offline'
                 )}
@@ -1393,6 +1394,51 @@ export function GameHUD({
               <span className="hidden md:inline">Ẩn UI</span>
             </button>
           </div>
+
+          {!voiceMenuOpen && !toolboxOpen && (
+            <div className="flex items-center justify-end gap-1.5">
+              {/* Mobile Online Pill cleanly aligned beside Weather in Row 2 */}
+              <div
+                title={
+                  multiplayerStatus === 'online'
+                    ? `Đang kết nối Multiplayer (${onlineCount} sinh viên trực tuyến)`
+                    : multiplayerStatus === 'connecting'
+                    ? 'Đang kết nối máy chủ Firebase...'
+                    : 'Chế độ Offline'
+                }
+                className={`sm:hidden pointer-events-auto inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-semibold border shadow-lg whitespace-nowrap shrink-0 ${
+                  multiplayerStatus === 'online'
+                    ? 'bg-emerald-950/92 text-emerald-200 border-emerald-400/50'
+                    : multiplayerStatus === 'connecting'
+                    ? 'bg-amber-950/92 text-amber-200 border-amber-400/50'
+                    : 'bg-slate-950/90 text-slate-300 border-white/15'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    multiplayerStatus === 'online'
+                      ? 'bg-emerald-400 animate-pulse'
+                      : multiplayerStatus === 'connecting'
+                      ? 'bg-amber-400 animate-pulse'
+                      : 'bg-slate-400'
+                  }`}
+                />
+                <span className="tabular-nums">
+                  {multiplayerStatus === 'online'
+                    ? onlineCount
+                    : multiplayerStatus === 'connecting'
+                    ? '...'
+                    : 'Off'}
+                </span>
+              </div>
+              <WeatherBadgeHUD
+                weather={weather}
+                refreshing={weatherRefreshing}
+                onChangeMode={onChangeWeatherMode}
+                onRefresh={onRefreshWeather}
+              />
+            </div>
+          )}
 
           {!voiceMenuOpen && !toolboxOpen && (
             <VoiceActiveSpeakersStrip
@@ -2016,14 +2062,7 @@ export function GameHUD({
             </div>
           )}
 
-          {!toolboxOpen && (
-            <WeatherBadgeHUD
-              weather={weather}
-              refreshing={weatherRefreshing}
-              onChangeMode={onChangeWeatherMode}
-              onRefresh={onRefreshWeather}
-            />
-          )}
+          {/* Weather badge moved into Row 2 cleanly above */}
 
           {/* Mobile Minimap Radar (hideable via Map toggle or X button) */}
           {showMinimap && !toolboxOpen && (

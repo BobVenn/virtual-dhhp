@@ -167,7 +167,7 @@ export function CommunityChat({
   };
 
   const positionClass = showTouchControls
-    ? 'bottom-38 left-4 md:bottom-4 md:left-5'
+    ? 'bottom-44 left-3 sm:left-4 md:bottom-4 md:left-5'
     : 'bottom-3 left-2.5 sm:left-4 md:left-5';
 
   if (!expanded) {
