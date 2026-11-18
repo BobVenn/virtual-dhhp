@@ -125,8 +125,13 @@ export function Event2011InviteModal({
               </div>
             </div>
 
-            <div className="border-t border-white/10 pt-3 text-xs text-slate-400">
-              Đơn vị tổ chức: <span className="text-slate-200">{EVENT_2011_INFO.organizer}</span>
+            <div className="border-t border-white/10 pt-3 space-y-1 text-xs text-slate-400">
+              <div>
+                Đơn vị mô phỏng: <span className="text-slate-200">{EVENT_2011_INFO.organizer}</span>
+              </div>
+              <p className="text-[11px] text-slate-400/90">
+                Lưu ý: Thiệp mời 20/11 là sự kiện giao lưu giả lập trong bản đồ 3D fan-made, không phải thông báo hành chính chính thức của Nhà trường.
+              </p>
             </div>
           </div>
 

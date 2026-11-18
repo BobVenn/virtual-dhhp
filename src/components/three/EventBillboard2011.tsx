@@ -7,16 +7,18 @@ import {
   EVENT_2011_INTERACTABLE_ID,
   EVENT_2011_KIOSK_POS,
 } from '../../data/event2011';
-import { QualityPreset } from '../../types/campus';
+import { QualityPreset, ResolvedCampusWeather } from '../../types/campus';
 
 interface EventBillboard2011Props {
   quality: QualityPreset;
+  weather: ResolvedCampusWeather;
   nearbyInteractableId: string | null;
 }
 
 const BOARD_W = 15.6;
 const BOARD_H = 6.2;
 const FRAME_THICK = 0.24;
+const FLOODLIGHT_XS = [-6.2, -3.1, 0, 3.1, 6.2] as const;
 
 function createEvent2011PosterTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -24,7 +26,6 @@ function createEvent2011PosterTexture(): THREE.CanvasTexture {
   canvas.height = 640;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    // Rich warm navy-to-crimson celebratory architectural gradient
     const bg = ctx.createLinearGradient(0, 0, 1536, 640);
     bg.addColorStop(0, '#0b223d');
     bg.addColorStop(0.54, '#13355c');
@@ -32,7 +33,6 @@ function createEvent2011PosterTexture(): THREE.CanvasTexture {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 1536, 640);
 
-    // Subtle geometric diagonal sheen lines
     ctx.save();
     ctx.strokeStyle = 'rgba(251, 191, 36, 0.08)';
     ctx.lineWidth = 3;
@@ -44,7 +44,6 @@ function createEvent2011PosterTexture(): THREE.CanvasTexture {
     }
     ctx.restore();
 
-    // Inner double gold framing
     ctx.strokeStyle = '#fbbf24';
     ctx.lineWidth = 8;
     ctx.strokeRect(20, 20, 1496, 600);
@@ -52,7 +51,6 @@ function createEvent2011PosterTexture(): THREE.CanvasTexture {
     ctx.lineWidth = 2;
     ctx.strokeRect(36, 36, 1464, 568);
 
-    // Left hero block: Monumental 20/11 card
     const leftGrad = ctx.createLinearGradient(58, 58, 520, 582);
     leftGrad.addColorStop(0, '#9f1239');
     leftGrad.addColorStop(1, '#be123c');
@@ -91,7 +89,6 @@ function createEvent2011PosterTexture(): THREE.CanvasTexture {
     ctx.font = '500 22px "Plus Jakarta Sans", "Segoe UI", sans-serif';
     ctx.fillText('VỮNG BƯỚC TƯƠNG LAI', 284, 472);
 
-    // Bottom stamp inside hero card
     ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
     ctx.beginPath();
     ctx.roundRect(108, 504, 352, 50, 12);
@@ -100,7 +97,6 @@ function createEvent2011PosterTexture(): THREE.CanvasTexture {
     ctx.font = '700 21px "Plus Jakarta Sans", "Segoe UI", sans-serif';
     ctx.fillText('171 PHAN ĐĂNG LƯU · KIẾN AN', 284, 536);
 
-    // Right column: Invitation Details
     ctx.textAlign = 'left';
     ctx.fillStyle = '#fbbf24';
     ctx.font = '700 25px "Plus Jakarta Sans", "Segoe UI", sans-serif';
@@ -119,7 +115,6 @@ function createEvent2011PosterTexture(): THREE.CanvasTexture {
       910
     );
 
-    // Three clean horizontal schedule rows
     const schedule = [
       ['08:00 – 10:00', 'Lễ Kỷ niệm & Tuyên dương Nhà giáo · Hội trường Lớn A1'],
       ['10:15 – 12:00', 'Giao lưu cựu sinh viên, viết Lưu bút · Sảnh A1 & Thư viện C4'],
@@ -144,7 +139,6 @@ function createEvent2011PosterTexture(): THREE.CanvasTexture {
       ctx.fillText(desc, 772, ry + 38, 676);
     });
 
-    // Bottom interaction CTA strip
     ctx.fillStyle = '#f59e0b';
     ctx.beginPath();
     ctx.roundRect(556, 514, 910, 68, 16);
@@ -211,8 +205,136 @@ function createKioskPlaqueTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function createGroundSpillTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, 512, 256);
+    // Overlapping warm radial pools along the 5 overhead lamps
+    const centers = [0.14, 0.32, 0.5, 0.68, 0.86];
+    for (const cxRatio of centers) {
+      const cx = cxRatio * 512;
+      const grad = ctx.createRadialGradient(cx, 56, 12, cx, 120, 156);
+      grad.addColorStop(0, 'rgba(255, 224, 138, 0.34)');
+      grad.addColorStop(0.5, 'rgba(251, 191, 36, 0.14)');
+      grad.addColorStop(1, 'rgba(251, 191, 36, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Custom 5-beam parabolic spotlight wash shader projected onto the billboard face
+const SPOTLIGHT_WASH_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const SPOTLIGHT_WASH_FRAGMENT = /* glsl */ `
+  uniform float uNightMix;
+  uniform float uTime;
+  varying vec2 vUv;
+
+  float beamContribution(vec2 p, float lampX) {
+    vec2 lampPos = vec2(lampX, 3.45);
+    vec2 d = p - lampPos;
+    float dist = length(d);
+    vec2 dir = d / max(dist, 0.001);
+
+    // Downward cone pointing along -Y with natural wide flood spread
+    float cosAngle = clamp(-dir.y, 0.0, 1.0);
+    float cone = pow(smoothstep(0.32, 0.98, cosAngle), 1.65);
+
+    // Inverse-square distance falloff tempered for clean readability
+    float atten = 1.0 / (1.0 + 0.11 * dist * dist);
+
+    // Bright scalloped hot-spot near upper frame edge
+    float topScallop = smoothstep(2.4, 0.0, dist) * 0.45;
+    return cone * atten * 2.15 + topScallop;
+  }
+
+  void main() {
+    // Map UV (0..1) to billboard local space X in [-7.8, +7.8], Y in [-3.1, +3.1]
+    vec2 p = vec2((vUv.x - 0.5) * 15.6, (vUv.y - 0.5) * 6.2);
+
+    float total = 0.0;
+    total += beamContribution(p, -6.2);
+    total += beamContribution(p, -3.1);
+    total += beamContribution(p,  0.0);
+    total += beamContribution(p,  3.1);
+    total += beamContribution(p,  6.2);
+
+    // Subtle organic lamp filament warmth shimmer
+    float shimmer = 0.98 + 0.02 * sin(uTime * 2.6 + p.x * 0.35);
+
+    // Soft edge vignette so light wash settles neatly inside frame
+    float edgeMask = smoothstep(0.0, 0.05, vUv.x)
+      * smoothstep(1.0, 0.95, vUv.x)
+      * smoothstep(0.0, 0.06, vUv.y)
+      * smoothstep(1.0, 0.96, vUv.y);
+
+    float intensity = clamp(total, 0.0, 1.35) * shimmer * edgeMask;
+
+    // Color temperature shifts from crisp warm ivory at beam core to amber-gold edge
+    vec3 warmCore = vec3(1.0, 0.95, 0.78);
+    vec3 warmAmber = vec3(0.98, 0.75, 0.24);
+    vec3 glowCol = mix(warmAmber, warmCore, smoothstep(0.25, 0.95, intensity));
+
+    // Reacts smoothly from subtle daytime sheen to dramatic night spotlight wash
+    float strength = mix(0.075, 0.58, uNightMix);
+    gl_FragColor = vec4(glowCol * intensity * strength, intensity * strength);
+  }
+`;
+
+// Volumetric soft-edged floodlight cone shader with Fresnel edge & vertical fade
+const VOLUMETRIC_BEAM_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vNormalView;
+  varying vec3 vViewDir;
+
+  void main() {
+    vUv = uv;
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    vNormalView = normalize(normalMatrix * normal);
+    vViewDir = normalize(-mvPos.xyz);
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const VOLUMETRIC_BEAM_FRAGMENT = /* glsl */ `
+  uniform float uNightMix;
+  uniform float uTime;
+  varying vec2 vUv;
+  varying vec3 vNormalView;
+  varying vec3 vViewDir;
+
+  void main() {
+    // Fresnel softening eliminates hard polygon silhouette edges
+    float ndotv = abs(dot(normalize(vNormalView), normalize(vViewDir)));
+    float fresnel = pow(ndotv, 1.45);
+
+    // vUv.y = 1.0 at apex (lamp lens), 0.0 at bottom flare
+    float verticalFade = smoothstep(0.0, 0.78, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
+    float pulse = 0.96 + 0.04 * sin(uTime * 2.1);
+
+    float alpha = fresnel * verticalFade * pulse * mix(0.025, 0.34, uNightMix);
+    vec3 beamColor = mix(vec3(0.98, 0.78, 0.28), vec3(1.0, 0.96, 0.82), vUv.y);
+
+    gl_FragColor = vec4(beamColor * alpha, alpha);
+  }
+`;
+
 export function EventBillboard2011({
   quality,
+  weather,
   nearbyInteractableId,
 }: EventBillboard2011Props) {
   const isLow = quality === 'low';
@@ -220,25 +342,152 @@ export function EventBillboard2011({
   const receiveShad = !isLow;
   const isNearby = nearbyInteractableId === EVENT_2011_INTERACTABLE_ID;
 
-  const ledBorderMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const posterMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const groundSpillMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const beaconRef = useRef<THREE.Mesh>(null);
   const ringRef = useRef<THREE.Mesh>(null);
+  const nightMixRef = useRef(weather.isDay ? 0 : 1);
 
   const posterTex = useMemo(() => createEvent2011PosterTexture(), []);
   const plaqueTex = useMemo(() => createKioskPlaqueTexture(), []);
+  const groundSpillTex = useMemo(() => createGroundSpillTexture(), []);
+
+  const ledGoldMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#fbbf24',
+        emissive: '#f59e0b',
+        emissiveIntensity: 0.65,
+        roughness: 0.22,
+      }),
+    []
+  );
+
+  const ledCrimsonMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#f43f5e',
+        emissive: '#e11d48',
+        emissiveIntensity: 0.6,
+        roughness: 0.22,
+      }),
+    []
+  );
+
+  const floodLensMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#fef3c7',
+        emissive: '#fde047',
+        emissiveIntensity: 0.6,
+        roughness: 0.15,
+        side: THREE.DoubleSide,
+      }),
+    []
+  );
+
+  const spotlightWashMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: SPOTLIGHT_WASH_VERTEX,
+        fragmentShader: SPOTLIGHT_WASH_FRAGMENT,
+        uniforms: {
+          uNightMix: { value: 0 },
+          uTime: { value: 0 },
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    []
+  );
+
+  const volumetricBeamMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: VOLUMETRIC_BEAM_VERTEX,
+        fragmentShader: VOLUMETRIC_BEAM_FRAGMENT,
+        uniforms: {
+          uNightMix: { value: 0 },
+          uTime: { value: 0 },
+        },
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+      }),
+    []
+  );
 
   useEffect(() => {
     return () => {
       posterTex.dispose();
       plaqueTex.dispose();
+      groundSpillTex.dispose();
+      ledGoldMat.dispose();
+      ledCrimsonMat.dispose();
+      floodLensMat.dispose();
+      spotlightWashMat.dispose();
+      volumetricBeamMat.dispose();
     };
-  }, [plaqueTex, posterTex]);
+  }, [
+    floodLensMat,
+    groundSpillTex,
+    ledCrimsonMat,
+    ledGoldMat,
+    plaqueTex,
+    posterTex,
+    spotlightWashMat,
+    volumetricBeamMat,
+  ]);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime();
-    if (ledBorderMatRef.current) {
-      ledBorderMatRef.current.emissiveIntensity = 0.85 + Math.sin(t * 2.2) * 0.3;
+    const clampedDt = Math.min(delta, 0.1);
+
+    // Target illumination reacts smoothly to Night, Rain, Storm, Overcast & Clear Day
+    const weatherDim = Math.min(
+      0.52,
+      weather.overcastFactor * 0.28 + weather.rainIntensity * 0.36
+    );
+    const targetNightMix = weather.isDay ? weatherDim : 1.0;
+    const smoothFactor = 1 - Math.exp(-clampedDt * 2.8);
+    nightMixRef.current = THREE.MathUtils.lerp(
+      nightMixRef.current,
+      targetNightMix,
+      smoothFactor
+    );
+    const nightMix = nightMixRef.current;
+
+    spotlightWashMat.uniforms.uNightMix.value = nightMix;
+    spotlightWashMat.uniforms.uTime.value = t;
+    volumetricBeamMat.uniforms.uNightMix.value = nightMix;
+    volumetricBeamMat.uniforms.uTime.value = t;
+
+    if (posterMatRef.current) {
+      // Daylight stays crisp & natural (0.24); dusk/rain & night glow brightly (up to 0.94)
+      posterMatRef.current.emissiveIntensity = THREE.MathUtils.lerp(
+        0.24,
+        0.94,
+        nightMix
+      );
     }
+
+    const ledWave = 0.5 + 0.5 * Math.sin(t * 2.2);
+    ledGoldMat.emissiveIntensity =
+      THREE.MathUtils.lerp(0.55, 1.35, nightMix) + ledWave * 0.32;
+    ledCrimsonMat.emissiveIntensity =
+      THREE.MathUtils.lerp(0.5, 1.25, nightMix) + (1 - ledWave) * 0.28;
+    floodLensMat.emissiveIntensity = THREE.MathUtils.lerp(0.5, 2.35, nightMix);
+
+    if (groundSpillMatRef.current) {
+      groundSpillMatRef.current.opacity = THREE.MathUtils.lerp(
+        0.05,
+        0.72,
+        nightMix
+      );
+    }
+
     if (beaconRef.current && isNearby) {
       beaconRef.current.position.y = 1.62 + Math.sin(t * 3.4) * 0.08;
       beaconRef.current.rotation.y = t * 1.6;
@@ -248,8 +497,6 @@ export function EventBillboard2011({
       ringRef.current.scale.set(pulse, pulse, 1);
     }
   });
-
-  const floodlightXs = [-6.2, -3.1, 0, 3.1, 6.2];
 
   return (
     <group name="event-billboard-2011-zone">
@@ -300,6 +547,22 @@ export function EventBillboard2011({
         </mesh>
       </group>
 
+      {/* Soft Warm Ground Spill on Lawn & Sidewalk below Billboard */}
+      <mesh
+        position={[EVENT_2011_BOARD_POS[0], 0.046, EVENT_2011_BOARD_POS[2] - 2.3]}
+        rotation={[-Math.PI / 2, 0, 0]}
+      >
+        <planeGeometry args={[17.2, 5.4]} />
+        <meshBasicMaterial
+          ref={groundSpillMatRef}
+          map={groundSpillTex}
+          transparent
+          opacity={0.05}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </mesh>
+
       {/* Giant Steel-Framed Event Billboard mounted on North Facade facing Phan Đăng Lưu (-Z) */}
       <group
         position={EVENT_2011_BOARD_POS}
@@ -322,60 +585,41 @@ export function EventBillboard2011({
           <meshStandardMaterial color="#182230" roughness={0.4} metalness={0.78} />
         </mesh>
 
-        {/* Perimeter Warm-Gold LED Chase Trim (Top, Bottom, Left, Right) */}
-        <mesh position={[0, BOARD_H / 2 + 0.06, 0.05]}>
+        {/* Perimeter Warm-Gold & Crimson LED Trim */}
+        <mesh position={[0, BOARD_H / 2 + 0.06, 0.05]} material={ledGoldMat}>
           <boxGeometry args={[BOARD_W + 0.16, 0.08, 0.06]} />
-          <meshStandardMaterial
-            ref={ledBorderMatRef}
-            color="#fbbf24"
-            emissive="#f59e0b"
-            emissiveIntensity={0.9}
-            roughness={0.22}
-          />
         </mesh>
-        <mesh position={[0, -BOARD_H / 2 - 0.06, 0.05]}>
+        <mesh position={[0, -BOARD_H / 2 - 0.06, 0.05]} material={ledGoldMat}>
           <boxGeometry args={[BOARD_W + 0.16, 0.08, 0.06]} />
-          <meshStandardMaterial
-            color="#fbbf24"
-            emissive="#f59e0b"
-            emissiveIntensity={0.85}
-            roughness={0.22}
-          />
         </mesh>
-        <mesh position={[-BOARD_W / 2 - 0.06, 0, 0.05]}>
+        <mesh position={[-BOARD_W / 2 - 0.06, 0, 0.05]} material={ledCrimsonMat}>
           <boxGeometry args={[0.08, BOARD_H + 0.16, 0.06]} />
-          <meshStandardMaterial
-            color="#f43f5e"
-            emissive="#e11d48"
-            emissiveIntensity={0.85}
-            roughness={0.22}
-          />
         </mesh>
-        <mesh position={[BOARD_W / 2 + 0.06, 0, 0.05]}>
+        <mesh position={[BOARD_W / 2 + 0.06, 0, 0.05]} material={ledCrimsonMat}>
           <boxGeometry args={[0.08, BOARD_H + 0.16, 0.06]} />
-          <meshStandardMaterial
-            color="#f43f5e"
-            emissive="#e11d48"
-            emissiveIntensity={0.85}
-            roughness={0.22}
-          />
         </mesh>
 
-        {/* Illuminated 20/11 Canvas Poster Face */}
+        {/* Illuminated 20/11 Canvas Poster Face (Day/Night reactive emissiveMap) */}
         <mesh position={[0, 0, 0.045]}>
           <planeGeometry args={[BOARD_W, BOARD_H]} />
           <meshStandardMaterial
+            ref={posterMatRef}
             map={posterTex}
             emissiveMap={posterTex}
-            emissive="#ffffff"
-            emissiveIntensity={0.34}
+            emissive="#fff6e0"
+            emissiveIntensity={0.24}
             roughness={0.42}
             metalness={0.06}
           />
         </mesh>
 
-        {/* 5 Overhead Steel Floodlight Arms & Warm Wash Cones */}
-        {floodlightXs.map((lx) => (
+        {/* Emissive 5-Lamp Spotlight Wash Shader Overlay (scalloped parabolic floodlight glow) */}
+        <mesh position={[0, 0, 0.058]} material={spotlightWashMat}>
+          <planeGeometry args={[BOARD_W, BOARD_H]} />
+        </mesh>
+
+        {/* 5 Overhead Steel Floodlight Arms, Reactive LED Lenses & Volumetric Beams */}
+        {FLOODLIGHT_XS.map((lx) => (
           <group key={`flood-${lx}`} position={[lx, BOARD_H / 2 + 0.16, 0.02]}>
             {/* Horizontal cantilever steel arm */}
             <mesh position={[0, 0.14, 0.45]} rotation={[0.16, 0, 0]}>
@@ -387,28 +631,22 @@ export function EventBillboard2011({
               <boxGeometry args={[0.46, 0.14, 0.28]} />
               <meshStandardMaterial color="#0f172a" roughness={0.35} metalness={0.85} />
             </mesh>
-            {/* Glowing LED floodlight lens */}
-            <mesh position={[0, -0.02, 0.91]} rotation={[0.52, 0, 0]}>
+            {/* Reactive glowing LED floodlight lens */}
+            <mesh
+              position={[0, -0.02, 0.91]}
+              rotation={[0.52, 0, 0]}
+              material={floodLensMat}
+            >
               <planeGeometry args={[0.38, 0.2]} />
-              <meshStandardMaterial
-                color="#fef3c7"
-                emissive="#fde047"
-                emissiveIntensity={1.55}
-                roughness={0.15}
-                side={THREE.DoubleSide}
-              />
             </mesh>
-            {/* Soft volumetric downward light cone (skipped on low preset) */}
+            {/* Smooth Fresnel-faded Volumetric Light Cone (skipped on low preset) */}
             {!isLow && (
-              <mesh position={[0, -1.65, 0.45]} rotation={[-0.22, 0, 0]}>
-                <coneGeometry args={[1.45, 3.2, 12, 1, true]} />
-                <meshBasicMaterial
-                  color="#fef08a"
-                  transparent
-                  opacity={0.075}
-                  depthWrite={false}
-                  side={THREE.DoubleSide}
-                />
+              <mesh
+                position={[0, -1.85, 0.42]}
+                rotation={[-0.24, 0, 0]}
+                material={volumetricBeamMat}
+              >
+                <coneGeometry args={[1.65, 3.65, 16, 1, true]} />
               </mesh>
             )}
           </group>
@@ -455,7 +693,9 @@ export function EventBillboard2011({
               map={plaqueTex}
               emissiveMap={plaqueTex}
               emissive="#ffffff"
-              emissiveIntensity={isNearby ? 0.55 : 0.3}
+              emissiveIntensity={
+                (isNearby ? 0.65 : 0.35) + (weather.isDay ? 0 : 0.32)
+              }
               roughness={0.35}
             />
           </mesh>

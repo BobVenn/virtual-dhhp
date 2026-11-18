@@ -742,6 +742,7 @@ export function CampusScene({
           <HoHanhPhucComingSoon quality={effectiveQuality} />
           <EventBillboard2011
             quality={effectiveQuality}
+            weather={weather}
             nearbyInteractableId={nearbyInteractableId ?? null}
           />
           <CampusFoliage quality={effectiveQuality} />

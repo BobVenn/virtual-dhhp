@@ -6,6 +6,7 @@ import {
   GuestbookHotspot,
   MultiplayerStatus,
 } from '../../types/campus';
+import { validateUserText } from '../../utils/moderation';
 
 interface GuestbookModalProps {
   hotspot: GuestbookHotspot;
@@ -42,6 +43,8 @@ export function GuestbookModal({
   const [authorName, setAuthorName] = useState(defaultAuthor);
   const [authorClass, setAuthorClass] = useState(defaultClass);
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [lastSubmitAt, setLastSubmitAt] = useState(0);
 
   useEffect(() => {
     const unsub = multiplayerClient.subscribeGuestbook(
@@ -53,23 +56,62 @@ export function GuestbookModal({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const clean = message.trim();
-    if (!clean || submitting) return;
+    if (submitting) return;
 
+    const now = Date.now();
+    if (now - lastSubmitAt < 3000) {
+      setFormError('Vui lòng chờ 3 giây trước khi gửi dòng lưu bút tiếp theo.');
+      return;
+    }
+
+    const authorCheck = validateUserText(authorName, {
+      maxLen: 28,
+      required: true,
+      fieldLabel: 'Tên của bạn',
+    });
+    if (!authorCheck.ok) {
+      setFormError(authorCheck.reason ?? 'Tên không hợp lệ.');
+      return;
+    }
+
+    const classCheck = validateUserText(authorClass, {
+      maxLen: 24,
+      required: false,
+      fieldLabel: 'Khóa / Khoa',
+    });
+    if (!classCheck.ok) {
+      setFormError(classCheck.reason ?? 'Khóa / Khoa không hợp lệ.');
+      return;
+    }
+
+    const msgCheck = validateUserText(message, {
+      maxLen: 180,
+      required: true,
+      fieldLabel: 'Lời nhắn lưu bút',
+    });
+    if (!msgCheck.ok) {
+      setFormError(msgCheck.reason ?? 'Lời nhắn chứa nội dung không phù hợp.');
+      return;
+    }
+
+    setFormError(null);
     setSubmitting(true);
     const created = await multiplayerClient.addGuestbookEntry(hotspot.id, {
-      authorName,
-      authorClass,
-      message: clean,
+      authorName: authorCheck.cleaned,
+      authorClass: classCheck.cleaned,
+      message: msgCheck.cleaned,
     });
     setSubmitting(false);
 
     if (created) {
+      setLastSubmitAt(Date.now());
       setMessage('');
       onSubmitted?.();
       if (multiplayerStatus !== 'online') {
         setEntries((prev) => [created, ...prev]);
       }
+    } else {
+      setFormError('Không thể gửi lời nhắn này. Vui lòng kiểm tra lại nội dung.');
     }
   };
 
@@ -170,15 +212,22 @@ export function GuestbookModal({
                 maxLength={180}
                 required
                 value={message}
-                onChange={(e) => setMessage(e.target.value)}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  if (formError) setFormError(null);
+                }}
                 placeholder="Gửi lời chúc hoặc kỷ niệm của bạn tại đây cho tất cả sinh viên ĐHHP cùng đọc..."
                 className="w-full px-3 py-2 rounded-lg bg-stone-50 border border-stone-300 text-xs resize-none focus:outline-none focus:ring-2 focus:ring-sky-500"
               />
             </div>
 
+            {formError && (
+              <p className="text-xs text-rose-600 font-medium">{formError}</p>
+            )}
+
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] text-slate-500 tabular-nums">
-                {message.length}/180 ký tự
+                {message.length}/180 ký tự · Không đăng SĐT hay đường link lạ
               </span>
               <button
                 type="submit"

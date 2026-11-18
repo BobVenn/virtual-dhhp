@@ -30,6 +30,7 @@ export const firebaseConfig = {
 import { STARTER_EVENT_2011_ATTENDEES } from '../data/event2011';
 import { STARTER_GUESTBOOK_ENTRIES } from '../data/guestbook';
 import { FACULTIES, UNIFORM_OUTFITS } from '../data/studentProfile';
+import { maskBlockedWords, validateUserText } from '../utils/moderation';
 import {
   AccessoryType,
   BackpackType,
@@ -57,6 +58,7 @@ const LOCAL_EVENT_RSVP_STORAGE_KEY = 'dhhp-event-rsvp-local-v1';
 
 const FIREBASE_CDN_VERSION = '11.4.0';
 const FIREBASE_APP_CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_CDN_VERSION}/firebase-app.js`;
+const FIREBASE_AUTH_CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_CDN_VERSION}/firebase-auth.js`;
 const FIREBASE_DB_CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_CDN_VERSION}/firebase-database.js`;
 
 const STALE_PLAYER_MS = 120_000;
@@ -88,6 +90,21 @@ async function resolveDatabaseUrl(configuredUrl: string): Promise<string> {
 interface FirebaseAppModule {
   initializeApp: (config: typeof firebaseConfig, name?: string) => unknown;
   getApps: () => Array<{ name?: string }>;
+}
+
+interface FirebaseAuthUser {
+  uid: string;
+}
+
+interface FirebaseAuthInstance {
+  currentUser: FirebaseAuthUser | null;
+}
+
+interface FirebaseAuthModule {
+  getAuth: (app: unknown) => FirebaseAuthInstance;
+  signInAnonymously: (
+    auth: FirebaseAuthInstance
+  ) => Promise<{ user: FirebaseAuthUser }>;
 }
 
 interface FirebaseDatabaseModule {
@@ -248,6 +265,7 @@ function normalizeVehicle(raw: unknown): VehicleType {
 
 export class CampusMultiplayerClient {
   private sessionId = '';
+  private authUid = '';
   private db: unknown = null;
   private dbMod: FirebaseDatabaseModule | null = null;
   private playerRef: unknown = null;
@@ -309,11 +327,17 @@ export class CampusMultiplayerClient {
     }, CONNECTION_TIMEOUT_MS);
 
     try {
-      const [resolvedDbUrl, appMod, dbMod] = (await Promise.all([
+      const [resolvedDbUrl, appMod, authMod, dbMod] = (await Promise.all([
         resolveDatabaseUrl(firebaseConfig.databaseURL),
         import(/* @vite-ignore */ FIREBASE_APP_CDN),
+        import(/* @vite-ignore */ FIREBASE_AUTH_CDN),
         import(/* @vite-ignore */ FIREBASE_DB_CDN),
-      ])) as [string, FirebaseAppModule, FirebaseDatabaseModule];
+      ])) as [
+        string,
+        FirebaseAppModule,
+        FirebaseAuthModule,
+        FirebaseDatabaseModule,
+      ];
 
       if (this.disposed) return;
 
@@ -322,6 +346,16 @@ export class CampusMultiplayerClient {
         existingApps.length > 0
           ? existingApps[0]
           : appMod.initializeApp(firebaseConfig);
+
+      // Ensure Firebase Anonymous Auth is signed in before attaching RTDB listeners
+      const auth = authMod.getAuth(app);
+      let uid = auth.currentUser?.uid ?? '';
+      if (!uid) {
+        const cred = await authMod.signInAnonymously(auth);
+        uid = cred.user?.uid ?? '';
+      }
+      if (this.disposed) return;
+      this.authUid = uid;
 
       const db = dbMod.getDatabase(app, resolvedDbUrl);
       this.db = db;
@@ -396,7 +430,9 @@ export class CampusMultiplayerClient {
             if (updatedAt > 0 && now - updatedAt > STALE_PLAYER_MS) continue;
 
             const rawChatText =
-              typeof raw.chatMessage === 'string' ? raw.chatMessage.trim() : '';
+              typeof raw.chatMessage === 'string'
+                ? maskBlockedWords(raw.chatMessage, 100)
+                : '';
             const rawChatAt = Number(raw.chatAt ?? 0);
 
             let activeBubbleText: string | undefined;
@@ -459,11 +495,11 @@ export class CampusMultiplayerClient {
               id,
               name:
                 typeof raw.name === 'string' && raw.name.trim()
-                  ? raw.name.trim().slice(0, 28)
+                  ? maskBlockedWords(raw.name, 28) || 'Sinh viên ĐHHP'
                   : 'Sinh viên ĐHHP',
               classGroup:
                 typeof raw.classGroup === 'string' && raw.classGroup.trim()
-                  ? raw.classGroup.trim().slice(0, 24)
+                  ? maskBlockedWords(raw.classGroup, 24) || undefined
                   : undefined,
               gender: normalizeGender(raw.gender),
               facultyId: normalizeFaculty(raw.facultyId),
@@ -519,7 +555,8 @@ export class CampusMultiplayerClient {
           const list: ChatMessage[] = [];
           for (const [id, raw] of Object.entries(val)) {
             if (!raw || typeof raw !== 'object') continue;
-            const text = typeof raw.text === 'string' ? raw.text.trim() : '';
+            const text =
+              typeof raw.text === 'string' ? maskBlockedWords(raw.text, 100) : '';
             if (!text) continue;
             list.push({
               id,
@@ -527,11 +564,11 @@ export class CampusMultiplayerClient {
                 typeof raw.senderId === 'string' ? raw.senderId : 'unknown',
               senderName:
                 typeof raw.senderName === 'string' && raw.senderName.trim()
-                  ? raw.senderName.trim().slice(0, 28)
+                  ? maskBlockedWords(raw.senderName, 28) || 'Sinh viên'
                   : 'Sinh viên',
               senderClass:
                 typeof raw.senderClass === 'string' && raw.senderClass.trim()
-                  ? raw.senderClass.trim().slice(0, 24)
+                  ? maskBlockedWords(raw.senderClass, 24) || undefined
                   : undefined,
               facultyId: normalizeFaculty(raw.facultyId),
               text: text.slice(0, 100),
@@ -570,7 +607,10 @@ export class CampusMultiplayerClient {
     const ry = Number(payload.y.toFixed(2));
     const rz = Number(payload.z.toFixed(2));
     const ryaw = Number(payload.yaw.toFixed(3));
-    const classStr = (payload.classGroup ?? '').trim().slice(0, 24);
+    const cleanName = maskBlockedWords(payload.name, 28) || 'Sinh viên ĐHHP';
+    const classStr = payload.classGroup
+      ? maskBlockedWords(payload.classGroup, 24)
+      : '';
     const seatIdStr = (payload.seatId ?? '').trim().slice(0, 64);
     const activityStr = payload.activity ?? 'idle';
     const heldItemStr = payload.heldItem ?? '';
@@ -579,7 +619,7 @@ export class CampusMultiplayerClient {
     const backpackStr = payload.backpack ?? 'classic';
     const vehicleStr = payload.vehicle ?? 'foot';
     const ridingHostStr = (payload.ridingHostId ?? '').trim().slice(0, 64);
-    const sig = `${rx}|${ry}|${rz}|${ryaw}|${payload.isFlying ? 1 : 0}|${seatIdStr}|${activityStr}|${heldItemStr}|${diningDishStr}|${accessoryStr}|${backpackStr}|${vehicleStr}|${ridingHostStr}|${payload.gender}|${payload.outfit}|${payload.facultyId}|${payload.name}|${classStr}`;
+    const sig = `${rx}|${ry}|${rz}|${ryaw}|${payload.isFlying ? 1 : 0}|${seatIdStr}|${activityStr}|${heldItemStr}|${diningDishStr}|${accessoryStr}|${backpackStr}|${vehicleStr}|${ridingHostStr}|${payload.gender}|${payload.outfit}|${payload.facultyId}|${cleanName}|${classStr}`;
 
     const now = Date.now();
     if (!force && sig === this.lastSyncedSignature && now - this.lastSyncAt < 15_000) {
@@ -589,7 +629,8 @@ export class CampusMultiplayerClient {
     this.lastSyncAt = now;
 
     const record: Record<string, unknown> = {
-      name: payload.name.slice(0, 28),
+      uid: this.authUid,
+      name: cleanName,
       classGroup: classStr,
       gender: payload.gender,
       facultyId: payload.facultyId,
@@ -642,6 +683,7 @@ export class CampusMultiplayerClient {
     }
     try {
       await this.dbMod.update(this.playerRef, {
+        ...(this.authUid ? { uid: this.authUid } : {}),
         emote,
         emoteAt: now,
         updatedAt: now,
@@ -652,8 +694,12 @@ export class CampusMultiplayerClient {
   }
 
   public async sendNearbyChatMessage(text: string): Promise<boolean> {
-    const cleanText = text.trim().slice(0, 100);
-    if (!cleanText) return false;
+    const check = validateUserText(text, {
+      maxLen: 100,
+      fieldLabel: 'Tin nhắn',
+    });
+    if (!check.ok) return false;
+    const cleanText = check.cleaned;
 
     const now = Date.now();
     this.activeChatRef = { text: cleanText, at: now };
@@ -664,6 +710,7 @@ export class CampusMultiplayerClient {
 
     try {
       await this.dbMod.update(this.playerRef, {
+        ...(this.authUid ? { uid: this.authUid } : {}),
         chatMessage: cleanText,
         chatAt: now,
         updatedAt: now,
@@ -698,8 +745,12 @@ export class CampusMultiplayerClient {
     senderClass?: string;
     facultyId: FacultyId;
   }): Promise<boolean> {
-    const cleanText = params.text.trim().slice(0, 100);
-    if (!cleanText) return false;
+    const check = validateUserText(params.text, {
+      maxLen: 100,
+      fieldLabel: 'Tin nhắn',
+    });
+    if (!check.ok) return false;
+    const cleanText = check.cleaned;
 
     const now = Date.now();
 
@@ -710,9 +761,12 @@ export class CampusMultiplayerClient {
     try {
       const chatListRef = this.dbMod.ref(this.db, 'chat');
       await this.dbMod.push(chatListRef, {
+        uid: this.authUid,
         senderId: this.sessionId,
-        senderName: params.senderName.slice(0, 28),
-        senderClass: (params.senderClass ?? '').trim().slice(0, 24),
+        senderName: maskBlockedWords(params.senderName, 28) || 'Sinh viên',
+        senderClass: params.senderClass
+          ? maskBlockedWords(params.senderClass, 24)
+          : '',
         facultyId: params.facultyId,
         text: cleanText,
         createdAt: now,
@@ -756,18 +810,21 @@ export class CampusMultiplayerClient {
         if (val && typeof val === 'object') {
           for (const [id, raw] of Object.entries(val)) {
             if (!raw || typeof raw !== 'object') continue;
-            const msg = typeof raw.message === 'string' ? raw.message.trim() : '';
+            const msg =
+              typeof raw.message === 'string'
+                ? maskBlockedWords(raw.message, 180)
+                : '';
             if (!msg) continue;
             remoteList.push({
               id,
               hotspotId,
               authorName:
                 typeof raw.authorName === 'string' && raw.authorName.trim()
-                  ? raw.authorName.trim().slice(0, 28)
+                  ? maskBlockedWords(raw.authorName, 28) || 'Sinh viên ĐHHP'
                   : 'Sinh viên ĐHHP',
               authorClass:
-                typeof raw.authorClass === 'string'
-                  ? raw.authorClass.trim().slice(0, 24)
+                typeof raw.authorClass === 'string' && raw.authorClass.trim()
+                  ? maskBlockedWords(raw.authorClass, 24) || 'Sinh viên'
                   : 'Sinh viên',
               message: msg.slice(0, 180),
               createdAt: Number(raw.createdAt ?? Date.now()) || Date.now(),
@@ -789,10 +846,28 @@ export class CampusMultiplayerClient {
     hotspotId: string,
     params: { authorName: string; authorClass: string; message: string }
   ): Promise<GuestbookEntry | null> {
-    const cleanMsg = params.message.trim().slice(0, 180);
-    const cleanAuthor = params.authorName.trim().slice(0, 28) || 'Sinh viên ĐHHP';
-    const cleanClass = params.authorClass.trim().slice(0, 24) || 'ĐH Hải Phòng';
-    if (!cleanMsg) return null;
+    const msgCheck = validateUserText(params.message, {
+      maxLen: 180,
+      fieldLabel: 'Lời nhắn',
+    });
+    if (!msgCheck.ok) return null;
+
+    const authorCheck = validateUserText(params.authorName, {
+      maxLen: 28,
+      required: false,
+      fieldLabel: 'Tên hiển thị',
+    });
+    const classCheck = validateUserText(params.authorClass, {
+      maxLen: 24,
+      required: false,
+      fieldLabel: 'Lớp / Khóa',
+    });
+
+    const cleanMsg = msgCheck.cleaned;
+    const cleanAuthor =
+      (authorCheck.ok ? authorCheck.cleaned : '') || 'Sinh viên ĐHHP';
+    const cleanClass =
+      (classCheck.ok ? classCheck.cleaned : '') || 'ĐH Hải Phòng';
 
     const now = Date.now();
     const localEntry: GuestbookEntry = {
@@ -808,6 +883,7 @@ export class CampusMultiplayerClient {
       try {
         const gbRef = this.dbMod.ref(this.db, `guestbook/${hotspotId}`);
         await this.dbMod.push(gbRef, {
+          uid: this.authUid,
           authorName: cleanAuthor,
           authorClass: cleanClass,
           message: cleanMsg,
@@ -862,7 +938,7 @@ export class CampusMultiplayerClient {
             id: rawGoal.id,
             scorerName:
               typeof rawGoal.scorerName === 'string' && rawGoal.scorerName.trim()
-                ? rawGoal.scorerName.trim().slice(0, 28)
+                ? maskBlockedWords(rawGoal.scorerName, 28) || 'Sinh viên ĐHHP'
                 : 'Sinh viên ĐHHP',
             scorerId:
               typeof rawGoal.scorerId === 'string' ? rawGoal.scorerId : undefined,
@@ -880,7 +956,7 @@ export class CampusMultiplayerClient {
           vz: Number.isFinite(Number(raw.vz)) ? Number(raw.vz) : 0,
           lastTouchName:
             typeof raw.lastTouchName === 'string' && raw.lastTouchName.trim()
-              ? raw.lastTouchName.trim().slice(0, 28)
+              ? maskBlockedWords(raw.lastTouchName, 28) || 'Sinh viên ĐHHP'
               : 'Sinh viên ĐHHP',
           lastTouchId:
             typeof raw.lastTouchId === 'string' ? raw.lastTouchId : '',
@@ -1225,14 +1301,14 @@ export class CampusMultiplayerClient {
           if (!raw || typeof raw !== 'object') continue;
           const name =
             typeof raw.name === 'string' && raw.name.trim()
-              ? raw.name.trim().slice(0, 28)
+              ? maskBlockedWords(raw.name, 28) || 'Sinh viên ĐHHP'
               : 'Sinh viên ĐHHP';
           rows.push({
             id,
             name,
             classGroup:
               typeof raw.classGroup === 'string' && raw.classGroup.trim()
-                ? raw.classGroup.trim().slice(0, 24)
+                ? maskBlockedWords(raw.classGroup, 24) || undefined
                 : undefined,
             facultyId: normalizeFaculty(raw.facultyId),
             repPoints: Math.max(0, Math.floor(Number(raw.repPoints ?? 0) || 0)),
@@ -1270,8 +1346,10 @@ export class CampusMultiplayerClient {
     const entryId = (params.studentId || this.sessionId || 'local').replace(/[.#$/[\]]/g, '_');
     const cleanEntry: LeaderboardEntry = {
       id: entryId,
-      name: params.name.trim().slice(0, 28) || 'Sinh viên ĐHHP',
-      classGroup: (params.classGroup ?? '').trim().slice(0, 24) || undefined,
+      name: maskBlockedWords(params.name, 28) || 'Sinh viên ĐHHP',
+      classGroup: params.classGroup
+        ? maskBlockedWords(params.classGroup, 24) || undefined
+        : undefined,
       facultyId: params.facultyId,
       repPoints: Math.max(0, Math.floor(params.repPoints)),
       goalsScored: Math.max(0, Math.floor(params.goalsScored)),
@@ -1301,6 +1379,7 @@ export class CampusMultiplayerClient {
     try {
       const entryRef = this.dbMod.ref(this.db, `leaderboard/${entryId}`);
       await this.dbMod.set(entryRef, {
+        ...(this.authUid ? { uid: this.authUid } : {}),
         name: cleanEntry.name,
         classGroup: cleanEntry.classGroup ?? '',
         facultyId: cleanEntry.facultyId,
@@ -1351,7 +1430,7 @@ export class CampusMultiplayerClient {
             if (!raw || typeof raw !== 'object') continue;
             const name =
               typeof raw.name === 'string' && raw.name.trim()
-                ? raw.name.trim().slice(0, 28)
+                ? maskBlockedWords(raw.name, 28)
                 : '';
             if (!name) continue;
             const rawFaculty = String(raw.facultyId ?? 'cntt') as FacultyId;
@@ -1365,7 +1444,7 @@ export class CampusMultiplayerClient {
               facultyId: validFaculties.has(rawFaculty) ? rawFaculty : 'cntt',
               classGroup:
                 typeof raw.classGroup === 'string' && raw.classGroup.trim()
-                  ? raw.classGroup.trim().slice(0, 24)
+                  ? maskBlockedWords(raw.classGroup, 24) || undefined
                   : undefined,
               joinedAt: Number(raw.joinedAt ?? Date.now()) || Date.now(),
             });
@@ -1387,8 +1466,10 @@ export class CampusMultiplayerClient {
     joining: boolean,
     params: { name: string; facultyId: FacultyId; classGroup?: string }
   ): Promise<boolean> {
-    const cleanName = params.name.trim().slice(0, 28) || 'Sinh viên ĐHHP';
-    const cleanClass = params.classGroup?.trim().slice(0, 24) || '';
+    const cleanName = maskBlockedWords(params.name, 28) || 'Sinh viên ĐHHP';
+    const cleanClass = params.classGroup
+      ? maskBlockedWords(params.classGroup, 24)
+      : '';
     const now = this.getServerNow();
 
     // Persist locally too so offline/reload keeps local RSVP state cleanly
@@ -1426,6 +1507,7 @@ export class CampusMultiplayerClient {
         );
         if (joining) {
           await this.dbMod.set(attendeeRef, {
+            uid: this.authUid,
             sessionId: this.sessionId,
             name: cleanName,
             facultyId: params.facultyId,

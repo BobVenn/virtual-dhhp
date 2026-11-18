@@ -19,6 +19,7 @@ import {
   UNIFORM_OUTFITS,
 } from '../../data/studentProfile';
 import { FacultyId, GenderType, OutfitType, SavedProgressData } from '../../types/campus';
+import { validateUserText } from '../../utils/moderation';
 
 interface StartScreenProps {
   savedProgress: SavedProgressData | null;
@@ -64,21 +65,38 @@ export function StartScreen({
   const [facultyId, setFacultyId] = useState<FacultyId>(
     savedProgress?.profile.facultyId ?? 'cntt'
   );
-  const [nameError, setNameError] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
 
   const showCreationForm = isCreatingCard || !savedProgress;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const trimmed = nameInput.trim();
-    if (!trimmed) {
-      setNameError(true);
+    const nameCheck = validateUserText(nameInput, {
+      maxLen: 28,
+      required: true,
+      fieldLabel: 'Tên hiển thị',
+    });
+    if (!nameCheck.ok) {
+      setNameError(
+        nameCheck.reason ?? 'Vui lòng nhập tên sinh viên trước khi vào trường nhé!'
+      );
       return;
     }
-    setNameError(false);
+
+    const classCheck = validateUserText(classInput, {
+      maxLen: 18,
+      required: false,
+      fieldLabel: 'Khóa / Lớp',
+    });
+    if (!classCheck.ok) {
+      setNameError(classCheck.reason ?? 'Khóa / Lớp chứa nội dung không phù hợp.');
+      return;
+    }
+
+    setNameError(null);
     onCreateStudentCard({
-      name: trimmed,
-      classGroup: classInput.trim() || undefined,
+      name: nameCheck.cleaned,
+      classGroup: classCheck.cleaned || undefined,
       gender: previewGender,
       facultyId,
       outfit: previewOutfit,
@@ -236,6 +254,10 @@ export function StartScreen({
               <span>Cài đặt</span>
             </button>
           </div>
+
+          <p className="mt-4 pt-3.5 border-t border-stone-200/90 text-[11px] leading-relaxed text-slate-500">
+            Lưu ý: Đây là dự án mô phỏng 3D độc lập (fan-made) phi lợi nhuận do cá nhân thực hiện để trải nghiệm, không phải cổng thông tin chính thức của Trường Đại học Hải Phòng. Mọi sự kiện, Xu và ĐRL trong game chỉ mang tính giả lập.
+          </p>
         </div>
       </div>
     );
@@ -288,16 +310,20 @@ export function StartScreen({
                 value={nameInput}
                 onChange={(e) => {
                   setNameInput(e.target.value);
-                  if (nameError && e.target.value.trim()) setNameError(false);
+                  if (nameError && e.target.value.trim()) setNameError(null);
                 }}
                 placeholder="Ví dụ: Nam / Minh Anh"
                 className={`w-full px-3.5 py-2.5 rounded-xl bg-white border text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-600 ${
                   nameError ? 'border-rose-500 ring-2 ring-rose-200' : 'border-stone-300'
                 }`}
               />
-              {nameError && (
+              {nameError ? (
                 <p className="text-xs text-rose-600 mt-1 font-medium">
-                  Vui lòng nhập tên sinh viên trước khi vào trường nhé!
+                  {nameError}
+                </p>
+              ) : (
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Chỉ dùng biệt danh vui — không nhập SĐT, email hoặc mật khẩu thật.
                 </p>
               )}
             </div>
@@ -314,7 +340,10 @@ export function StartScreen({
                 type="text"
                 maxLength={18}
                 value={classInput}
-                onChange={(e) => setClassInput(e.target.value)}
+                onChange={(e) => {
+                  setClassInput(e.target.value);
+                  if (nameError) setNameError(null);
+                }}
                 placeholder="Ví dụ: K24 CNTT"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-600"
               />
@@ -457,11 +486,11 @@ export function StartScreen({
             </div>
           </div>
 
-          {/* Info Strip */}
-          <div className="rounded-xl bg-amber-50/90 border border-amber-200 px-3 py-2 text-[11px] text-amber-900 flex items-center gap-2">
-            <Award className="w-4 h-4 text-amber-600 shrink-0" />
+          {/* Info & Fan-made Disclaimer Strip */}
+          <div className="rounded-xl bg-amber-50/90 border border-amber-200 px-3 py-2 text-[11px] leading-relaxed text-amber-900 flex items-start gap-2">
+            <Award className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <span>
-              Mọi tiến độ nhiệm vụ, {LANDMARKS.length} địa điểm khám phá, trang phục & huy hiệu sẽ tự động lưu trên trình duyệt.
+              Dự án mô phỏng 3D độc lập (fan-made) phi lợi nhuận, không phải cổng thông tin chính thức của Trường ĐH Hải Phòng. Tiến độ khám phá & vật phẩm lưu tự động trên trình duyệt.
             </span>
           </div>
 

@@ -119,6 +119,7 @@ import {
   subscribeKienAnWeatherStream,
   WEATHER_REFRESH_INTERVAL_MS,
 } from './services/weatherService';
+import { maskBlockedWords, validateUserText } from './utils/moderation';
 import {
   AccessoryType,
   BackpackType,
@@ -2851,9 +2852,13 @@ export default function App() {
       outfit: OutfitType;
     }) => {
       playQuestCompleteDing(settings.soundEnabled);
+      const safeName = maskBlockedWords(name, 28) || 'Tân sinh viên';
+      const safeClass = classGroup
+        ? maskBlockedWords(classGroup, 24) || undefined
+        : undefined;
       const nextProfile = createDefaultProfile({
-        name,
-        classGroup,
+        name: safeName,
+        classGroup: safeClass,
         gender,
         facultyId,
         outfit,
@@ -3068,10 +3073,14 @@ export default function App() {
       gender: GenderType
     ) => {
       playUiClick(settings.soundEnabled);
+      const safeName = maskBlockedWords(name, 28) || 'Tân sinh viên';
+      const safeClass = classGroup
+        ? maskBlockedWords(classGroup, 24) || undefined
+        : undefined;
       setProfile((prev) => ({
         ...prev,
-        name,
-        classGroup: classGroup || undefined,
+        name: safeName,
+        classGroup: safeClass,
         facultyId,
         gender,
       }));
@@ -3083,8 +3092,17 @@ export default function App() {
 
   const handleSendCommunityChat = useCallback(
     (rawText: string, channel: ChatChannel = 'nearby'): { ok: boolean; reason?: string } => {
-      const text = rawText.trim().slice(0, 100);
-      if (!text) return { ok: false };
+      const chatCheck = validateUserText(rawText, {
+        maxLen: 100,
+        fieldLabel: 'Tin nhắn',
+      });
+      if (!chatCheck.ok) {
+        return {
+          ok: false,
+          reason: chatCheck.reason,
+        };
+      }
+      const text = chatCheck.cleaned;
 
       const now = Date.now();
       if (now - lastChatSentAtRef.current < 1000) {

@@ -29,6 +29,7 @@ import {
   QuestStep,
   StudentProfile,
 } from '../../types/campus';
+import { validateUserText } from '../../utils/moderation';
 
 interface StudentCardModalProps {
   profile: StudentProfile;
@@ -77,6 +78,7 @@ export function StudentCardModal({
   const [draftClassGroup, setDraftClassGroup] = useState(profile.classGroup ?? '');
   const [draftFaculty, setDraftFaculty] = useState<FacultyId>(profile.facultyId);
   const [draftGender, setDraftGender] = useState<GenderType>(profile.gender);
+  const [editError, setEditError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
   const faculty =
@@ -90,9 +92,26 @@ export function StudentCardModal({
   const unlockedSet = new Set(unlockedBadges);
 
   const handleSaveEdit = () => {
-    const clean = draftName.trim();
-    if (!clean) return;
-    onUpdateProfileInfo(clean, draftClassGroup.trim(), draftFaculty, draftGender);
+    const nameCheck = validateUserText(draftName, {
+      maxLen: 28,
+      required: true,
+      fieldLabel: 'Tên hiển thị',
+    });
+    if (!nameCheck.ok) {
+      setEditError(nameCheck.reason ?? 'Tên hiển thị không hợp lệ.');
+      return;
+    }
+    const classCheck = validateUserText(draftClassGroup, {
+      maxLen: 24,
+      required: false,
+      fieldLabel: 'Khóa / Lớp',
+    });
+    if (!classCheck.ok) {
+      setEditError(classCheck.reason ?? 'Khóa / Lớp chứa từ ngữ không phù hợp.');
+      return;
+    }
+    setEditError(null);
+    onUpdateProfileInfo(nameCheck.cleaned, classCheck.cleaned, draftFaculty, draftGender);
     setEditing(false);
   };
 
@@ -296,6 +315,9 @@ export function StudentCardModal({
                         </div>
                       </div>
                     </div>
+                    {editError && (
+                      <p className="text-xs text-rose-600 font-medium">{editError}</p>
+                    )}
                     <div className="flex items-center justify-end gap-2">
                       <button
                         type="button"
@@ -304,6 +326,7 @@ export function StudentCardModal({
                           setDraftClassGroup(profile.classGroup ?? '');
                           setDraftFaculty(profile.facultyId);
                           setDraftGender(profile.gender);
+                          setEditError(null);
                           setEditing(false);
                         }}
                         className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-stone-200 cursor-pointer"
