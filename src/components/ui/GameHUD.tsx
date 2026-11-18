@@ -54,6 +54,7 @@ import {
 } from '../../data/banhDaCuaStall';
 import { CANTEEN_MENU_ITEMS } from '../../data/interactables';
 import { CampusNpcDef } from '../../data/npcs';
+import { KARAOKE_SPEAKER_ID } from '../../data/stadium';
 import { ACHIEVEMENT_BADGES, UNIFORM_OUTFITS } from '../../data/studentProfile';
 import {
   CheckinSpotDef,
@@ -819,8 +820,8 @@ export function GameHUD({
             </button>
           </div>
         )}
-        {(footballHUD.inStadium ||
-          seatedInteractable?.buildingId?.startsWith('svd-')) &&
+        {nearbyInteractable?.id === KARAOKE_SPEAKER_ID &&
+          !seatedInteractable &&
           !trackRaceHUD.active && (
             <div className="pointer-events-auto fixed bottom-[106px] sm:bottom-auto sm:top-12 left-1/2 -translate-x-1/2 z-20 max-w-[92vw] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0e1720]/94 text-white border border-emerald-400/45 shadow-xl text-[11px] sm:text-xs">
               <Mic2 className="w-3.5 h-3.5 text-[#1ed760] shrink-0" />
@@ -828,11 +829,11 @@ export function GameHUD({
                 type="button"
                 onClick={onOpenKaraokeModal}
                 className="min-w-0 max-w-[165px] sm:max-w-[230px] text-left truncate font-semibold hover:text-[#1ed760] transition-colors cursor-pointer"
-                title="Mở bảng chọn nhạc Spotify Hot"
+                title="Bắt loa Karaoke · Chọn & chuyển bài đồng bộ"
               >
                 {karaokeState.isPlaying
                   ? `${karaokeState.title} · ${karaokeState.artist}`
-                  : 'Loa Karaoke Khán đài Nam · Chọn bài'}
+                  : 'Loa Karaoke Khán đài Nam · Bấm chọn bài'}
               </button>
               {karaokeAudioSnap.autoplayBlocked && karaokeState.isPlaying ? (
                 <button
@@ -861,7 +862,7 @@ export function GameHUD({
                 onClick={onOpenKaraokeModal}
                 className="px-2 py-0.5 rounded-md bg-[#1ed760] hover:bg-[#3be477] text-slate-950 font-extrabold text-[10px] cursor-pointer shrink-0"
               >
-                Spotify
+                Bắt loa
               </button>
             </div>
           )}

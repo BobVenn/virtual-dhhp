@@ -80,6 +80,7 @@ import {
 import { FITNESS_STATION_BY_ID } from './data/fitnessEquipment';
 import { getAdminOfficeServiceToast } from './data/adminOfficeLayout';
 import { CAMPUS_NPCS, GATE_ONBOARDING_NPC_IDS } from './data/npcs';
+import { KARAOKE_SPEAKER_ID, KARAOKE_SPEAKER_POS } from './data/stadium';
 import {
   ACHIEVEMENT_BADGES,
   clearSavedProgress,
@@ -656,16 +657,19 @@ export default function App() {
     settings.soundEnabled,
   ]);
 
-  // Unlock Web Audio smoothly on first user tap / keydown
+  // Unlock Web Audio & Stadium Speaker smoothly on user tap / touch / keydown
   useEffect(() => {
     if (!settings.soundEnabled) return;
     const unlock = () => {
       resumeAudioOnGesture(true);
+      karaokeAudioEngine.unlockIfNeededOnGesture();
     };
     window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('touchstart', unlock, { passive: true });
     window.addEventListener('keydown', unlock, { passive: true });
     return () => {
       window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('touchstart', unlock);
       window.removeEventListener('keydown', unlock);
     };
   }, [settings.soundEnabled]);
@@ -1016,6 +1020,15 @@ export default function App() {
         p.z,
         settings.soundEnabled
       );
+      // Close speaker control modal automatically if player walks away from the physical speaker
+      const spkDist = Math.hypot(
+        p.x - KARAOKE_SPEAKER_POS[0],
+        p.y - KARAOKE_SPEAKER_POS[1],
+        p.z - KARAOKE_SPEAKER_POS[2]
+      );
+      if (spkDist > 4.2) {
+        setKaraokeModalOpen((open) => (open ? false : open));
+      }
     };
     tick();
     const id = window.setInterval(tick, 140);
@@ -1199,11 +1212,14 @@ export default function App() {
     karaokeAudioEngine.setOnEnded(() => {
       const cur = karaokeStateRef.current;
       if (!cur.isPlaying || cur.playbackMode !== 'speaker') return;
-      const djStillAround =
-        cur.djId === sessionIdRef.current ||
-        !cur.djId ||
-        !remotePlayers.some((p) => p.id === cur.djId);
-      if (djStillAround) {
+      const isCurrentDj = cur.djId === sessionIdRef.current;
+      const djOnline =
+        Boolean(cur.djId) && remotePlayers.some((p) => p.id === cur.djId);
+      const fallbackLeaderId = [
+        sessionIdRef.current,
+        ...remotePlayers.map((p) => p.id),
+      ].sort()[0];
+      if (isCurrentDj || (!djOnline && fallbackLeaderId === sessionIdRef.current)) {
         void stepKaraokeTrack(1);
       }
     });
@@ -1234,10 +1250,15 @@ export default function App() {
       );
       return;
     }
+    const nextPlaying = !cur.isPlaying;
+    const snapSec = karaokeAudioEngine.getSnapshot().currentTimeSec;
+    const resumedStartedAt = nextPlaying
+      ? Math.round(Date.now() - Math.max(0, snapSec) * 1000)
+      : cur.startedAt;
     publishKaraokeState({
       ...cur,
-      isPlaying: !cur.isPlaying,
-      startedAt: !cur.isPlaying ? Date.now() : cur.startedAt,
+      isPlaying: nextPlaying,
+      startedAt: resumedStartedAt,
       djName: profile.name,
       djId: sessionIdRef.current,
       updatedAt: Date.now(),
@@ -3850,7 +3871,18 @@ export default function App() {
         onSelectTrack={handleSelectKaraokeTrack}
         onChangeAudioVariant={handleChangeKaraokeVariant}
         onToggleMvScreen={() => setShowKaraokeMv((v) => !v)}
-        onSeek={(sec) => karaokeAudioEngine.seekTo(sec)}
+        onSeek={(sec) => {
+          karaokeAudioEngine.seekTo(sec);
+          const cur = karaokeStateRef.current;
+          publishKaraokeState({
+            ...cur,
+            isPlaying: true,
+            startedAt: Math.round(Date.now() - Math.max(0, sec) * 1000),
+            djName: profile.name,
+            djId: sessionIdRef.current,
+            updatedAt: Date.now(),
+          });
+        }}
         onTogglePlay={() => {
           void handleToggleKaraokePlay();
         }}
@@ -3901,8 +3933,7 @@ export default function App() {
           showKaraokeMv &&
           karaokeState.playbackMode === 'speaker' &&
           gamePhase === 'playing' &&
-          (footballHUD.inStadium ||
-            Boolean(seatedInteractable?.buildingId?.startsWith('svd-')))
+          footballHUD.inStadium
             ? 'fixed bottom-3 right-3 z-40 w-[236px] sm:w-[296px] rounded-xl bg-[#0c1218] border border-emerald-400/55 shadow-2xl overflow-hidden'
             : 'fixed bottom-0 right-0 w-[2px] h-[2px] opacity-[0.01] pointer-events-none overflow-hidden -z-10'
         }
@@ -3913,13 +3944,15 @@ export default function App() {
               Màn hình Chữ / MV · {karaokeState.title}
             </span>
             <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={() => setKaraokeModalOpen(true)}
-                className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-              >
-                Chọn bài
-              </button>
+              {nearbyInteractableId === KARAOKE_SPEAKER_ID && (
+                <button
+                  type="button"
+                  onClick={() => setKaraokeModalOpen(true)}
+                  className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                >
+                  Chọn bài
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setShowKaraokeMv(false)}
@@ -3940,8 +3973,7 @@ export default function App() {
       {karaokeState.playbackMode === 'spotify_embed' &&
         !karaokeModalOpen &&
         gamePhase === 'playing' &&
-        (footballHUD.inStadium ||
-          Boolean(seatedInteractable?.buildingId?.startsWith('svd-'))) && (
+        footballHUD.inStadium && (
           <div className="fixed bottom-3 right-3 z-30 w-[268px] sm:w-[300px] rounded-xl bg-[#0c1218] border border-emerald-400/50 shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between px-2.5 py-1 bg-[#121c24] text-[10px] font-bold text-emerald-300">
               <span>Spotify Widget · Khán đài Nam</span>

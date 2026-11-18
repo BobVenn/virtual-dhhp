@@ -1,4 +1,8 @@
-import { KARAOKE_SPEAKER_POS } from '../data/stadium';
+import {
+  KARAOKE_SPEAKER_POS,
+  STADIUM_CENTER_X,
+  STADIUM_CENTER_Z,
+} from '../data/stadium';
 import { setAmbientDucking } from './audio';
 
 export interface KaraokeAudioSnapshot {
@@ -138,7 +142,8 @@ class StadiumKaraokeAudioEngine {
   private userVolume = 0.78;
   private localMuted = false;
   private globalSoundEnabled = true;
-  private spatialGain = 1;
+  private spatialGain = 0;
+  private wasAudiblyEnabled = false;
   private autoplayBlocked = false;
   private listeners = new Set<Listener>();
   private onEndedCallback: (() => void) | null = null;
@@ -590,15 +595,37 @@ class StadiumKaraokeAudioEngine {
     if (this.ytPlayer && this.ytReady) {
       try {
         this.applyEffectiveVolume();
-        if (!this.localMuted) {
+        if (!this.localMuted && this.spatialGain > 0.01) {
           this.ytPlayer.unMute();
         }
-        if (this.activeVideoId) {
+        if (this.activeVideoId && this.isAudiblyEnabled()) {
           this.ytPlayer.playVideo();
         }
       } catch {
         // Ignore
       }
+    }
+  }
+
+  public unlockIfNeededOnGesture(): void {
+    if (!this.isAudiblyEnabled()) return;
+    if (this.mode === 'yt') {
+      if (!this.ytPlayer && !this.ytInitializing) {
+        void this.ensureYtPlayer();
+        return;
+      }
+      if (
+        this.ytPlayer &&
+        this.ytReady &&
+        (this.autoplayBlocked ||
+          this.ytState === -1 ||
+          this.ytState === 2 ||
+          this.ytState === 5)
+      ) {
+        void this.unlockWithGesture();
+      }
+    } else if (this.mode === 'audio' && this.audio && this.audio.paused) {
+      void this.unlockWithGesture();
     }
   }
 
@@ -648,6 +675,7 @@ class StadiumKaraokeAudioEngine {
     const validYtIds = (youtubeIds ?? []).filter((id) =>
       /^[A-Za-z0-9_-]{11}$/.test(id)
     );
+    const prevStartedAtMs = this.startedAtMs;
     this.activePreviewUrl = previewUrl;
     this.targetDurationSec = Math.max(
       60,
@@ -698,6 +726,22 @@ class StadiumKaraokeAudioEngine {
         this.endedHandledForKey = '';
         this.loadCurrentCandidate(true);
       } else {
+        // Sync seek position if DJ seeked or resumed at a new timestamp
+        if (
+          this.ytPlayer &&
+          this.ytReady &&
+          Math.abs(this.startedAtMs - prevStartedAtMs) > 2500
+        ) {
+          const expectedSec = this.computeSyncStartSeconds();
+          if (Math.abs(this.ytCurrentSec - expectedSec) > 3.5) {
+            try {
+              this.ytPlayer.seekTo(expectedSec, true);
+              this.ytCurrentSec = expectedSec;
+            } catch {
+              // Ignore
+            }
+          }
+        }
         this.loadCurrentCandidate(false);
       }
       return;
@@ -716,22 +760,31 @@ class StadiumKaraokeAudioEngine {
     pz: number,
     globalSoundEnabled: boolean
   ): void {
-    const dx = px - KARAOKE_SPEAKER_POS[0];
-    const dy = (py - KARAOKE_SPEAKER_POS[1]) * 0.7;
-    const dz = pz - KARAOKE_SPEAKER_POS[2];
-    const dist = Math.hypot(dx, dy, dz);
+    // Strictly confine speaker audio inside the Stadium footprint (pitch + piste + 2 grandstands)
+    const absLx = Math.abs(px - STADIUM_CENTER_X);
+    const absLz = Math.abs(pz - STADIUM_CENTER_Z);
+    const inStadiumBounds = absLx <= 24.8 && absLz <= 21.0;
 
     let gain = 0;
-    if (dist <= 18) {
-      gain = 1;
-    } else if (dist <= 58) {
-      const t = (dist - 18) / 40;
-      gain = 1 - t * 0.8; // 1.0 -> 0.2 across pitch & North stand
-    } else if (dist <= 82) {
-      const t = (dist - 58) / 24;
-      gain = 0.2 * (1 - t); // Smooth fade to 0 outside stadium
-    } else {
-      gain = 0;
+    if (inStadiumBounds) {
+      const dx = px - KARAOKE_SPEAKER_POS[0];
+      const dy = (py - KARAOKE_SPEAKER_POS[1]) * 0.6;
+      const dz = pz - KARAOKE_SPEAKER_POS[2];
+      const dist = Math.hypot(dx, dy, dz);
+
+      if (dist <= 16) {
+        gain = 1;
+      } else if (dist <= 44) {
+        const t = (dist - 16) / 28;
+        gain = 1 - t * 0.62; // 1.0 -> 0.38 across pitch & North stand
+      } else {
+        gain = 0.38;
+      }
+
+      // Smooth 1.8m fade right at the stadium perimeter gates so outside stadium = 0
+      const edgeX = absLx > 23.0 ? Math.max(0, (24.8 - absLx) / 1.8) : 1;
+      const edgeZ = absLz > 19.2 ? Math.max(0, (21.0 - absLz) / 1.8) : 1;
+      gain *= Math.min(edgeX, edgeZ);
     }
 
     this.globalSoundEnabled = globalSoundEnabled;
@@ -739,16 +792,31 @@ class StadiumKaraokeAudioEngine {
     this.applyEffectiveVolume();
 
     const audiblyPlaying = this.isAudiblyEnabled();
+    const justEnteredAudibleZone = audiblyPlaying && !this.wasAudiblyEnabled;
+    this.wasAudiblyEnabled = audiblyPlaying;
 
     if (this.mode === 'yt') {
       if (this.ytPlayer && this.ytReady && this.activeVideoId) {
         if (audiblyPlaying) {
+          if (justEnteredAudibleZone) {
+            // Jump to current live stadium song timestamp upon walking into the stadium!
+            const liveSec = this.computeSyncStartSeconds();
+            if (Math.abs(this.ytCurrentSec - liveSec) > 3.5) {
+              try {
+                this.ytPlayer.seekTo(liveSec, true);
+                this.ytCurrentSec = liveSec;
+              } catch {
+                // Ignore
+              }
+            }
+          }
           if (
-            (this.ytState === 2 || this.ytState === 5) &&
+            (this.ytState === 2 || this.ytState === 5 || this.ytState === -1) &&
             !this.autoplayBlocked
           ) {
             try {
               this.ytPlayer.playVideo();
+              this.scheduleAutoplayWatchdog();
             } catch {
               // Ignore
             }
@@ -764,6 +832,8 @@ class StadiumKaraokeAudioEngine {
           }
           setAmbientDucking(1);
         }
+      } else if (audiblyPlaying && !this.ytInitializing) {
+        void this.ensureYtPlayer();
       } else {
         setAmbientDucking(1);
       }

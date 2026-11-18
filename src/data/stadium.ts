@@ -17,7 +17,7 @@ export const STAND_STAIR_AISLES = [-11.0, -2.75, 2.75, 11.0] as const;
 export const STAND_STAIR_HALF_W = 0.75; // 1.50m wide walkable stairways
 
 export const KARAOKE_SPEAKER_ID = 'svd-south-karaoke';
-export const KARAOKE_SPEAKER_LOCAL_D = 0.54;
+export const KARAOKE_SPEAKER_LOCAL_D = 0.68;
 export const KARAOKE_SPEAKER_POS: [number, number, number] = [
   STADIUM_CENTER_X,
   STAND_TUNNEL_CEILING_Y,
@@ -184,7 +184,7 @@ export function buildStadiumKaraokeInteractable(): WorldInteractable {
     id: KARAOKE_SPEAKER_ID,
     kind: 'karaoke_speaker',
     title: 'Loa Karaoke ĐHHP · Khán đài Nam',
-    promptLabel: 'Mở Loa Karaoke (Spotify Hot)',
+    promptLabel: 'Bắt loa Karaoke · Chọn bài',
     buildingId: 'svd-south',
     floorIdx: 3,
     x: KARAOKE_SPEAKER_POS[0],
@@ -421,17 +421,17 @@ export function getStadiumWorldColliders(): CampusCollider[] {
 
     if (stand.id === 'south') {
       const spkZ = toWorldZBox(
-        KARAOKE_SPEAKER_LOCAL_D - 0.34,
-        KARAOKE_SPEAKER_LOCAL_D + 0.34
+        KARAOKE_SPEAKER_LOCAL_D - 0.32,
+        KARAOKE_SPEAKER_LOCAL_D + 0.32
       );
       cols.push({
         id: 'svd-w-south-karaoke-speaker',
         type: 'box',
-        minX: STADIUM_CENTER_X - 1.02,
-        maxX: STADIUM_CENTER_X + 1.02,
+        minX: STADIUM_CENTER_X - 0.52,
+        maxX: STADIUM_CENTER_X + 0.52,
         ...spkZ,
         minY: STAND_TUNNEL_CEILING_Y - 0.02,
-        maxY: STAND_TUNNEL_CEILING_Y + 1.95,
+        maxY: STAND_TUNNEL_CEILING_Y + 1.65,
       });
     }
   }
@@ -641,12 +641,12 @@ export function resolveStadiumGrandstandMovement(
       colliders.push({
         id: 'south-karaoke-speaker',
         type: 'box',
-        minX: -1.02,
-        maxX: 1.02,
-        minZ: KARAOKE_SPEAKER_LOCAL_D - 0.34,
-        maxZ: KARAOKE_SPEAKER_LOCAL_D + 0.34,
+        minX: -0.52,
+        maxX: 0.52,
+        minZ: KARAOKE_SPEAKER_LOCAL_D - 0.32,
+        maxZ: KARAOKE_SPEAKER_LOCAL_D + 0.32,
         minY: STAND_TUNNEL_CEILING_Y - 0.02,
-        maxY: STAND_TUNNEL_CEILING_Y + 1.95,
+        maxY: STAND_TUNNEL_CEILING_Y + 1.65,
       });
     }
 

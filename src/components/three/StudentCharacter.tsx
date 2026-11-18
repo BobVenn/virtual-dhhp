@@ -1227,8 +1227,8 @@ export function StudentCharacter({
         const item = CAMPUS_INTERACTABLES[i];
         const dy = Math.abs(py - item.y);
         const isKaraoke = item.kind === 'karaoke_speaker';
-        if (dy > (isKaraoke ? 3.15 : 1.7)) continue;
-        const limitXZ = isKaraoke ? 4.8 : 2.8;
+        if (dy > (isKaraoke ? 1.15 : 1.7)) continue;
+        const limitXZ = isKaraoke ? 2.85 : 2.8;
         const dx = item.x - px;
         if (dx > limitXZ || dx < -limitXZ) continue;
         const dz = item.z - pz;
@@ -1236,7 +1236,7 @@ export function StudentCharacter({
         if (item.buildingId?.startsWith('svd-') && !isKaraoke && dy > 0.72) continue;
         const dist = Math.hypot(dx, dz);
         const maxDist = isKaraoke
-          ? 4.6
+          ? 2.65
           : item.kind === 'fitness_equipment' || item.kind === 'librarian'
           ? 2.65
           : 2.35;

@@ -15,145 +15,113 @@ interface StadiumKaraokeSpeakerProps {
 }
 
 const CABINET_MAT = new THREE.MeshStandardMaterial({
-  color: '#181e29',
-  roughness: 0.62,
-  metalness: 0.25,
+  color: '#1b2029',
+  roughness: 0.68,
+  metalness: 0.2,
 });
 
 const CABINET_PANEL_MAT = new THREE.MeshStandardMaterial({
-  color: '#0d121a',
-  roughness: 0.55,
-  metalness: 0.3,
+  color: '#0f141c',
+  roughness: 0.6,
+  metalness: 0.28,
 });
 
 const ALUMINUM_MAT = new THREE.MeshStandardMaterial({
-  color: '#dbeafe',
-  roughness: 0.25,
-  metalness: 0.86,
+  color: '#cbd5e1',
+  roughness: 0.28,
+  metalness: 0.85,
 });
 
 const RUBBER_MAT = new THREE.MeshStandardMaterial({
   color: '#0b0e14',
-  roughness: 0.88,
-  metalness: 0.08,
+  roughness: 0.9,
+  metalness: 0.06,
 });
 
 const WOOFER_CONE_MAT = new THREE.MeshStandardMaterial({
   color: '#111827',
-  roughness: 0.4,
-  metalness: 0.35,
+  roughness: 0.44,
+  metalness: 0.32,
 });
 
 const MIC_GRILLE_MAT = new THREE.MeshStandardMaterial({
-  color: '#f1f5f9',
-  roughness: 0.22,
-  metalness: 0.92,
+  color: '#e2e8f0',
+  roughness: 0.24,
+  metalness: 0.9,
 });
 
-const FRONT_EQ_COLORS = [
+const EQ_BAR_COLORS = [
   '#1ed760',
   '#22d3ee',
   '#38bdf8',
-  '#818cf8',
-  '#c084fc',
+  '#a78bfa',
   '#f472b6',
   '#fbbf24',
-  '#f472b6',
-  '#c084fc',
-  '#818cf8',
-  '#38bdf8',
-  '#1ed760',
-];
-
-const SOUNDWAVE_COLORS = ['#1ed760', '#22d3ee', '#facc15', '#f472b6'];
-
-interface FloatingBeatSeed {
-  xBase: number;
-  zSpeed: number;
-  ySpeed: number;
-  phase: number;
-  color: string;
-}
-
-const FLOATING_BEAT_SEEDS: FloatingBeatSeed[] = [
-  { xBase: -1.35, zSpeed: 2.6, ySpeed: 0.95, phase: 0.0, color: '#1ed760' },
-  { xBase: -0.78, zSpeed: 3.1, ySpeed: 1.15, phase: 0.14, color: '#22d3ee' },
-  { xBase: -0.25, zSpeed: 2.8, ySpeed: 1.05, phase: 0.28, color: '#facc15' },
-  { xBase: 0.28, zSpeed: 3.3, ySpeed: 1.2, phase: 0.42, color: '#f472b6' },
-  { xBase: 0.82, zSpeed: 2.9, ySpeed: 1.0, phase: 0.57, color: '#38bdf8' },
-  { xBase: 1.38, zSpeed: 2.5, ySpeed: 0.9, phase: 0.71, color: '#1ed760' },
-  { xBase: -0.52, zSpeed: 3.4, ySpeed: 1.3, phase: 0.85, color: '#a78bfa' },
-  { xBase: 0.55, zSpeed: 3.0, ySpeed: 1.12, phase: 0.93, color: '#fde047' },
 ];
 
 function createKaraokeScreenCanvasTexture(
   karaokeState: StadiumKaraokeState
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 256;
+  canvas.width = 512;
+  canvas.height = 224;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const grad = ctx.createLinearGradient(0, 0, 640, 256);
-    grad.addColorStop(0, '#041f14');
-    grad.addColorStop(0.5, '#092235');
-    grad.addColorStop(1, '#1a0c2e');
+    const grad = ctx.createLinearGradient(0, 0, 512, 224);
+    grad.addColorStop(0, '#071712');
+    grad.addColorStop(0.55, '#0b1e2d');
+    grad.addColorStop(1, '#120d26');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 640, 256);
+    ctx.fillRect(0, 0, 512, 224);
 
-    // Outer neon border on screen
     ctx.strokeStyle = karaokeState.isPlaying ? '#1ed760' : '#38bdf8';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(8, 8, 624, 240);
+    ctx.lineWidth = 6;
+    ctx.strokeRect(6, 6, 500, 212);
 
-    // Header badge
-    ctx.fillStyle = karaokeState.isPlaying ? '#1ed760' : '#facc15';
-    ctx.fillRect(24, 22, 232, 40);
-    ctx.fillStyle = '#04130a';
-    ctx.font = '900 22px system-ui, sans-serif';
+    ctx.fillStyle = karaokeState.isPlaying ? '#1ed760' : '#f59e0b';
+    ctx.fillRect(20, 18, 190, 34);
+    ctx.fillStyle = '#06110b';
+    ctx.font = 'bold 19px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(
-      karaokeState.isPlaying ? '♪ ĐANG PHÁT LIVE' : '♪ LOA KARAOKE SVĐ',
-      140,
-      42
+      karaokeState.isPlaying ? 'ĐANG PHÁT' : 'LOA KARAOKE',
+      115,
+      35
     );
 
-    ctx.fillStyle = '#a5f3fc';
-    ctx.font = '700 19px system-ui, sans-serif';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 17px system-ui, sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText(karaokeState.playlistTitle.slice(0, 24), 612, 42);
+    ctx.fillText(karaokeState.playlistTitle.slice(0, 22), 490, 35);
 
-    // Large song title readable from the stadium pitch
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 38px system-ui, sans-serif';
+    ctx.font = 'bold 31px system-ui, sans-serif';
     const titleText =
-      karaokeState.title.length > 26
-        ? `${karaokeState.title.slice(0, 25)}…`
+      karaokeState.title.length > 25
+        ? `${karaokeState.title.slice(0, 24)}…`
         : karaokeState.title;
-    ctx.fillText(titleText, 26, 110);
+    ctx.fillText(titleText, 20, 96);
 
-    // Artist line
-    ctx.fillStyle = '#4ade80';
-    ctx.font = '700 26px system-ui, sans-serif';
+    ctx.fillStyle = '#67e8f9';
+    ctx.font = '600 22px system-ui, sans-serif';
     const artistText =
-      karaokeState.artist.length > 34
-        ? `${karaokeState.artist.slice(0, 33)}…`
+      karaokeState.artist.length > 32
+        ? `${karaokeState.artist.slice(0, 31)}…`
         : karaokeState.artist;
-    ctx.fillText(artistText, 26, 156);
+    ctx.fillText(artistText, 20, 138);
 
-    // Bottom DJ banner
-    ctx.fillStyle = 'rgba(255,255,255,0.14)';
-    ctx.fillRect(24, 188, 592, 44);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(20, 166, 472, 40);
     ctx.fillStyle = '#fef08a';
-    ctx.font = '800 21px system-ui, sans-serif';
+    ctx.font = 'bold 18px system-ui, sans-serif';
     ctx.fillText(
       karaokeState.isPlaying
-        ? `DJ: ${karaokeState.djName} · Chạm [E] chọn bài Hot Spotify`
-        : 'Chạm [E] mở nhạc Hot Spotify cho cả sân cùng nghe!',
-      38,
-      211
+        ? `DJ: ${karaokeState.djName} · Lại gần bấm [E] đổi bài`
+        : 'Lại gần bấm [E] để bắt loa phát nhạc!',
+      32,
+      186
     );
   }
 
@@ -177,105 +145,35 @@ export function StadiumKaraokeSpeaker({
       new THREE.MeshStandardMaterial({
         color: '#1ed760',
         emissive: '#1ed760',
-        emissiveIntensity: 1.1,
-        roughness: 0.2,
-        metalness: 0.3,
+        emissiveIntensity: 0.75,
+        roughness: 0.25,
+        metalness: 0.35,
       }),
     []
   );
 
-  const wooferRingCyanMat = useMemo(
+  const wooferRingTopMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
         color: '#22d3ee',
         emissive: '#22d3ee',
-        emissiveIntensity: 0.95,
-        roughness: 0.2,
-        metalness: 0.3,
+        emissiveIntensity: 0.65,
+        roughness: 0.25,
+        metalness: 0.35,
       }),
     []
   );
 
   const eqBarMats = useMemo(
     () =>
-      FRONT_EQ_COLORS.map(
+      EQ_BAR_COLORS.map(
         (col) =>
           new THREE.MeshStandardMaterial({
             color: col,
             emissive: col,
-            emissiveIntensity: 1.15,
+            emissiveIntensity: 0.9,
             roughness: 0.2,
-            metalness: 0.15,
-          })
-      ),
-    []
-  );
-
-  const soundwaveMats = useMemo(
-    () =>
-      SOUNDWAVE_COLORS.map(
-        (col) =>
-          new THREE.MeshBasicMaterial({
-            color: col,
-            transparent: true,
-            opacity: 0,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-            side: THREE.DoubleSide,
-          })
-      ),
-    []
-  );
-
-  const groundRippleMat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        color: '#1ed760',
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-      }),
-    []
-  );
-
-  const leftBeamMat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        color: '#1ed760',
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-      }),
-    []
-  );
-
-  const rightBeamMat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        color: '#22d3ee',
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-      }),
-    []
-  );
-
-  const noteMats = useMemo(
-    () =>
-      FLOATING_BEAT_SEEDS.map(
-        (s) =>
-          new THREE.MeshBasicMaterial({
-            color: s.color,
-            transparent: true,
-            opacity: 0,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
+            metalness: 0.2,
           })
       ),
     []
@@ -301,206 +199,65 @@ export function StadiumKaraokeSpeaker({
   useEffect(() => {
     return () => {
       wooferRingMainMat.dispose();
-      wooferRingCyanMat.dispose();
+      wooferRingTopMat.dispose();
       eqBarMats.forEach((m) => m.dispose());
-      soundwaveMats.forEach((m) => m.dispose());
-      groundRippleMat.dispose();
-      leftBeamMat.dispose();
-      rightBeamMat.dispose();
-      noteMats.forEach((m) => m.dispose());
     };
-  }, [
-    wooferRingMainMat,
-    wooferRingCyanMat,
-    eqBarMats,
-    soundwaveMats,
-    groundRippleMat,
-    leftBeamMat,
-    rightBeamMat,
-    noteMats,
-  ]);
+  }, [wooferRingMainMat, wooferRingTopMat, eqBarMats]);
 
   const lowerWooferGroupRef = useRef<THREE.Group>(null);
   const upperWooferGroupRef = useRef<THREE.Group>(null);
-  const leftSatWooferRef = useRef<THREE.Group>(null);
-  const rightSatWooferRef = useRef<THREE.Group>(null);
   const beaconGroupRef = useRef<THREE.Group>(null);
-  const roofHaloRef = useRef<THREE.Mesh>(null);
   const eqBarRefs = useRef<(THREE.Mesh | null)[]>([]);
-  const soundwaveRefs = useRef<(THREE.Mesh | null)[]>([]);
-  const groundRippleRef = useRef<THREE.Mesh>(null);
-  const leftBeamPivotRef = useRef<THREE.Group>(null);
-  const rightBeamPivotRef = useRef<THREE.Group>(null);
-  const noteRefs = useRef<(THREE.Group | null)[]>([]);
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
-    const beat = Math.pow(Math.abs(Math.sin(t * 7.4)), 2.2);
-
     if (isPlaying) {
-      const pulseScale = 1 + beat * 0.08;
+      const beat = Math.pow(Math.abs(Math.sin(t * 7.2)), 2.4);
+      const pulseScale = 1 + beat * 0.055;
       if (lowerWooferGroupRef.current) {
         lowerWooferGroupRef.current.scale.set(
           pulseScale,
           pulseScale,
-          1 + beat * 0.18
+          1 + beat * 0.14
         );
       }
       if (upperWooferGroupRef.current) {
-        const s2 = 1 + Math.abs(Math.sin(t * 10.8 + 0.7)) * 0.06;
+        const s2 = 1 + Math.abs(Math.sin(t * 10.6 + 0.8)) * 0.04;
         upperWooferGroupRef.current.scale.set(s2, s2, 1);
       }
-      if (leftSatWooferRef.current) {
-        const sL = 1 + Math.abs(Math.sin(t * 8.6 + 0.3)) * 0.075;
-        leftSatWooferRef.current.scale.set(sL, sL, 1 + beat * 0.14);
-      }
-      if (rightSatWooferRef.current) {
-        const sR = 1 + Math.abs(Math.sin(t * 8.6 + 1.4)) * 0.075;
-        rightSatWooferRef.current.scale.set(sR, sR, 1 + beat * 0.14);
-      }
+      wooferRingMainMat.emissiveIntensity = 0.95 + beat * 1.15;
+      wooferRingTopMat.emissiveIntensity =
+        0.8 + Math.abs(Math.cos(t * 6.4)) * 0.95;
 
-      wooferRingMainMat.emissiveIntensity = 1.25 + beat * 1.65;
-      wooferRingCyanMat.emissiveIntensity =
-        1.05 + Math.abs(Math.cos(t * 6.8)) * 1.35;
-
-      // 12-Bar Wide Balcony Edge Equalizer visible across the whole pitch
       for (let i = 0; i < eqBarRefs.current.length; i++) {
         const bar = eqBarRefs.current[i];
         if (!bar) continue;
-        const centerBoost = 1 - Math.abs(i - 5.5) * 0.06;
         const val =
-          (0.22 +
-            0.88 *
-              Math.abs(Math.sin(t * (5.4 + (i % 5) * 1.25) + i * 0.65))) *
-          centerBoost;
+          0.25 + 0.75 * Math.abs(Math.sin(t * (5.2 + i * 1.15) + i * 0.9));
         bar.scale.y = val;
-        bar.position.y = 0.06 + val * 0.34;
-        eqBarMats[i].emissiveIntensity = 0.95 + val * 1.3;
-      }
-
-      // 4 Outward-Booming 3D Acoustic Soundwave Rings shooting out over track & pitch (+Z local = North toward pitch)
-      for (let w = 0; w < soundwaveRefs.current.length; w++) {
-        const ring = soundwaveRefs.current[w];
-        if (!ring) continue;
-        const prog = (t * 0.62 + w * 0.25) % 1;
-        // Start right at speaker face (z=0.5m) and travel 9.5m out over the track & football field!
-        ring.position.z = 0.55 + prog * 9.4;
-        ring.position.y = 0.72 - prog * 1.35;
-        const sc = 0.45 + prog * 3.1;
-        ring.scale.set(sc, sc * 0.78, 1);
-        soundwaveMats[w].opacity = Math.sin(prog * Math.PI) * 0.62;
-      }
-
-      // Ground-level Bass Ripple Ring on the track/field edge below the balcony
-      if (groundRippleRef.current) {
-        const gp = (t * 0.75) % 1;
-        const gScale = 0.6 + gp * 3.6;
-        groundRippleRef.current.scale.set(gScale, gScale, 1);
-        groundRippleMat.opacity = (1 - gp) * 0.48;
-      }
-
-      // Sweeping Stage Concert Light Beams out over the field
-      if (leftBeamPivotRef.current) {
-        leftBeamPivotRef.current.rotation.y = Math.sin(t * 1.45) * 0.42 - 0.14;
-        leftBeamPivotRef.current.rotation.x =
-          0.34 + Math.sin(t * 2.1) * 0.08;
-      }
-      if (rightBeamPivotRef.current) {
-        rightBeamPivotRef.current.rotation.y =
-          -Math.sin(t * 1.45 + 0.8) * 0.42 + 0.14;
-        rightBeamPivotRef.current.rotation.x =
-          0.34 + Math.cos(t * 2.1) * 0.08;
-      }
-      leftBeamMat.opacity = 0.16 + beat * 0.12;
-      rightBeamMat.opacity = 0.15 + Math.abs(Math.cos(t * 6.8)) * 0.12;
-
-      // Floating 3D Music Note / Beat Sparks drifting out & up over the stadium
-      for (let n = 0; n < noteRefs.current.length; n++) {
-        const grp = noteRefs.current[n];
-        if (!grp) continue;
-        const seed = FLOATING_BEAT_SEEDS[n];
-        const np = (t * 0.34 + seed.phase) % 1;
-        grp.visible = true;
-        grp.position.set(
-          seed.xBase + Math.sin(t * 2.2 + n) * 0.45 + (seed.xBase * np * 0.8),
-          0.95 + np * 3.4 * seed.ySpeed,
-          0.6 + np * 2.1 * seed.zSpeed
-        );
-        grp.rotation.y = t * 1.8 + n;
-        grp.rotation.z = Math.sin(t * 3.2 + n) * 0.25;
-        const nScale = 0.75 + Math.sin(np * Math.PI) * 0.65;
-        grp.scale.setScalar(nScale);
-        noteMats[n].opacity = Math.sin(np * Math.PI) * 0.88;
+        bar.position.y = 0.68 + val * 0.16;
       }
 
       if (beaconGroupRef.current) {
-        beaconGroupRef.current.position.y = 2.04 + Math.sin(t * 3.4) * 0.07;
-        beaconGroupRef.current.rotation.y = t * 1.6;
-      }
-      if (roofHaloRef.current) {
-        const w = (t * 0.9) % 1;
-        const sc = 0.8 + w * 1.5;
-        roofHaloRef.current.scale.set(sc, sc, 1);
-        (roofHaloRef.current.material as THREE.MeshBasicMaterial).opacity =
-          (1 - w) * 0.55;
+        beaconGroupRef.current.position.y = 1.66 + Math.sin(t * 3.0) * 0.04;
+        beaconGroupRef.current.rotation.y = t * 1.2;
       }
     } else {
-      // Idle / Paused state: keep gentle neon presence on front lip so everyone on the pitch spots the speaker!
       if (lowerWooferGroupRef.current)
         lowerWooferGroupRef.current.scale.set(1, 1, 1);
       if (upperWooferGroupRef.current)
         upperWooferGroupRef.current.scale.set(1, 1, 1);
-      if (leftSatWooferRef.current)
-        leftSatWooferRef.current.scale.set(1, 1, 1);
-      if (rightSatWooferRef.current)
-        rightSatWooferRef.current.scale.set(1, 1, 1);
-
-      const idlePulse = 0.55 + 0.35 * Math.sin(t * 2.4);
-      wooferRingMainMat.emissiveIntensity = isNearby ? 1.3 : idlePulse;
-      wooferRingCyanMat.emissiveIntensity = isNearby ? 1.15 : idlePulse * 0.9;
-
+      wooferRingMainMat.emissiveIntensity = isNearby ? 0.95 : 0.35;
+      wooferRingTopMat.emissiveIntensity = isNearby ? 0.85 : 0.3;
       for (let i = 0; i < eqBarRefs.current.length; i++) {
         const bar = eqBarRefs.current[i];
         if (!bar) continue;
-        const idleWave = 0.16 + 0.12 * Math.sin(t * 2.6 + i * 0.5);
-        bar.scale.y = idleWave;
-        bar.position.y = 0.06 + idleWave * 0.34;
-        eqBarMats[i].emissiveIntensity = isNearby ? 1.1 : 0.65;
+        bar.scale.y = 0.2;
+        bar.position.y = 0.68 + 0.2 * 0.16;
       }
-
-      // Gentle beacon pulse ring even when idle so pitch players notice the speaker balcony
-      for (let w = 0; w < soundwaveRefs.current.length; w++) {
-        const ring = soundwaveRefs.current[w];
-        if (!ring) continue;
-        if (w === 0) {
-          const prog = (t * 0.32) % 1;
-          ring.position.z = 0.5 + prog * 3.8;
-          ring.position.y = 0.68 - prog * 0.45;
-          const sc = 0.45 + prog * 1.35;
-          ring.scale.set(sc, sc * 0.78, 1);
-          soundwaveMats[w].opacity = Math.sin(prog * Math.PI) * 0.26;
-        } else {
-          soundwaveMats[w].opacity = 0;
-        }
-      }
-
-      groundRippleMat.opacity = 0;
-      leftBeamMat.opacity = 0;
-      rightBeamMat.opacity = 0;
-
-      for (let n = 0; n < noteRefs.current.length; n++) {
-        const grp = noteRefs.current[n];
-        if (grp) grp.visible = false;
-      }
-
       if (beaconGroupRef.current) {
-        beaconGroupRef.current.position.y = 2.0 + Math.sin(t * 2.2) * 0.04;
-        beaconGroupRef.current.rotation.y = t * 0.7;
-      }
-      if (roofHaloRef.current) {
-        roofHaloRef.current.scale.set(1, 1, 1);
-        (roofHaloRef.current.material as THREE.MeshBasicMaterial).opacity =
-          isNearby ? 0.52 : 0.24;
+        beaconGroupRef.current.position.y = 1.64 + Math.sin(t * 2.0) * 0.025;
+        beaconGroupRef.current.rotation.y = t * 0.5;
       }
     }
   });
@@ -510,272 +267,160 @@ export function StadiumKaraokeSpeaker({
       position={KARAOKE_SPEAKER_POS}
       rotation={[0, KARAOKE_SPEAKER_ROT_Y, 0]}
     >
-      {/* Roof Terrace Highlight Ring */}
-      <mesh
-        ref={roofHaloRef}
-        position={[0, 0.025, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        userData={{ noShadow: true }}
-      >
-        <ringGeometry args={[0.85, 1.05, 32]} />
-        <meshBasicMaterial
-          color={isNearby ? '#facc15' : '#1ed760'}
-          transparent
-          opacity={0.35}
-          depthWrite={false}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
+      {/* Subtle proximity ring only when standing right next to the speaker */}
+      {isNearby && (
+        <mesh
+          position={[0, 0.025, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          userData={{ noShadow: true }}
+        >
+          <ringGeometry args={[0.56, 0.68, 28]} />
+          <meshBasicMaterial
+            color="#facc15"
+            transparent
+            opacity={0.45}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      )}
 
-      {/* 1. Stage Platform Plinth right at the Front Lip of the Tunnel Roof */}
+      {/* 1. Rubber Base Plinth */}
       <mesh
-        position={[0, 0.04, 0.04]}
+        position={[0, 0.04, 0]}
         material={RUBBER_MAT}
         castShadow={castShad}
         receiveShadow={castShad}
       >
-        <boxGeometry args={[2.04, 0.08, 0.62]} />
+        <boxGeometry args={[0.84, 0.08, 0.52]} />
       </mesh>
 
-      {/* Front Lip Neon Edge Trim Strip (glows directly toward the football pitch!) */}
-      <mesh position={[0, 0.045, 0.36]} material={wooferRingMainMat} userData={{ noShadow: true }}>
-        <boxGeometry args={[2.36, 0.045, 0.04]} />
-      </mesh>
-
-      {/* 2. Center Main Acoustic Tower Cabinet (facing +Z local = North across pitch!) */}
+      {/* 2. Compact Portable Loa Kéo Cabinet */}
       <mesh
-        position={[0, 0.65, 0]}
+        position={[0, 0.62, 0]}
         material={CABINET_MAT}
         castShadow={castShad}
         receiveShadow={castShad}
       >
-        <boxGeometry args={[0.84, 1.14, 0.48]} />
-      </mesh>
-      <mesh position={[0, 0.64, 0.23]} material={CABINET_PANEL_MAT}>
-        <boxGeometry args={[0.76, 1.04, 0.04]} />
-      </mesh>
-      {/* Rear accent trim so bleachers behind also see sleek LED framing instead of flat black */}
-      <mesh position={[0, 0.64, -0.245]} material={wooferRingCyanMat} userData={{ noShadow: true }}>
-        <boxGeometry args={[0.72, 0.04, 0.02]} />
+        <boxGeometry args={[0.78, 1.08, 0.46]} />
       </mesh>
 
-      {/* Center Lower 14" Subwoofer + Pulsing Spotify Neon Ring */}
-      <group ref={lowerWooferGroupRef} position={[0, 0.38, 0.255]}>
+      {/* Front recessed baffle */}
+      <mesh position={[0, 0.62, 0.22]} material={CABINET_PANEL_MAT}>
+        <boxGeometry args={[0.7, 0.98, 0.04]} />
+      </mesh>
+
+      {/* Top pull handle */}
+      <mesh
+        position={[-0.26, 1.19, -0.1]}
+        material={ALUMINUM_MAT}
+        castShadow={castShad}
+      >
+        <boxGeometry args={[0.2, 0.04, 0.1]} />
+      </mesh>
+
+      {/* 3. Lower 12" Subwoofer on front panel */}
+      <group ref={lowerWooferGroupRef} position={[-0.05, 0.36, 0.245]}>
         <mesh rotation={[Math.PI / 2, 0, 0]} material={WOOFER_CONE_MAT}>
-          <cylinderGeometry args={[0.23, 0.25, 0.045, 24]} />
+          <cylinderGeometry args={[0.2, 0.22, 0.04, 24]} />
         </mesh>
-        <mesh position={[0, 0, 0.016]} material={wooferRingMainMat}>
-          <torusGeometry args={[0.245, 0.022, 10, 28]} />
+        <mesh position={[0, 0, 0.015]} material={wooferRingMainMat}>
+          <torusGeometry args={[0.215, 0.018, 10, 28]} />
         </mesh>
         <mesh
-          position={[0, 0, 0.026]}
+          position={[0, 0, 0.025]}
           rotation={[Math.PI / 2, 0, 0]}
           material={ALUMINUM_MAT}
         >
-          <cylinderGeometry args={[0.065, 0.075, 0.022, 16]} />
+          <cylinderGeometry args={[0.055, 0.065, 0.02, 16]} />
         </mesh>
       </group>
 
-      {/* Center Upper 10" Mid-Woofer + Cyan Neon Ring */}
-      <group ref={upperWooferGroupRef} position={[0, 0.88, 0.255]}>
+      {/* 4. Upper 8" Mid-Woofer on front panel */}
+      <group ref={upperWooferGroupRef} position={[-0.14, 0.78, 0.245]}>
         <mesh rotation={[Math.PI / 2, 0, 0]} material={WOOFER_CONE_MAT}>
-          <cylinderGeometry args={[0.15, 0.165, 0.038, 22]} />
+          <cylinderGeometry args={[0.125, 0.14, 0.035, 20]} />
         </mesh>
-        <mesh position={[0, 0, 0.015]} material={wooferRingCyanMat}>
-          <torusGeometry args={[0.165, 0.018, 10, 24]} />
+        <mesh position={[0, 0, 0.014]} material={wooferRingTopMat}>
+          <torusGeometry args={[0.14, 0.014, 10, 24]} />
         </mesh>
         <mesh
-          position={[0, 0, 0.024]}
+          position={[0, 0, 0.022]}
           rotation={[Math.PI / 2, 0, 0]}
           material={ALUMINUM_MAT}
         >
-          <cylinderGeometry args={[0.042, 0.05, 0.02, 14]} />
+          <cylinderGeometry args={[0.035, 0.042, 0.018, 14]} />
         </mesh>
       </group>
 
-      {/* 3. Left & Right Angled Line-Array Satellite Speakers (wide stadium coverage) */}
-      <group position={[-0.72, 0.54, 0.04]} rotation={[0, 0.24, 0]}>
-        <mesh material={CABINET_MAT} castShadow={castShad} receiveShadow={castShad}>
-          <boxGeometry args={[0.48, 0.92, 0.4]} />
-        </mesh>
-        <group ref={leftSatWooferRef} position={[0, -0.12, 0.205]}>
-          <mesh rotation={[Math.PI / 2, 0, 0]} material={WOOFER_CONE_MAT}>
-            <cylinderGeometry args={[0.15, 0.165, 0.035, 20]} />
-          </mesh>
-          <mesh position={[0, 0, 0.014]} material={wooferRingCyanMat}>
-            <torusGeometry args={[0.162, 0.016, 10, 24]} />
-          </mesh>
-        </group>
-        <mesh position={[0, 0.24, 0.205]} material={wooferRingMainMat}>
-          <torusGeometry args={[0.095, 0.013, 8, 20]} />
-        </mesh>
-      </group>
-
-      <group position={[0.72, 0.54, 0.04]} rotation={[0, -0.24, 0]}>
-        <mesh material={CABINET_MAT} castShadow={castShad} receiveShadow={castShad}>
-          <boxGeometry args={[0.48, 0.92, 0.4]} />
-        </mesh>
-        <group ref={rightSatWooferRef} position={[0, -0.12, 0.205]}>
-          <mesh rotation={[Math.PI / 2, 0, 0]} material={WOOFER_CONE_MAT}>
-            <cylinderGeometry args={[0.15, 0.165, 0.035, 20]} />
-          </mesh>
-          <mesh position={[0, 0, 0.014]} material={wooferRingCyanMat}>
-            <torusGeometry args={[0.162, 0.016, 10, 24]} />
-          </mesh>
-        </group>
-        <mesh position={[0, 0.24, 0.205]} material={wooferRingMainMat}>
-          <torusGeometry args={[0.095, 0.013, 8, 20]} />
-        </mesh>
-      </group>
-
-      {/* 4. ELEVATED OVERHEAD DUAL-SIDED LED SONG BILLBOARD (above speaker top so visible from BOTH pitch & stands!) */}
-      {[-0.52, 0.52].map((px, i) => (
-        <mesh key={`sign-post-${i}`} position={[px, 1.32, 0]} material={ALUMINUM_MAT}>
-          <cylinderGeometry args={[0.026, 0.026, 0.36, 10]} />
+      {/* 5. Small 6-Bar LED Equalizer embedded neatly on speaker front panel */}
+      {EQ_BAR_COLORS.map((_, idx) => (
+        <mesh
+          key={`eq-bar-${idx}`}
+          ref={(el) => {
+            eqBarRefs.current[idx] = el;
+          }}
+          position={[0.09 + idx * 0.042, 0.7, 0.245]}
+          material={eqBarMats[idx]}
+          userData={{ noShadow: true }}
+        >
+          <boxGeometry args={[0.026, 0.32, 0.02]} />
         </mesh>
       ))}
-      <group position={[0, 1.62, 0.04]}>
+
+      {/* 6. Compact Dual-Sided LCD Song Display mounted cleanly on top of speaker */}
+      <group position={[0, 1.35, 0]}>
         <mesh material={CABINET_PANEL_MAT} castShadow={castShad}>
-          <boxGeometry args={[1.56, 0.56, 0.09]} />
+          <boxGeometry args={[0.8, 0.34, 0.07]} />
         </mesh>
-        {/* Front LED Screen facing North out across the football pitch */}
-        <mesh position={[0, 0, 0.048]} userData={{ noShadow: true }}>
-          <planeGeometry args={[1.48, 0.48]} />
+        <mesh position={[0, 0, 0.038]} userData={{ noShadow: true }}>
+          <planeGeometry args={[0.74, 0.29]} />
           <meshBasicMaterial map={screenTexture} />
         </mesh>
-        {/* Back LED Screen facing South toward Khán đài Nam seats */}
         <mesh
-          position={[0, 0, -0.048]}
+          position={[0, 0, -0.038]}
           rotation={[0, Math.PI, 0]}
           userData={{ noShadow: true }}
         >
-          <planeGeometry args={[1.48, 0.48]} />
+          <planeGeometry args={[0.74, 0.29]} />
           <meshBasicMaterial map={screenTexture} />
         </mesh>
       </group>
 
-      {/* 5. FRONT BALCONY-EDGE 12-BAR WIDE NEON SPECTRUM EQUALIZER (2.4m wide right at roof lip!) */}
-      {FRONT_EQ_COLORS.map((_, idx) => {
-        const xPos = (idx - (FRONT_EQ_COLORS.length - 1) / 2) * 0.2;
-        return (
-          <mesh
-            key={`front-eq-${idx}`}
-            ref={(el) => {
-              eqBarRefs.current[idx] = el;
-            }}
-            position={[xPos, 0.24, 0.42]}
-            material={eqBarMats[idx]}
-            userData={{ noShadow: true }}
-          >
-            <boxGeometry args={[0.11, 0.68, 0.045]} />
-          </mesh>
-        );
-      })}
-
-      {/* 6. Wireless Microphone on Chrome Stand (beside rig on roof edge) */}
-      <group position={[-1.08, 0, 0.14]}>
-        <mesh position={[0, 0.025, 0]} material={RUBBER_MAT} castShadow={castShad}>
-          <cylinderGeometry args={[0.15, 0.17, 0.05, 16]} />
+      {/* 7. Side Microphone Stand & Wireless Mic */}
+      <group position={[-0.54, 0, 0.04]}>
+        <mesh
+          position={[0, 0.025, 0]}
+          material={RUBBER_MAT}
+          castShadow={castShad}
+        >
+          <cylinderGeometry args={[0.14, 0.16, 0.05, 16]} />
         </mesh>
-        <mesh position={[0, 0.64, 0]} material={ALUMINUM_MAT} castShadow={castShad}>
-          <cylinderGeometry args={[0.018, 0.022, 1.22, 10]} />
+        <mesh
+          position={[0, 0.62, 0]}
+          material={ALUMINUM_MAT}
+          castShadow={castShad}
+        >
+          <cylinderGeometry args={[0.018, 0.022, 1.18, 10]} />
         </mesh>
-        <group position={[0, 1.26, 0.04]} rotation={[0.42, 0, 0]}>
+        <group position={[0, 1.22, 0.04]} rotation={[0.45, 0, 0]}>
           <mesh material={CABINET_PANEL_MAT}>
             <cylinderGeometry args={[0.02, 0.016, 0.18, 10]} />
           </mesh>
           <mesh position={[0, 0.11, 0]} material={MIC_GRILLE_MAT}>
-            <sphereGeometry args={[0.034, 12, 12]} />
+            <sphereGeometry args={[0.032, 12, 12]} />
           </mesh>
         </group>
       </group>
 
-      {/* 7. OUTWARD-PROJECTING 3D SOUNDWAVE RINGS (Booming out over running track & pitch!) */}
-      {SOUNDWAVE_COLORS.map((_, wi) => (
-        <mesh
-          key={`out-wave-${wi}`}
-          ref={(el) => {
-            soundwaveRefs.current[wi] = el;
-          }}
-          position={[0, 0.72, 0.6]}
-          rotation={[0.16, 0, 0]}
-          material={soundwaveMats[wi]}
-          userData={{ noShadow: true }}
-        >
-          <ringGeometry args={[0.52, 0.62, 36]} />
-        </mesh>
-      ))}
-
-      {/* Ground-level Bass Ripple Halo on the track/turf directly in front of the tunnel */}
-      <mesh
-        ref={groundRippleRef}
-        position={[0, -2.85, 3.8]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        material={groundRippleMat}
-        userData={{ noShadow: true }}
-      >
-        <ringGeometry args={[0.85, 1.12, 36]} />
-      </mesh>
-
-      {/* 8. TWIN SWEEPING CONCERT STAGE SPOTLIGHT BEAMS OUT OVER THE PITCH */}
-      <group ref={leftBeamPivotRef} position={[-0.78, 1.04, 0.28]}>
-        <mesh
-          position={[0, 0, 4.4]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          material={leftBeamMat}
-          userData={{ noShadow: true }}
-        >
-          <coneGeometry args={[1.45, 8.8, 20, 1, true]} />
-        </mesh>
-      </group>
-      <group ref={rightBeamPivotRef} position={[0.78, 1.04, 0.28]}>
-        <mesh
-          position={[0, 0, 4.4]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          material={rightBeamMat}
-          userData={{ noShadow: true }}
-        >
-          <coneGeometry args={[1.45, 8.8, 20, 1, true]} />
-        </mesh>
-      </group>
-
-      {/* 9. FLOATING 3D MUSICAL NOTES DRIFTING UP & OUT OVER THE STADIUM */}
-      {FLOATING_BEAT_SEEDS.map((_, ni) => (
-        <group
-          key={`beat-note-${ni}`}
-          ref={(el) => {
-            noteRefs.current[ni] = el;
-          }}
-          visible={false}
-        >
-          {/* Note head */}
-          <mesh position={[-0.06, 0, 0]} material={noteMats[ni]} userData={{ noShadow: true }}>
-            <sphereGeometry args={[0.095, 10, 10]} />
-          </mesh>
-          {/* Note stem */}
-          <mesh position={[0.015, 0.18, 0]} material={noteMats[ni]} userData={{ noShadow: true }}>
-            <boxGeometry args={[0.032, 0.34, 0.032]} />
-          </mesh>
-          {/* Note flag */}
-          <mesh
-            position={[0.09, 0.31, 0]}
-            rotation={[0, 0, -0.35]}
-            material={noteMats[ni]}
-            userData={{ noShadow: true }}
-          >
-            <boxGeometry args={[0.16, 0.055, 0.032]} />
-          </mesh>
-        </group>
-      ))}
-
-      {/* 10. Floating Stage Gem Beacon above overhead screen */}
-      <group ref={beaconGroupRef} position={[0, 2.04, 0.04]}>
+      {/* 8. Small interactable indicator gem above speaker */}
+      <group ref={beaconGroupRef} position={[0, 1.65, 0]}>
         <mesh userData={{ noShadow: true }}>
-          <octahedronGeometry args={[0.115, 0]} />
+          <octahedronGeometry args={[0.08, 0]} />
           <meshStandardMaterial
             color={isNearby ? '#facc15' : isPlaying ? '#1ed760' : '#38bdf8'}
             emissive={isNearby ? '#eab308' : isPlaying ? '#1ed760' : '#0284c7'}
-            emissiveIntensity={1.6}
+            emissiveIntensity={1.2}
             roughness={0.2}
           />
         </mesh>
