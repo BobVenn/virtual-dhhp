@@ -40,6 +40,7 @@ import {
   GenderType,
   GuestbookEntry,
   HeldItemType,
+  KaraokeSyncAction,
   LeaderboardEntry,
   MultiplayerStatus,
   OutfitType,
@@ -248,8 +249,12 @@ export class CampusMultiplayerClient {
   private dbMod: FirebaseDatabaseModule | null = null;
   private playerRef: unknown = null;
   private unsubConnected: (() => void) | null = null;
+  private unsubServerOffset: (() => void) | null = null;
   private unsubPlayers: (() => void) | null = null;
   private unsubChat: (() => void) | null = null;
+  private serverTimeOffsetMs = 0;
+  private karaokeChannel: BroadcastChannel | null = null;
+  private lastKaraokeEmitSig = '';
   private connectTimeoutId: number | null = null;
   private callbacks: MultiplayerCallbacks | null = null;
   private currentStatus: MultiplayerStatus = 'offline';
@@ -270,6 +275,10 @@ export class CampusMultiplayerClient {
 
   public getStatus(): MultiplayerStatus {
     return this.currentStatus;
+  }
+
+  public getServerNow(): number {
+    return Math.round(Date.now() + this.serverTimeOffsetMs);
   }
 
   public async connect(
@@ -315,6 +324,20 @@ export class CampusMultiplayerClient {
       this.db = db;
       this.dbMod = dbMod;
       this.playerRef = dbMod.ref(db, `players/${this.sessionId}`);
+
+      const offsetRef = dbMod.ref(db, '.info/serverTimeOffset');
+      this.unsubServerOffset = dbMod.onValue(
+        offsetRef,
+        (snap) => {
+          const offset = Number(snap.val() ?? 0);
+          if (Number.isFinite(offset)) {
+            this.serverTimeOffsetMs = offset;
+          }
+        },
+        () => {
+          // Ignore offset probe errors gracefully
+        }
+      );
 
       const connectedRef = dbMod.ref(db, '.info/connected');
       this.unsubConnected = dbMod.onValue(
@@ -914,6 +937,15 @@ export class CampusMultiplayerClient {
   public subscribeStadiumKaraoke(
     onUpdate: (state: StadiumKaraokeState | null) => void
   ): () => void {
+    const validActions = new Set<KaraokeSyncAction>([
+      'track',
+      'play',
+      'pause',
+      'seek',
+      'variant',
+      'mode',
+    ]);
+
     const parseRawKaraoke = (
       raw: Record<string, unknown> | null
     ): StadiumKaraokeState | null => {
@@ -931,6 +963,18 @@ export class CampusMultiplayerClient {
       const rawDur = Number(raw.durationMs ?? 200_000);
       const durationMs =
         Number.isFinite(rawDur) && rawDur > 35_000 ? rawDur : 200_000;
+      const rawPausedSec = Number(raw.pausedPositionSec ?? 0);
+      const pausedPositionSec =
+        Number.isFinite(rawPausedSec) && rawPausedSec >= 0
+          ? Math.min(durationMs / 1000, rawPausedSec)
+          : 0;
+      const rawSeq = Number(raw.seq ?? 0);
+      const seq = Number.isFinite(rawSeq) && rawSeq >= 0 ? Math.floor(rawSeq) : 0;
+      const lastAction =
+        typeof raw.lastAction === 'string' &&
+        validActions.has(raw.lastAction as KaraokeSyncAction)
+          ? (raw.lastAction as KaraokeSyncAction)
+          : undefined;
 
       return {
         playlistId:
@@ -970,7 +1014,10 @@ export class CampusMultiplayerClient {
             ? raw.coverUrl
             : undefined,
         isPlaying: Boolean(raw.isPlaying),
-        startedAt: Number(raw.startedAt ?? Date.now()) || Date.now(),
+        startedAt: Number(raw.startedAt ?? 0) || 0,
+        pausedPositionSec,
+        seq,
+        lastAction,
         djName:
           typeof raw.djName === 'string' && raw.djName.trim()
             ? raw.djName.trim().slice(0, 28)
@@ -986,6 +1033,17 @@ export class CampusMultiplayerClient {
       };
     };
 
+    const emitIdempotent = (parsed: StadiumKaraokeState | null) => {
+      if (!parsed) {
+        onUpdate(null);
+        return;
+      }
+      const sig = `${parsed.seq ?? 0}|${parsed.updatedAt}|${parsed.trackId}|${parsed.audioVariant}|${parsed.isPlaying ? 1 : 0}|${parsed.startedAt}|${(parsed.pausedPositionSec ?? 0).toFixed(2)}|${parsed.youtubeIds.join(',')}|${parsed.playbackMode}|${parsed.embedUri}`;
+      if (sig === this.lastKaraokeEmitSig) return;
+      this.lastKaraokeEmitSig = sig;
+      onUpdate(parsed);
+    };
+
     const loadLocal = (): StadiumKaraokeState | null => {
       try {
         const raw = localStorage.getItem('dhhp-stadium-karaoke-v1');
@@ -995,29 +1053,125 @@ export class CampusMultiplayerClient {
       }
     };
 
+    let bc: BroadcastChannel | null = null;
+    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+      try {
+        bc = new BroadcastChannel('dhhp-stadium-karaoke-v2');
+        bc.onmessage = (ev: MessageEvent<Record<string, unknown>>) => {
+          const parsed = parseRawKaraoke(ev.data ?? null);
+          if (parsed) {
+            emitIdempotent(parsed);
+          }
+        };
+      } catch {
+        bc = null;
+      }
+    }
+
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key !== 'dhhp-stadium-karaoke-v1' || !ev.newValue) return;
+      try {
+        const parsed = parseRawKaraoke(JSON.parse(ev.newValue) as Record<string, unknown>);
+        if (parsed) {
+          emitIdempotent(parsed);
+        }
+      } catch {
+        // Ignore malformed storage payload
+      }
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', onStorage);
+    }
+
+    const cleanupLocalBus = () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('storage', onStorage);
+      }
+      if (bc) {
+        try {
+          bc.close();
+        } catch {
+          // Ignore
+        }
+      }
+    };
+
     if (this.currentStatus !== 'online' || !this.dbMod || !this.db) {
-      onUpdate(loadLocal());
-      return () => {};
+      emitIdempotent(loadLocal());
+      return cleanupLocalBus;
     }
 
     const karaokeRef = this.dbMod.ref(this.db, 'minigames/stadiumKaraoke');
-    return this.dbMod.onValue(
+    const unsubRtdb = this.dbMod.onValue(
       karaokeRef,
       (snap) => {
         const raw = snap.val() as Record<string, unknown> | null;
-        onUpdate(parseRawKaraoke(raw));
+        const parsed = parseRawKaraoke(raw);
+        if (parsed) {
+          try {
+            localStorage.setItem('dhhp-stadium-karaoke-v1', JSON.stringify(parsed));
+          } catch {
+            // Ignore quota
+          }
+        }
+        emitIdempotent(parsed);
       },
       () => {
-        onUpdate(loadLocal());
+        emitIdempotent(loadLocal());
       }
     );
+
+    return () => {
+      unsubRtdb();
+      cleanupLocalBus();
+    };
   }
 
   public publishStadiumKaraoke(state: StadiumKaraokeState): void {
+    const cleanRecord: Record<string, unknown> = {
+      playlistId: state.playlistId.slice(0, 40),
+      playlistTitle: state.playlistTitle.slice(0, 80),
+      trackId: state.trackId.slice(0, 40),
+      uri: state.uri.slice(0, 80),
+      title: state.title.slice(0, 90),
+      artist: state.artist.slice(0, 90),
+      durationMs: Math.max(40_000, Math.round(state.durationMs || 200_000)),
+      youtubeIds: (state.youtubeIds ?? [])
+        .filter((id) => /^[A-Za-z0-9_-]{11}$/.test(id))
+        .slice(0, 6),
+      audioVariant: state.audioVariant === 'karaoke' ? 'karaoke' : 'vocal',
+      previewUrl: state.previewUrl ?? '',
+      spotifyUrl: state.spotifyUrl.slice(0, 120),
+      coverUrl: state.coverUrl ?? '',
+      isPlaying: Boolean(state.isPlaying),
+      startedAt: Math.round(state.startedAt || 0),
+      pausedPositionSec: Number(
+        Math.max(0, state.pausedPositionSec ?? 0).toFixed(2)
+      ),
+      seq: Math.max(0, Math.floor(state.seq ?? 0)),
+      lastAction: state.lastAction ?? 'track',
+      djName: state.djName.slice(0, 28),
+      djId: state.djId.slice(0, 40),
+      updatedAt: Math.round(state.updatedAt || this.getServerNow()),
+      playbackMode: state.playbackMode,
+      embedUri: state.embedUri.slice(0, 80),
+    };
+
     try {
-      localStorage.setItem('dhhp-stadium-karaoke-v1', JSON.stringify(state));
+      localStorage.setItem('dhhp-stadium-karaoke-v1', JSON.stringify(cleanRecord));
     } catch {
       // Ignore storage quota errors
+    }
+
+    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+      try {
+        if (!this.karaokeChannel) {
+          this.karaokeChannel = new BroadcastChannel('dhhp-stadium-karaoke-v2');
+        }
+        this.karaokeChannel.postMessage(cleanRecord);
+      } catch {
+        // Ignore BroadcastChannel errors
+      }
     }
 
     if (
@@ -1030,31 +1184,7 @@ export class CampusMultiplayerClient {
     }
 
     const karaokeRef = this.dbMod.ref(this.db, 'minigames/stadiumKaraoke');
-    this.dbMod
-      .set(karaokeRef, {
-        playlistId: state.playlistId.slice(0, 40),
-        playlistTitle: state.playlistTitle.slice(0, 80),
-        trackId: state.trackId.slice(0, 40),
-        uri: state.uri.slice(0, 80),
-        title: state.title.slice(0, 90),
-        artist: state.artist.slice(0, 90),
-        durationMs: Math.max(40_000, Math.round(state.durationMs || 200_000)),
-        youtubeIds: (state.youtubeIds ?? [])
-          .filter((id) => /^[A-Za-z0-9_-]{11}$/.test(id))
-          .slice(0, 6),
-        audioVariant: state.audioVariant === 'karaoke' ? 'karaoke' : 'vocal',
-        previewUrl: state.previewUrl ?? '',
-        spotifyUrl: state.spotifyUrl.slice(0, 120),
-        coverUrl: state.coverUrl ?? '',
-        isPlaying: Boolean(state.isPlaying),
-        startedAt: state.startedAt,
-        djName: state.djName.slice(0, 28),
-        djId: state.djId.slice(0, 40),
-        updatedAt: state.updatedAt,
-        playbackMode: state.playbackMode,
-        embedUri: state.embedUri.slice(0, 80),
-      })
-      .catch(() => {});
+    this.dbMod.set(karaokeRef, cleanRecord).catch(() => {});
   }
 
   public subscribeLeaderboard(
@@ -1186,9 +1316,11 @@ export class CampusMultiplayerClient {
       this.connectTimeoutId = null;
     }
     this.unsubConnected?.();
+    this.unsubServerOffset?.();
     this.unsubPlayers?.();
     this.unsubChat?.();
     this.unsubConnected = null;
+    this.unsubServerOffset = null;
     this.unsubPlayers = null;
     this.unsubChat = null;
   }
@@ -1196,6 +1328,14 @@ export class CampusMultiplayerClient {
   public disconnect(): void {
     this.disposed = true;
     this.cleanupListenersOnly();
+    if (this.karaokeChannel) {
+      try {
+        this.karaokeChannel.close();
+      } catch {
+        // Ignore
+      }
+      this.karaokeChannel = null;
+    }
     if (this.dbMod && this.playerRef) {
       try {
         this.dbMod.remove(this.playerRef).catch(() => {});
@@ -1207,6 +1347,7 @@ export class CampusMultiplayerClient {
     this.db = null;
     this.dbMod = null;
     this.lastSyncedSignature = '';
+    this.lastKaraokeEmitSig = '';
     this.seenChatAtByPlayer.clear();
     this.seenEmoteAtByPlayer.clear();
     this.currentStatus = 'offline';

@@ -80,7 +80,11 @@ import {
 import { FITNESS_STATION_BY_ID } from './data/fitnessEquipment';
 import { getAdminOfficeServiceToast } from './data/adminOfficeLayout';
 import { CAMPUS_NPCS, GATE_ONBOARDING_NPC_IDS } from './data/npcs';
-import { KARAOKE_SPEAKER_ID, KARAOKE_SPEAKER_POS } from './data/stadium';
+import {
+  isPositionInStadiumKaraokeRegion,
+  KARAOKE_SPEAKER_ID,
+  KARAOKE_SPEAKER_POS,
+} from './data/stadium';
 import {
   ACHIEVEMENT_BADGES,
   clearSavedProgress,
@@ -96,6 +100,7 @@ import {
   DEFAULT_KARAOKE_STATE,
   fetchFullTrackYoutubeIds,
   fetchSpotifyPlaylistTracks,
+  formatSecondsClock,
 } from './services/spotifyService';
 import {
   createFallbackWeatherSnapshot,
@@ -447,6 +452,8 @@ export default function App() {
   const karaokeTracksCacheRef = useRef<Map<string, KaraokeTrackInfo[]>>(new Map());
   const karaokeStateRef = useRef<StadiumKaraokeState>(karaokeState);
   karaokeStateRef.current = karaokeState;
+  const hasHydratedRemoteKaraokeRef = useRef(false);
+  const staleAdvanceGuardRef = useRef('');
 
   const playerPosRef = useRef(
     new THREE.Vector3(
@@ -910,24 +917,95 @@ export default function App() {
 
   // Subscribe & sync Stadium Karaoke Speaker across multiplayer + 3D spatial audio
   useEffect(() => {
+    karaokeAudioEngine.setServerClock(() => multiplayerClient.getServerNow());
     const unsubAudio = karaokeAudioEngine.subscribe(setKaraokeAudioSnap);
     return () => {
       unsubAudio();
+      karaokeAudioEngine.setServerClock(null);
       karaokeAudioEngine.stopAndClear();
     };
   }, []);
 
   useEffect(() => {
     if (!isInWorldSession) {
+      hasHydratedRemoteKaraokeRef.current = false;
       karaokeAudioEngine.stopAndClear();
       return;
     }
     return multiplayerClient.subscribeStadiumKaraoke((incoming) => {
-      if (incoming) {
-        setKaraokeState(incoming);
+      if (!incoming) return;
+      const prev = karaokeStateRef.current;
+
+      // Guard against stale out-of-order updates once hydrated
+      if (hasHydratedRemoteKaraokeRef.current) {
+        const prevSeq = prev.seq ?? 0;
+        const nextSeq = incoming.seq ?? 0;
+        if (
+          nextSeq > 0 &&
+          prevSeq > 0 &&
+          nextSeq < prevSeq &&
+          incoming.updatedAt < prev.updatedAt
+        ) {
+          return;
+        }
+      }
+
+      const wasHydrated = hasHydratedRemoteKaraokeRef.current;
+      hasHydratedRemoteKaraokeRef.current = true;
+      karaokeStateRef.current = incoming;
+      setKaraokeState(incoming);
+
+      // Instant regional feedback for players currently inside the Stadium acoustic region
+      const pos = playerPosRef.current;
+      const localInRegion = isPositionInStadiumKaraokeRegion(pos.x, pos.z);
+      const isRemoteMutation =
+        wasHydrated &&
+        Boolean(incoming.djId) &&
+        incoming.djId !== sessionIdRef.current &&
+        incoming.updatedAt !== prev.updatedAt;
+
+      if (localInRegion && isRemoteMutation) {
+        if (incoming.trackId !== prev.trackId) {
+          showNotice(
+            `🎧 ${incoming.djName} vừa đổi bài Loa SVĐ: ${incoming.title} - ${incoming.artist}`,
+            'info'
+          );
+        } else if (incoming.audioVariant !== prev.audioVariant) {
+          showNotice(
+            `🎤 ${incoming.djName} chuyển sang ${
+              incoming.audioVariant === 'karaoke'
+                ? 'Beat Karaoke có chữ'
+                : 'Bản gốc ca sĩ hát'
+            }`,
+            'info'
+          );
+        } else if (incoming.isPlaying !== prev.isPlaying) {
+          showNotice(
+            incoming.isPlaying
+              ? `▶ ${incoming.djName} vừa tiếp tục phát Loa SVĐ`
+              : `⏸ ${incoming.djName} vừa tạm dừng Loa SVĐ (${formatSecondsClock(
+                  incoming.pausedPositionSec ?? 0
+                )})`,
+            'info'
+          );
+        } else if (
+          incoming.lastAction === 'seek' &&
+          Math.abs(incoming.startedAt - prev.startedAt) > 1500
+        ) {
+          const seekTargetSec = Math.max(
+            0,
+            (multiplayerClient.getServerNow() - incoming.startedAt) / 1000
+          );
+          showNotice(
+            `⏩ ${incoming.djName} vừa tua Loa SVĐ đến ${formatSecondsClock(
+              seekTargetSec
+            )}`,
+            'info'
+          );
+        }
       }
     });
-  }, [isInWorldSession, multiplayerStatus]);
+  }, [isInWorldSession, multiplayerStatus, showNotice]);
 
   useEffect(() => {
     const shouldPlay =
@@ -940,6 +1018,7 @@ export default function App() {
       previewUrl: karaokeState.previewUrl,
       durationMs: karaokeState.durationMs || 200_000,
       startedAt: karaokeState.startedAt || 0,
+      pausedPositionSec: karaokeState.pausedPositionSec ?? 0,
       shouldPlay,
     });
   }, [
@@ -947,6 +1026,7 @@ export default function App() {
     karaokeState.audioVariant,
     karaokeState.durationMs,
     karaokeState.isPlaying,
+    karaokeState.pausedPositionSec,
     karaokeState.playbackMode,
     karaokeState.previewUrl,
     karaokeState.startedAt,
@@ -977,19 +1057,28 @@ export default function App() {
     })
       .then((res) => {
         if (cancelled || res.youtubeIds.length === 0) return;
-        setKaraokeState((prev) => {
-          if (prev.trackId !== karaokeState.trackId) return prev;
-          const updated: StadiumKaraokeState = {
-            ...prev,
-            youtubeIds: res.youtubeIds,
-            durationMs:
-              res.durationSec > 40 ? res.durationSec * 1000 : prev.durationMs,
-          };
-          if (prev.djId === sessionIdRef.current) {
-            multiplayerClient.publishStadiumKaraoke(updated);
-          }
-          return updated;
-        });
+        const prev = karaokeStateRef.current;
+        if (prev.trackId !== karaokeState.trackId) return;
+        if (prev.youtubeIds && prev.youtubeIds.length > 0) return;
+
+        const updated: StadiumKaraokeState = {
+          ...prev,
+          youtubeIds: res.youtubeIds,
+          durationMs:
+            res.durationSec > 40 ? res.durationSec * 1000 : prev.durationMs,
+          seq: (prev.seq ?? 0) + 1,
+          updatedAt: multiplayerClient.getServerNow(),
+        };
+        karaokeStateRef.current = updated;
+        setKaraokeState(updated);
+
+        const djStillOnline =
+          Boolean(prev.djId) &&
+          (prev.djId === sessionIdRef.current ||
+            remotePlayers.some((p) => p.id === prev.djId));
+        if (prev.djId === sessionIdRef.current || !djStillOnline) {
+          multiplayerClient.publishStadiumKaraoke(updated);
+        }
       })
       .finally(() => {
         if (!cancelled) setKaraokeResolvingFull(false);
@@ -1008,6 +1097,7 @@ export default function App() {
     karaokeState.title,
     karaokeState.trackId,
     karaokeState.youtubeIds,
+    remotePlayers,
   ]);
 
   useEffect(() => {
@@ -1035,6 +1125,17 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [isInWorldSession, settings.soundEnabled]);
 
+  const regionalKaraokeListenerCount = useMemo(() => {
+    let count = footballHUD.inStadium ? 1 : 0;
+    for (let i = 0; i < remotePlayers.length; i++) {
+      const rp = remotePlayers[i];
+      if (isPositionInStadiumKaraokeRegion(rp.x, rp.z)) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [footballHUD.inStadium, remotePlayers]);
+
   const handleTracksLoaded = useCallback(
     (playlistId: string, _title: string, tracks: KaraokeTrackInfo[]) => {
       karaokeTracksCacheRef.current.set(playlistId, tracks);
@@ -1044,6 +1145,7 @@ export default function App() {
   );
 
   const publishKaraokeState = useCallback((next: StadiumKaraokeState) => {
+    hasHydratedRemoteKaraokeRef.current = true;
     karaokeStateRef.current = next;
     setKaraokeState(next);
     multiplayerClient.publishStadiumKaraoke(next);
@@ -1064,6 +1166,8 @@ export default function App() {
           ? track.youtubeIds
           : [];
 
+      const nowServer = multiplayerClient.getServerNow();
+      const nextSeq = (karaokeStateRef.current.seq ?? 0) + 1;
       const initialState: StadiumKaraokeState = {
         playlistId,
         playlistTitle,
@@ -1078,10 +1182,16 @@ export default function App() {
         spotifyUrl: track.spotifyUrl,
         coverUrl: track.coverUrl,
         isPlaying: true,
-        startedAt: Date.now(),
+        startedAt: nowServer,
+        pausedPositionSec: 0,
+        seq: nextSeq,
+        lastAction: variant !== (karaokeStateRef.current.audioVariant ?? 'vocal') &&
+          track.trackId === karaokeStateRef.current.trackId
+          ? 'variant'
+          : 'track',
         djName: profile.name,
         djId: sessionIdRef.current,
-        updatedAt: Date.now(),
+        updatedAt: nowServer,
         playbackMode: 'speaker',
         embedUri: track.uri,
       };
@@ -1113,8 +1223,10 @@ export default function App() {
           if (variant === 'vocal') {
             track.youtubeIds = resolved.youtubeIds;
           }
+          const resolvedServerNow = multiplayerClient.getServerNow();
+          const cur = karaokeStateRef.current;
           const finalState: StadiumKaraokeState = {
-            ...karaokeStateRef.current,
+            ...cur,
             trackId: track.trackId,
             youtubeIds: resolved.youtubeIds,
             durationMs:
@@ -1123,8 +1235,11 @@ export default function App() {
                 : track.durationMs || 200_000,
             audioVariant: variant,
             isPlaying: true,
-            startedAt: Date.now(),
-            updatedAt: Date.now(),
+            startedAt: resolvedServerNow,
+            pausedPositionSec: 0,
+            seq: (cur.seq ?? nextSeq) + 1,
+            lastAction: initialState.lastAction,
+            updatedAt: resolvedServerNow,
           };
           publishKaraokeState(finalState);
         }
@@ -1208,25 +1323,75 @@ export default function App() {
     [activateFullKaraokeTrack]
   );
 
+  const isLocalStadiumKaraokeLeader = useCallback(
+    (cur: StadiumKaraokeState): boolean => {
+      const localPos = playerPosRef.current;
+      const localInStadium = isPositionInStadiumKaraokeRegion(
+        localPos.x,
+        localPos.z
+      );
+      if (!localInStadium) return false;
+
+      if (cur.djId === sessionIdRef.current) return true;
+      const djRemote = remotePlayers.find((p) => p.id === cur.djId);
+      const djInStadium = Boolean(
+        djRemote && isPositionInStadiumKaraokeRegion(djRemote.x, djRemote.z)
+      );
+      if (djInStadium) return false;
+
+      const regionalIds = [
+        sessionIdRef.current,
+        ...remotePlayers
+          .filter((p) => isPositionInStadiumKaraokeRegion(p.x, p.z))
+          .map((p) => p.id),
+      ].sort();
+      return regionalIds[0] === sessionIdRef.current;
+    },
+    [remotePlayers]
+  );
+
   useEffect(() => {
     karaokeAudioEngine.setOnEnded(() => {
       const cur = karaokeStateRef.current;
       if (!cur.isPlaying || cur.playbackMode !== 'speaker') return;
-      const isCurrentDj = cur.djId === sessionIdRef.current;
-      const djOnline =
-        Boolean(cur.djId) && remotePlayers.some((p) => p.id === cur.djId);
-      const fallbackLeaderId = [
-        sessionIdRef.current,
-        ...remotePlayers.map((p) => p.id),
-      ].sort()[0];
-      if (isCurrentDj || (!djOnline && fallbackLeaderId === sessionIdRef.current)) {
+      if (isLocalStadiumKaraokeLeader(cur)) {
         void stepKaraokeTrack(1);
       }
     });
     return () => {
       karaokeAudioEngine.setOnEnded(null);
     };
-  }, [remotePlayers, stepKaraokeTrack]);
+  }, [isLocalStadiumKaraokeLeader, stepKaraokeTrack]);
+
+  // Recover seamlessly if players walk back into the stadium after a previous song already finished
+  useEffect(() => {
+    if (!isInWorldSession || !footballHUD.inStadium) return;
+    const checkStaleSong = () => {
+      const cur = karaokeStateRef.current;
+      if (!cur.isPlaying || cur.playbackMode !== 'speaker' || cur.startedAt <= 0) {
+        return;
+      }
+      const durMs = Math.max(60_000, cur.durationMs || 200_000);
+      const elapsedMs = multiplayerClient.getServerNow() - cur.startedAt;
+      const staleKey = `${cur.trackId}:${cur.startedAt}`;
+      if (
+        elapsedMs > durMs + 4500 &&
+        staleAdvanceGuardRef.current !== staleKey &&
+        isLocalStadiumKaraokeLeader(cur)
+      ) {
+        staleAdvanceGuardRef.current = staleKey;
+        void stepKaraokeTrack(1);
+      }
+    };
+    checkStaleSong();
+    const timerId = window.setInterval(checkStaleSong, 3000);
+    return () => window.clearInterval(timerId);
+  }, [
+    footballHUD.inStadium,
+    isInWorldSession,
+    isLocalStadiumKaraokeLeader,
+    stepKaraokeTrack,
+  ]);
 
   const handleToggleKaraokePlay = useCallback(async () => {
     karaokeAudioEngine.primeGesture();
@@ -1250,18 +1415,31 @@ export default function App() {
       );
       return;
     }
+    const serverNow = multiplayerClient.getServerNow();
     const nextPlaying = !cur.isPlaying;
     const snapSec = karaokeAudioEngine.getSnapshot().currentTimeSec;
+    const maxDurSec = Math.max(30, (cur.durationMs || 200_000) / 1000);
+    const liveElapsedSec =
+      cur.startedAt > 0
+        ? Math.max(0, Math.min(maxDurSec, (serverNow - cur.startedAt) / 1000))
+        : 0;
+    const effectivePositionSec = nextPlaying
+      ? Math.max(0, Math.min(maxDurSec - 1, cur.pausedPositionSec ?? snapSec ?? 0))
+      : Math.max(0, Math.min(maxDurSec - 0.5, snapSec > 0.2 ? snapSec : liveElapsedSec));
     const resumedStartedAt = nextPlaying
-      ? Math.round(Date.now() - Math.max(0, snapSec) * 1000)
+      ? Math.round(serverNow - effectivePositionSec * 1000)
       : cur.startedAt;
+
     publishKaraokeState({
       ...cur,
       isPlaying: nextPlaying,
       startedAt: resumedStartedAt,
+      pausedPositionSec: Number(effectivePositionSec.toFixed(2)),
+      seq: (cur.seq ?? 0) + 1,
+      lastAction: nextPlaying ? 'play' : 'pause',
       djName: profile.name,
       djId: sessionIdRef.current,
-      updatedAt: Date.now(),
+      updatedAt: serverNow,
       playbackMode: 'speaker',
     });
   }, [activateFullKaraokeTrack, profile.name, publishKaraokeState]);
@@ -3866,21 +4044,27 @@ export default function App() {
         showMvScreen={showKaraokeMv}
         localMuted={karaokeLocalMuted}
         localVolume={karaokeLocalVolume}
+        regionalListenerCount={regionalKaraokeListenerCount}
         playlistTracks={karaokePlaylistTracks}
         onTracksLoaded={handleTracksLoaded}
         onSelectTrack={handleSelectKaraokeTrack}
         onChangeAudioVariant={handleChangeKaraokeVariant}
         onToggleMvScreen={() => setShowKaraokeMv((v) => !v)}
         onSeek={(sec) => {
-          karaokeAudioEngine.seekTo(sec);
+          const clampedSec = Math.max(0, sec);
+          karaokeAudioEngine.seekTo(clampedSec);
           const cur = karaokeStateRef.current;
+          const serverNow = multiplayerClient.getServerNow();
           publishKaraokeState({
             ...cur,
             isPlaying: true,
-            startedAt: Math.round(Date.now() - Math.max(0, sec) * 1000),
+            startedAt: Math.round(serverNow - clampedSec * 1000),
+            pausedPositionSec: Number(clampedSec.toFixed(2)),
+            seq: (cur.seq ?? 0) + 1,
+            lastAction: 'seek',
             djName: profile.name,
             djId: sessionIdRef.current,
-            updatedAt: Date.now(),
+            updatedAt: serverNow,
           });
         }}
         onTogglePlay={() => {
@@ -3893,14 +4077,18 @@ export default function App() {
           void stepKaraokeTrack(-1);
         }}
         onSetPlaybackMode={(mode, embedUri) => {
+          const cur = karaokeStateRef.current;
+          const serverNow = multiplayerClient.getServerNow();
           publishKaraokeState({
-            ...karaokeStateRef.current,
+            ...cur,
             playbackMode: mode,
-            embedUri: embedUri ?? karaokeStateRef.current.embedUri,
-            isPlaying: mode === 'spotify_embed' ? true : karaokeStateRef.current.isPlaying,
+            embedUri: embedUri ?? cur.embedUri,
+            isPlaying: mode === 'spotify_embed' ? true : cur.isPlaying,
+            seq: (cur.seq ?? 0) + 1,
+            lastAction: 'mode',
             djName: profile.name,
             djId: sessionIdRef.current,
-            updatedAt: Date.now(),
+            updatedAt: serverNow,
           });
         }}
         onVolumeChange={(vol) => {

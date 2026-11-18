@@ -13,6 +13,7 @@ import {
   SkipBack,
   SkipForward,
   Tv,
+  Users,
   Volume2,
   VolumeX,
   X,
@@ -39,6 +40,7 @@ interface KaraokeSpeakerModalProps {
   showMvScreen: boolean;
   localMuted: boolean;
   localVolume: number;
+  regionalListenerCount: number;
   playlistTracks: KaraokeTrackInfo[];
   onTracksLoaded: (playlistId: string, title: string, tracks: KaraokeTrackInfo[]) => void;
   onSelectTrack: (
@@ -67,6 +69,7 @@ export function KaraokeSpeakerModal({
   showMvScreen,
   localMuted,
   localVolume,
+  regionalListenerCount,
   playlistTracks,
   onTracksLoaded,
   onSelectTrack,
@@ -191,10 +194,11 @@ export function KaraokeSpeakerModal({
   );
 
   const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!karaokeState.isPlaying || displayDurationSec <= 0) return;
+    if (displayDurationSec <= 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width <= 0) return;
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    onUnlockAudio();
     onSeek(ratio * displayDurationSec);
   };
 
@@ -265,10 +269,18 @@ export function KaraokeSpeakerModal({
                 <div className="text-sm sm:text-base font-bold text-white truncate mt-0.5">
                   {karaokeState.title}
                 </div>
-                <div className="text-xs text-slate-300 truncate">
-                  {karaokeState.artist} · DJ:{' '}
-                  <span className="text-amber-300 font-semibold">
-                    {karaokeState.djName}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-300 mt-0.5">
+                  <span className="truncate">
+                    {karaokeState.artist} · DJ:{' '}
+                    <span className="text-amber-300 font-semibold">
+                      {karaokeState.djName}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-300 shrink-0">
+                    <Users className="w-3 h-3" />
+                    <span>
+                      Đồng bộ SVĐ · {Math.max(1, regionalListenerCount)} người nghe cùng đoạn
+                    </span>
                   </span>
                 </div>
               </div>
@@ -329,12 +341,14 @@ export function KaraokeSpeakerModal({
               </span>
               <div
                 onClick={handleProgressClick}
-                title="Bấm để tua đến đoạn bất kỳ trong bài"
+                title="Bấm để tua đến đoạn bất kỳ (đồng bộ tức thì cho mọi người trong SVĐ)"
                 className="flex-1 h-2 rounded bg-white/12 overflow-hidden cursor-pointer relative"
               >
                 <div
-                  className="h-full bg-[#1ed760] transition-all duration-200"
-                  style={{ width: `${karaokeState.isPlaying ? progressPct : 0}%` }}
+                  className={`h-full transition-all duration-200 ${
+                    karaokeState.isPlaying ? 'bg-[#1ed760]' : 'bg-amber-400'
+                  }`}
+                  style={{ width: `${progressPct}%` }}
                 />
               </div>
               <span className="tabular-nums text-[10px] text-slate-300 font-semibold shrink-0">

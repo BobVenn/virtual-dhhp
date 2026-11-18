@@ -536,6 +536,14 @@ export interface SpotifyPlaylistPreset {
   spotifyUrl: string;
 }
 
+export type KaraokeSyncAction =
+  | 'track'
+  | 'play'
+  | 'pause'
+  | 'seek'
+  | 'variant'
+  | 'mode';
+
 export interface StadiumKaraokeState {
   playlistId: string;
   playlistTitle: string;
@@ -551,9 +559,13 @@ export interface StadiumKaraokeState {
   coverUrl?: string;
   isPlaying: boolean;
   startedAt: number;
+  pausedPositionSec?: number;
+  seq?: number;
+  lastAction?: KaraokeSyncAction;
   djName: string;
   djId: string;
   updatedAt: number;
   playbackMode: 'speaker' | 'spotify_embed';
   embedUri: string;
 }
+

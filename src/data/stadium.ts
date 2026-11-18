@@ -26,6 +26,22 @@ export const KARAOKE_SPEAKER_POS: [number, number, number] = [
   STADIUM_CENTER_Z + 14.65 + KARAOKE_SPEAKER_LOCAL_D,
 ];
 export const KARAOKE_SPEAKER_ROT_Y = Math.PI;
+export const STADIUM_KARAOKE_REGION_HALF_X = 24.8;
+export const STADIUM_KARAOKE_REGION_HALF_Z = 21.0;
+
+export function isPositionInStadiumKaraokeRegion(x: number, z: number): boolean {
+  return (
+    Math.abs(x - STADIUM_CENTER_X) <= STADIUM_KARAOKE_REGION_HALF_X &&
+    Math.abs(z - STADIUM_CENTER_Z) <= STADIUM_KARAOKE_REGION_HALF_Z
+  );
+}
+
+export function getKaraokeSpeakerDistance(x: number, y: number, z: number): number {
+  const dx = x - KARAOKE_SPEAKER_POS[0];
+  const dy = (y - KARAOKE_SPEAKER_POS[1]) * 0.6;
+  const dz = z - KARAOKE_SPEAKER_POS[2];
+  return Math.hypot(dx, dy, dz);
+}
 
 export interface StadiumStandSpec {
   id: 'south' | 'north';
