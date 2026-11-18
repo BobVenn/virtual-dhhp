@@ -3,6 +3,7 @@ import {
   loadSpotifyPlaylistCached,
   SPOTIFY_PRESETS,
 } from '../../server/spotifyBackend';
+import { getBuiltInSpotifyPlaylist } from '../../src/data/spotifyPresetCatalog';
 
 export default async function handler(
   req: IncomingMessage,
@@ -14,7 +15,17 @@ export default async function handler(
     ? rawId
     : SPOTIFY_PRESETS[0].id;
 
-  const loaded = await loadSpotifyPlaylistCached(playlistId);
+  let loaded = null;
+  try {
+    loaded = await loadSpotifyPlaylistCached(playlistId);
+  } catch {
+    loaded = null;
+  }
+
+  const builtIn = getBuiltInSpotifyPlaylist(playlistId);
+  const tracks =
+    loaded && loaded.tracks.length > 0 ? loaded.tracks : builtIn.tracks;
+
   res.statusCode = 200;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300');
@@ -24,10 +35,11 @@ export default async function handler(
       playlistId,
       title:
         loaded?.title ??
+        builtIn.title ??
         SPOTIFY_PRESETS.find((p) => p.id === playlistId)?.label ??
         'Top 50 Việt Nam',
-      coverUrl: loaded?.coverUrl ?? null,
-      tracks: loaded?.tracks ?? [],
+      coverUrl: loaded?.coverUrl ?? builtIn.coverUrl ?? null,
+      tracks,
       live: Boolean(loaded && loaded.tracks.length > 0),
     })
   );

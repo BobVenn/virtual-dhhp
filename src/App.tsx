@@ -101,6 +101,7 @@ import {
   fetchFullTrackYoutubeIds,
   fetchSpotifyPlaylistTracks,
   formatSecondsClock,
+  getBuiltInSpotifyPlaylist,
 } from './services/spotifyService';
 import {
   createFallbackWeatherSnapshot,
@@ -1294,20 +1295,25 @@ export default function App() {
   );
 
   const stepKaraokeTrack = useCallback(
-    async (delta: 1 | -1) => {
+    async (delta: 1 | -1, reason: 'manual' | 'auto' = 'manual') => {
       const cur = karaokeStateRef.current;
       let list = karaokeTracksCacheRef.current.get(cur.playlistId);
       if (!list || list.length === 0) {
         try {
           const loaded = await fetchSpotifyPlaylistTracks(cur.playlistId);
           list = loaded.tracks;
+        } catch {
+          list = getBuiltInSpotifyPlaylist(cur.playlistId).tracks;
+        }
+        if (!list || list.length === 0) {
+          list = getBuiltInSpotifyPlaylist(cur.playlistId).tracks;
+        }
+        if (list.length > 0) {
           karaokeTracksCacheRef.current.set(cur.playlistId, list);
           setKaraokePlaylistTracks(list);
-        } catch {
-          return;
         }
       }
-      if (list.length === 0) return;
+      if (!list || list.length === 0) return;
       const idx = list.findIndex((t) => t.trackId === cur.trackId);
       const nextIdx =
         idx < 0 ? 0 : (idx + delta + list.length) % list.length;
@@ -1319,8 +1325,20 @@ export default function App() {
         cur.audioVariant ?? 'vocal',
         false
       );
+      if (
+        reason === 'auto' &&
+        isPositionInStadiumKaraokeRegion(
+          playerPosRef.current.x,
+          playerPosRef.current.z
+        )
+      ) {
+        showNotice(
+          `⏭ Hết bài · Tự động chuyển bài: ${picked.title} - ${picked.artist}`,
+          'info'
+        );
+      }
     },
-    [activateFullKaraokeTrack]
+    [activateFullKaraokeTrack, showNotice]
   );
 
   const isLocalStadiumKaraokeLeader = useCallback(
@@ -1330,21 +1348,20 @@ export default function App() {
         localPos.x,
         localPos.z
       );
-      if (!localInStadium) return false;
+      const remoteInStadiumIds = remotePlayers
+        .filter((p) => isPositionInStadiumKaraokeRegion(p.x, p.z))
+        .map((p) => p.id);
+
+      if (!localInStadium) {
+        return remoteInStadiumIds.length === 0 && cur.djId === sessionIdRef.current;
+      }
 
       if (cur.djId === sessionIdRef.current) return true;
-      const djRemote = remotePlayers.find((p) => p.id === cur.djId);
-      const djInStadium = Boolean(
-        djRemote && isPositionInStadiumKaraokeRegion(djRemote.x, djRemote.z)
-      );
-      if (djInStadium) return false;
+      if (cur.djId && remoteInStadiumIds.includes(cur.djId)) {
+        return false;
+      }
 
-      const regionalIds = [
-        sessionIdRef.current,
-        ...remotePlayers
-          .filter((p) => isPositionInStadiumKaraokeRegion(p.x, p.z))
-          .map((p) => p.id),
-      ].sort();
+      const regionalIds = [sessionIdRef.current, ...remoteInStadiumIds].sort();
       return regionalIds[0] === sessionIdRef.current;
     },
     [remotePlayers]
@@ -1355,7 +1372,10 @@ export default function App() {
       const cur = karaokeStateRef.current;
       if (!cur.isPlaying || cur.playbackMode !== 'speaker') return;
       if (isLocalStadiumKaraokeLeader(cur)) {
-        void stepKaraokeTrack(1);
+        const key = `${cur.trackId}:${cur.startedAt}`;
+        if (staleAdvanceGuardRef.current === key) return;
+        staleAdvanceGuardRef.current = key;
+        void stepKaraokeTrack(1, 'auto');
       }
     });
     return () => {
@@ -1363,31 +1383,34 @@ export default function App() {
     };
   }, [isLocalStadiumKaraokeLeader, stepKaraokeTrack]);
 
-  // Recover seamlessly if players walk back into the stadium after a previous song already finished
+  // Auto-advance seamlessly on authoritative song end (also handles muted/backgrounded tabs or re-entry after track finished)
   useEffect(() => {
-    if (!isInWorldSession || !footballHUD.inStadium) return;
+    if (!isInWorldSession) return;
     const checkStaleSong = () => {
       const cur = karaokeStateRef.current;
       if (!cur.isPlaying || cur.playbackMode !== 'speaker' || cur.startedAt <= 0) {
         return;
       }
-      const durMs = Math.max(60_000, cur.durationMs || 200_000);
+      const snap = karaokeAudioEngine.getSnapshot();
+      const metaDurMs = Math.max(60_000, cur.durationMs || 200_000);
+      const effectiveDurMs = snap.isPlayingAudio
+        ? Math.max(metaDurMs, Math.round((snap.durationSec || 0) * 1000))
+        : metaDurMs;
       const elapsedMs = multiplayerClient.getServerNow() - cur.startedAt;
       const staleKey = `${cur.trackId}:${cur.startedAt}`;
       if (
-        elapsedMs > durMs + 4500 &&
+        elapsedMs >= effectiveDurMs + 1500 &&
         staleAdvanceGuardRef.current !== staleKey &&
         isLocalStadiumKaraokeLeader(cur)
       ) {
         staleAdvanceGuardRef.current = staleKey;
-        void stepKaraokeTrack(1);
+        void stepKaraokeTrack(1, 'auto');
       }
     };
     checkStaleSong();
-    const timerId = window.setInterval(checkStaleSong, 3000);
+    const timerId = window.setInterval(checkStaleSong, 1500);
     return () => window.clearInterval(timerId);
   }, [
-    footballHUD.inStadium,
     isInWorldSession,
     isLocalStadiumKaraokeLeader,
     stepKaraokeTrack,

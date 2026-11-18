@@ -1,3 +1,5 @@
+import { getBuiltInSpotifyPlaylist } from '../src/data/spotifyPresetCatalog';
+
 export interface ServerSpotifyTrack {
   trackId: string;
   uri: string;
@@ -285,9 +287,20 @@ export async function loadSpotifyPlaylistCached(
   }
 
   const entity = await fetchSpotifyEmbedEntity('playlist', playlistId);
-  if (!entity) return cached ?? null;
-
-  const rawTracks = Array.isArray(entity.trackList) ? entity.trackList : [];
+  const rawTracks =
+    entity && Array.isArray(entity.trackList) ? entity.trackList : [];
+  if (!entity || rawTracks.length === 0) {
+    if (cached && cached.tracks.length > 0) return cached;
+    const builtIn = getBuiltInSpotifyPlaylist(playlistId);
+    const fallbackResult: CachedSpotifyPlaylist = {
+      playlistId: builtIn.playlistId,
+      title: builtIn.title,
+      coverUrl: builtIn.coverUrl ?? undefined,
+      tracks: builtIn.tracks,
+      fetchedAt: Date.now() - SPOTIFY_PLAYLIST_CACHE_TTL_MS + 60_000,
+    };
+    return fallbackResult;
+  }
   const visualImages = (
     entity.visualIdentity as { image?: Array<{ url?: string }> } | undefined
   )?.image;

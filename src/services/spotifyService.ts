@@ -1,8 +1,11 @@
+import { getBuiltInSpotifyPlaylist } from '../data/spotifyPresetCatalog';
 import {
   KaraokeTrackInfo,
   SpotifyPlaylistPreset,
   StadiumKaraokeState,
 } from '../types/campus';
+
+export { getBuiltInSpotifyPlaylist };
 
 export const SPOTIFY_PLAYLIST_PRESETS: SpotifyPlaylistPreset[] = [
   {
@@ -87,22 +90,57 @@ const clientFullTrackCache = new Map<
 export async function fetchSpotifyPlaylistTracks(
   playlistId: string
 ): Promise<SpotifyPlaylistFetchResult> {
-  const res = await fetch(
-    `/api/spotify/playlists?playlistId=${encodeURIComponent(playlistId)}`
-  );
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
-  }
-  const data = (await res.json()) as SpotifyPlaylistFetchResult;
-  for (const t of data.tracks) {
-    if (t.youtubeIds && t.youtubeIds.length > 0) {
-      clientFullTrackCache.set(`${t.trackId}:vocal`, {
-        youtubeIds: t.youtubeIds,
-        durationSec: Math.round(t.durationMs / 1000),
-      });
+  const seedBuiltIn = (): SpotifyPlaylistFetchResult => {
+    const builtIn = getBuiltInSpotifyPlaylist(playlistId);
+    for (const t of builtIn.tracks) {
+      if (t.youtubeIds && t.youtubeIds.length > 0) {
+        clientFullTrackCache.set(`${t.trackId}:vocal`, {
+          youtubeIds: t.youtubeIds,
+          durationSec: Math.round(t.durationMs / 1000),
+        });
+      }
     }
+    return {
+      presets: SPOTIFY_PLAYLIST_PRESETS,
+      playlistId: builtIn.playlistId,
+      title: builtIn.title,
+      coverUrl: builtIn.coverUrl,
+      tracks: builtIn.tracks,
+      live: false,
+    };
+  };
+
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 4500);
+    const res = await fetch(
+      `/api/spotify/playlists?playlistId=${encodeURIComponent(playlistId)}`,
+      { signal: controller.signal }
+    ).finally(() => window.clearTimeout(timer));
+
+    if (!res.ok) {
+      return seedBuiltIn();
+    }
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return seedBuiltIn();
+    }
+    const data = (await res.json()) as SpotifyPlaylistFetchResult;
+    if (!Array.isArray(data.tracks) || data.tracks.length === 0) {
+      return seedBuiltIn();
+    }
+    for (const t of data.tracks) {
+      if (t.youtubeIds && t.youtubeIds.length > 0) {
+        clientFullTrackCache.set(`${t.trackId}:vocal`, {
+          youtubeIds: t.youtubeIds,
+          durationSec: Math.round(t.durationMs / 1000),
+        });
+      }
+    }
+    return data;
+  } catch {
+    return seedBuiltIn();
   }
-  return data;
 }
 
 async function fallbackPipedSearch(params: {

@@ -313,6 +313,21 @@ class StadiumKaraokeAudioEngine {
           }
         }
 
+        // Safety completion check if YouTube stops on the final frame without firing ENDED
+        if (
+          this.ytState === 1 &&
+          this.ytDurationSec > 35 &&
+          this.ytCurrentSec >= this.ytDurationSec - 0.55
+        ) {
+          const endedKey = `${this.activeTrackKey}:${this.activeVideoId}`;
+          if (this.endedHandledForKey !== endedKey) {
+            this.endedHandledForKey = endedKey;
+            this.emitSnapshot(true);
+            this.onEndedCallback?.();
+            return;
+          }
+        }
+
         if (this.ytState === 1 || this.ytState === 3) {
           this.emitSnapshot(false);
         }
@@ -486,7 +501,7 @@ class StadiumKaraokeAudioEngine {
       if (
         this.shouldPlay &&
         this.endedHandledForKey !== endedKey &&
-        this.ytCurrentSec >= 20
+        (this.ytCurrentSec >= 5 || this.computeExpectedLiveSeconds() >= 10)
       ) {
         this.endedHandledForKey = endedKey;
         this.emitSnapshot(true);

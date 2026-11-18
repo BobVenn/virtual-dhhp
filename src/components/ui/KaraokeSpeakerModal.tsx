@@ -23,6 +23,7 @@ import {
   fetchSpotifyPlaylistTracks,
   formatSecondsClock,
   formatTrackDuration,
+  getBuiltInSpotifyPlaylist,
   resolveSpotifyLink,
   SPOTIFY_PLAYLIST_PRESETS,
 } from '../../services/spotifyService';
@@ -104,8 +105,17 @@ export function KaraokeSpeakerModal({
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    setLoadingList(true);
     setLoadError(null);
+
+    // Show the built-in 50-song Spotify chart immediately (zero empty state even offline/cloud-blocked)
+    const builtIn = getBuiltInSpotifyPlaylist(selectedPlaylistId);
+    if (builtIn.tracks.length > 0) {
+      setActivePlaylistTitle(builtIn.title);
+      onTracksLoaded(selectedPlaylistId, builtIn.title, builtIn.tracks);
+      setLoadingList(false);
+    } else {
+      setLoadingList(true);
+    }
 
     fetchSpotifyPlaylistTracks(selectedPlaylistId)
       .then((res) => {
@@ -113,14 +123,10 @@ export function KaraokeSpeakerModal({
         setActivePlaylistTitle(res.title);
         if (res.tracks.length > 0) {
           onTracksLoaded(res.playlistId, res.title, res.tracks);
-        } else {
-          setLoadError('Playlist hiện chưa trả về danh sách bài hát.');
         }
       })
       .catch(() => {
-        if (!cancelled) {
-          setLoadError('Không kết nối được bảng xếp hạng Spotify lúc này.');
-        }
+        // Built-in playlist is already populated above
       })
       .finally(() => {
         if (!cancelled) setLoadingList(false);
