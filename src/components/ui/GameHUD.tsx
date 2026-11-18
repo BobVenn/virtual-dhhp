@@ -199,6 +199,8 @@ interface GameHUDProps {
   voiceMicEnabled: boolean;
   voiceIsMuted: boolean;
   voiceIsDeafened: boolean;
+  voicePushToTalkMode: boolean;
+  voicePttHolding: boolean;
   voiceLocalSpeaking: boolean;
   voicePeers: VoicePeerInfo[];
   voiceMutedPeerIds: Set<string>;
@@ -209,6 +211,8 @@ interface GameHUDProps {
   onLeaveVoice: () => void;
   onToggleVoiceMic: () => void;
   onToggleVoiceDeafen: () => void;
+  onSetVoicePushToTalkMode: (ptt: boolean) => void;
+  onSetVoicePushToTalkPressed: (pressed: boolean) => void;
   onToggleMuteVoicePeer: (peerId: string) => void;
 }
 
@@ -310,6 +314,8 @@ export function GameHUD({
   voiceMicEnabled,
   voiceIsMuted,
   voiceIsDeafened,
+  voicePushToTalkMode,
+  voicePttHolding,
   voiceLocalSpeaking,
   voicePeers,
   voiceMutedPeerIds,
@@ -320,6 +326,8 @@ export function GameHUD({
   onLeaveVoice,
   onToggleVoiceMic,
   onToggleVoiceDeafen,
+  onSetVoicePushToTalkMode,
+  onSetVoicePushToTalkPressed,
   onToggleMuteVoicePeer,
 }: GameHUDProps) {
   const [statusCompact, setStatusCompact] = useState(
@@ -1196,53 +1204,91 @@ export function GameHUD({
               </span>
             </div>
 
+            {voiceAudioUnlockNeeded && voiceStatus === 'connected' && (
+              <button
+                type="button"
+                onClick={onUnlockVoiceAudio}
+                title="Trình duyệt đang tạm khóa loa — Bấm để nghe tiếng bạn bè"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-bold shadow-lg cursor-pointer animate-pulse whitespace-nowrap shrink-0"
+              >
+                <Volume2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Bật loa</span>
+              </button>
+            )}
+
             {/* Player-to-Player WebRTC Voice Chat */}
             <div className="inline-flex items-center rounded-xl overflow-hidden border border-white/15 shadow-lg shrink-0">
               {voiceStatus === 'connected' ? (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!voiceMicEnabled) {
-                        onJoinVoice(true);
-                      } else {
-                        onToggleVoiceMic();
+                  {voiceMicEnabled && voicePushToTalkMode ? (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        onSetVoicePushToTalkPressed(true);
+                      }}
+                      onPointerUp={() => onSetVoicePushToTalkPressed(false)}
+                      onPointerLeave={() => onSetVoicePushToTalkPressed(false)}
+                      onPointerCancel={() => onSetVoicePushToTalkPressed(false)}
+                      title="Nhấn giữ nút này (hoặc giữ phím V) để nói"
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap touch-none select-none ${
+                        voicePttHolding
+                          ? 'bg-emerald-500 text-slate-950 animate-pulse'
+                          : 'bg-sky-700 hover:bg-sky-600 text-white'
+                      }`}
+                    >
+                      {voicePttHolding ? (
+                        <Mic className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <MicOff className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>{voicePttHolding ? 'Đang nói' : 'Giữ nói'}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!voiceMicEnabled) {
+                          onJoinVoice(true);
+                        } else {
+                          onToggleVoiceMic();
+                        }
+                      }}
+                      title={
+                        !voiceMicEnabled
+                          ? 'Đang ở chế độ Chỉ nghe — Bấm để bật Mic nói chuyện'
+                          : voiceIsMuted
+                          ? 'Mic đang tắt — Bấm để bật Mic'
+                          : 'Mic đang bật — Bấm để tắt tiếng Mic'
                       }
-                    }}
-                    title={
-                      !voiceMicEnabled
-                        ? 'Đang ở chế độ Chỉ nghe — Bấm để bật Mic nói chuyện'
-                        : voiceIsMuted
-                        ? 'Mic đang tắt — Bấm để bật Mic'
-                        : 'Mic đang bật — Bấm để tắt tiếng Mic'
-                    }
-                    className={`inline-flex items-center gap-1.5 px-2 py-1.5 sm:px-2.5 sm:py-2 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                      !voiceMicEnabled
-                        ? 'bg-sky-700 hover:bg-sky-600 text-white'
-                        : voiceIsMuted
-                        ? 'bg-amber-900/95 hover:bg-amber-800 text-amber-100'
-                        : voiceLocalSpeaking
-                        ? 'bg-emerald-500 text-slate-950 animate-pulse'
-                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                    }`}
-                  >
-                    {!voiceMicEnabled ? (
-                      <Headphones className="w-3.5 h-3.5 shrink-0" />
-                    ) : voiceIsMuted ? (
-                      <MicOff className="w-3.5 h-3.5 shrink-0" />
-                    ) : (
-                      <Mic className="w-3.5 h-3.5 shrink-0" />
-                    )}
-                    <span className="hidden sm:inline">
-                      {!voiceMicEnabled
-                        ? 'Chỉ nghe'
-                        : voiceIsMuted
-                        ? 'Mic tắt'
-                        : voiceLocalSpeaking
-                        ? 'Đang nói'
-                        : 'Mic bật'}
-                    </span>
-                  </button>
+                      className={`inline-flex items-center gap-1.5 px-2 py-1.5 sm:px-2.5 sm:py-2 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        !voiceMicEnabled
+                          ? 'bg-sky-700 hover:bg-sky-600 text-white'
+                          : voiceIsMuted
+                          ? 'bg-amber-900/95 hover:bg-amber-800 text-amber-100'
+                          : voiceLocalSpeaking
+                          ? 'bg-emerald-500 text-slate-950 animate-pulse'
+                          : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                      }`}
+                    >
+                      {!voiceMicEnabled ? (
+                        <Headphones className="w-3.5 h-3.5 shrink-0" />
+                      ) : voiceIsMuted ? (
+                        <MicOff className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <Mic className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span className="hidden sm:inline">
+                        {!voiceMicEnabled
+                          ? 'Chỉ nghe'
+                          : voiceIsMuted
+                          ? 'Mic tắt'
+                          : voiceLocalSpeaking
+                          ? 'Đang nói'
+                          : 'Mic bật'}
+                      </span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -1514,8 +1560,39 @@ export function GameHUD({
                 </button>
               )}
 
+              {/* Mic Mode: Open Mic vs Push-to-Talk (reduces echo/feedback when 2 devices are in same room) */}
+              <div className="space-y-1">
+                <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                  Chế độ Mic
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onSetVoicePushToTalkMode(false)}
+                    className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
+                      !voicePushToTalkMode
+                        ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                        : 'bg-white/8 text-slate-300 border-white/10 hover:bg-white/15'
+                    }`}
+                  >
+                    Mở Mic tự do
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSetVoicePushToTalkMode(true)}
+                    className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
+                      voicePushToTalkMode
+                        ? 'bg-sky-500 text-slate-950 border-sky-300'
+                        : 'bg-white/8 text-slate-300 border-white/10 hover:bg-white/15'
+                    }`}
+                  >
+                    Nhấn giữ nói (V)
+                  </button>
+                </div>
+              </div>
+
               {/* Proximity-Only Range Badge */}
-              <div className="rounded-xl bg-emerald-950/45 border border-emerald-400/25 px-2.5 py-2 space-y-0.5">
+              <div className="rounded-xl bg-emerald-950/45 border border-emerald-400/25 px-2.5 py-2 space-y-1">
                 <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-emerald-200">
                   <span>Phạm vi thoại: Chỉ khi tới gần</span>
                   <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] tabular-nums">
@@ -1523,7 +1600,11 @@ export function GameHUD({
                   </span>
                 </div>
                 <p className="text-[10px] text-slate-300 leading-snug">
-                  Chỉ khi bạn và người khác đi lại gần nhau (trong bán kính {VOICE_PROXIMITY_MAX_M}m) mới nghe thấy tiếng nói; càng gần nghe càng rõ.
+                  Chỉ khi đi lại gần nhau (≤ {VOICE_PROXIMITY_MAX_M}m) mới nghe thấy tiếng nói; càng gần nghe càng rõ.
+                </p>
+                <p className="text-[10px] text-amber-200/90 leading-snug">
+                  Mẹo: Nếu test 2 máy cạnh nhau trong cùng phòng, hãy đeo tai nghe hoặc bật{' '}
+                  <span className="font-semibold">Nhấn giữ nói</span> để tránh tiếng rè vòng lặp loa–mic.
                 </p>
               </div>
 

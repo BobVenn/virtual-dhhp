@@ -3849,6 +3849,8 @@ export default function App() {
           voiceMicEnabled={playerVoice.micEnabled}
           voiceIsMuted={playerVoice.isMuted}
           voiceIsDeafened={playerVoice.isDeafened}
+          voicePushToTalkMode={playerVoice.pushToTalkMode}
+          voicePttHolding={playerVoice.pttHolding}
           voiceLocalSpeaking={playerVoice.localSpeaking}
           voicePeers={playerVoice.peers}
           voiceMutedPeerIds={playerVoice.mutedPeerIds}
@@ -3873,6 +3875,13 @@ export default function App() {
           onToggleVoiceDeafen={() => {
             playUiClick(settings.soundEnabled);
             playerVoice.toggleDeafen();
+          }}
+          onSetVoicePushToTalkMode={(ptt) => {
+            playUiClick(settings.soundEnabled);
+            playerVoice.setPushToTalkMode(ptt);
+          }}
+          onSetVoicePushToTalkPressed={(pressed) => {
+            playerVoice.setPushToTalkPressed(pressed);
           }}
           onToggleMuteVoicePeer={(peerId) => {
             playUiClick(settings.soundEnabled);
