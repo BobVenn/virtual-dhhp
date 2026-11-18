@@ -1226,20 +1226,25 @@ export function StudentCharacter({
       for (let i = 0; i < CAMPUS_INTERACTABLES.length; i++) {
         const item = CAMPUS_INTERACTABLES[i];
         const dy = Math.abs(py - item.y);
-        if (dy > 1.7) continue;
+        const isKaraoke = item.kind === 'karaoke_speaker';
+        if (dy > (isKaraoke ? 1.25 : 1.7)) continue;
+        const limitXZ = isKaraoke ? 4.4 : 2.8;
         const dx = item.x - px;
-        if (dx > 2.8 || dx < -2.8) continue;
+        if (dx > limitXZ || dx < -limitXZ) continue;
         const dz = item.z - pz;
-        if (dz > 2.8 || dz < -2.8) continue;
-        if (item.buildingId?.startsWith('svd-') && dy > 0.72) continue;
+        if (dz > limitXZ || dz < -limitXZ) continue;
+        if (item.buildingId?.startsWith('svd-') && !isKaraoke && dy > 0.72) continue;
         const dist = Math.hypot(dx, dz);
-        const maxDist =
-          item.kind === 'fitness_equipment' || item.kind === 'librarian' ? 2.65 : 2.35;
+        const maxDist = isKaraoke
+          ? 4.1
+          : item.kind === 'fitness_equipment' || item.kind === 'librarian'
+          ? 2.65
+          : 2.35;
         if (dist > maxDist) continue;
 
         const inv = dist > 0.001 ? 1 / dist : 0;
         const dot = (dx * lookX + dz * lookZ) * inv;
-        const score = dist + dy * 1.6 - dot * 0.45;
+        const score = dist + dy * 1.6 - dot * 0.45 - (isKaraoke ? 0.55 : 0);
         const isOccupied =
           (item.kind === 'seat' || item.kind === 'fitness_equipment') &&
           occupiedSeatIds.has(item.id);

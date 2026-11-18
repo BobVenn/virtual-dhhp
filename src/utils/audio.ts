@@ -674,6 +674,8 @@ function runAmbientMusicalTick() {
   }
 }
 
+let ambientDuckFactor = 1;
+
 function syncAmbientEngine() {
   const shouldPlay =
     ambientState.enabled &&
@@ -730,11 +732,21 @@ function syncAmbientEngine() {
   nodes.musicBusFilter.frequency.setTargetAtTime(targetMusicCutoff, now, 0.45);
 
   nodes.masterGain.gain.cancelScheduledValues(now);
-  nodes.masterGain.gain.setTargetAtTime(0.95, now, 0.35);
+  nodes.masterGain.gain.setTargetAtTime(0.95 * ambientDuckFactor, now, 0.35);
 
   if (ambientTimerId === null && typeof window !== 'undefined') {
     runAmbientMusicalTick();
     ambientTimerId = window.setInterval(runAmbientMusicalTick, 2200);
+  }
+}
+
+export function setAmbientDucking(duckFactor: number): void {
+  const clamped = Math.max(0.05, Math.min(1, duckFactor));
+  if (Math.abs(clamped - ambientDuckFactor) < 0.02) return;
+  ambientDuckFactor = clamped;
+  if (audioCtx && ambientNodes && ambientState.enabled && ambientState.active) {
+    const now = audioCtx.currentTime;
+    ambientNodes.masterGain.gain.setTargetAtTime(0.95 * ambientDuckFactor, now, 0.25);
   }
 }
 

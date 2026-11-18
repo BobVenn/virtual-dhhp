@@ -20,7 +20,8 @@ export type InteractableKind =
   | 'chalkboard'
   | 'fitness_equipment'
   | 'track_start'
-  | 'office_service';
+  | 'office_service'
+  | 'karaoke_speaker';
 
 export type ExerciseEquipmentType =
   | 'air_walker'
@@ -514,4 +515,41 @@ export interface FootballHUDState {
   scoreBlue: number;
   lastTouchName: string;
   goalBanner: FootballGoalEvent | null;
+}
+
+export interface KaraokeTrackInfo {
+  trackId: string;
+  uri: string;
+  title: string;
+  artist: string;
+  durationMs: number;
+  previewUrl: string | null;
+  spotifyUrl: string;
+  coverUrl?: string;
+}
+
+export interface SpotifyPlaylistPreset {
+  id: string;
+  label: string;
+  subtitle: string;
+  spotifyUrl: string;
+}
+
+export interface StadiumKaraokeState {
+  playlistId: string;
+  playlistTitle: string;
+  trackId: string;
+  uri: string;
+  title: string;
+  artist: string;
+  previewUrl: string | null;
+  spotifyUrl: string;
+  coverUrl?: string;
+  isPlaying: boolean;
+  startedAt: number;
+  djName: string;
+  djId: string;
+  updatedAt: number;
+  playbackMode: 'speaker' | 'spotify_embed';
+  embedUri: string;
 }

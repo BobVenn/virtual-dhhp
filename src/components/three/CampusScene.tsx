@@ -20,6 +20,7 @@ import {
   QualityPreset,
   RemotePlayerState,
   ResolvedCampusWeather,
+  StadiumKaraokeState,
   TouchInputState,
   VehicleType,
   WorldInteractable,
@@ -38,6 +39,7 @@ import { DailyRetentionProps } from './DailyRetentionProps';
 import { GuestbookHotspots } from './GuestbookHotspots';
 import { RemotePlayers } from './RemotePlayers';
 import { StadiumFootball } from './StadiumFootball';
+import { StadiumKaraokeSpeaker } from './StadiumKaraokeSpeaker';
 import { StadiumTrackChallenge } from './StadiumTrackChallenge';
 import { StudentCharacter } from './StudentCharacter';
 import { ThirdPersonCamera } from './ThirdPersonCamera';
@@ -106,6 +108,7 @@ interface CampusSceneProps {
   onNearbyCheckinSpotChange?: (spotId: string | null) => void;
   weather: ResolvedCampusWeather;
   insideBuilding: boolean;
+  karaokeState: StadiumKaraokeState;
 }
 
 function isWebGLApiAvailable(): boolean {
@@ -445,6 +448,7 @@ export function CampusScene({
   onNearbyCheckinSpotChange,
   weather,
   insideBuilding,
+  karaokeState,
 }: CampusSceneProps) {
   const isSprintingRef = useMemo(() => ({ current: false }), []);
   const moveIntentRef = useRef({ moving: false, isBackwardOnly: false });
@@ -772,6 +776,11 @@ export function CampusScene({
             active={trackRaceActive}
             checkpointIdx={trackCheckpointIdx}
             onReachCheckpoint={onReachTrackCheckpoint ?? (() => {})}
+          />
+          <StadiumKaraokeSpeaker
+            quality={effectiveQuality}
+            karaokeState={karaokeState}
+            nearbyInteractableId={nearbyInteractableId ?? null}
           />
           <RemotePlayers
             players={remotePlayers}

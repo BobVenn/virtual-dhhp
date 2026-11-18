@@ -16,6 +16,15 @@ export const STAND_TUNNEL_CEILING_Y = 2.9;
 export const STAND_STAIR_AISLES = [-11.0, -2.75, 2.75, 11.0] as const;
 export const STAND_STAIR_HALF_W = 0.75; // 1.50m wide walkable stairways
 
+export const KARAOKE_SPEAKER_ID = 'svd-south-karaoke';
+export const KARAOKE_SPEAKER_LOCAL_D = 1.48;
+export const KARAOKE_SPEAKER_POS: [number, number, number] = [
+  STADIUM_CENTER_X,
+  STAND_TUNNEL_CEILING_Y,
+  STADIUM_CENTER_Z + 14.65 + KARAOKE_SPEAKER_LOCAL_D,
+];
+export const KARAOKE_SPEAKER_ROT_Y = 0.24;
+
 export interface StadiumStandSpec {
   id: 'south' | 'north';
   label: string;
@@ -168,6 +177,20 @@ export function buildStadiumSeatInteractables(): WorldInteractable[] {
     });
   }
   return items;
+}
+
+export function buildStadiumKaraokeInteractable(): WorldInteractable {
+  return {
+    id: KARAOKE_SPEAKER_ID,
+    kind: 'karaoke_speaker',
+    title: 'Loa Karaoke ĐHHP · Khán đài Nam',
+    promptLabel: 'Mở Loa Karaoke (Spotify Hot)',
+    buildingId: 'svd-south',
+    floorIdx: 3,
+    x: KARAOKE_SPEAKER_POS[0],
+    y: KARAOKE_SPEAKER_POS[1],
+    z: KARAOKE_SPEAKER_POS[2],
+  };
 }
 
 const STAND_EMPTY_LOCATION: InteriorLocationState = {
@@ -395,6 +418,22 @@ export function getStadiumWorldColliders(): CampusCollider[] {
         maxY: stand.roofY,
       });
     }
+
+    if (stand.id === 'south') {
+      const spkZ = toWorldZBox(
+        KARAOKE_SPEAKER_LOCAL_D - 0.38,
+        KARAOKE_SPEAKER_LOCAL_D + 0.38
+      );
+      cols.push({
+        id: 'svd-w-south-karaoke-speaker',
+        type: 'box',
+        minX: STADIUM_CENTER_X - 0.48,
+        maxX: STADIUM_CENTER_X + 0.48,
+        ...spkZ,
+        minY: STAND_TUNNEL_CEILING_Y - 0.02,
+        maxY: STAND_TUNNEL_CEILING_Y + 1.55,
+      });
+    }
   }
 
   cachedStadiumWorldColliders = cols;
@@ -595,6 +634,19 @@ export function resolveStadiumGrandstandMovement(
         maxZ: STAND_TOTAL_DEPTH,
         minY: tier5Y,
         maxY: stand.roofY,
+      });
+    }
+
+    if (stand.id === 'south') {
+      colliders.push({
+        id: 'south-karaoke-speaker',
+        type: 'box',
+        minX: -0.48,
+        maxX: 0.48,
+        minZ: KARAOKE_SPEAKER_LOCAL_D - 0.38,
+        maxZ: KARAOKE_SPEAKER_LOCAL_D + 0.38,
+        minY: STAND_TUNNEL_CEILING_Y - 0.02,
+        maxY: STAND_TUNNEL_CEILING_Y + 1.55,
       });
     }
 

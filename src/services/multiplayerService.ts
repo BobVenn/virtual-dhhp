@@ -44,6 +44,7 @@ import {
   MultiplayerStatus,
   OutfitType,
   RemotePlayerState,
+  StadiumKaraokeState,
   VehicleType,
 } from '../types/campus';
 
@@ -908,6 +909,127 @@ export class CampusMultiplayerClient {
     if (state.lastGoal) cleanPayload.lastGoal = state.lastGoal;
 
     this.dbMod.set(ballRef, cleanPayload).catch(() => {});
+  }
+
+  public subscribeStadiumKaraoke(
+    onUpdate: (state: StadiumKaraokeState | null) => void
+  ): () => void {
+    const loadLocal = (): StadiumKaraokeState | null => {
+      try {
+        const raw = localStorage.getItem('dhhp-stadium-karaoke-v1');
+        return raw ? (JSON.parse(raw) as StadiumKaraokeState) : null;
+      } catch {
+        return null;
+      }
+    };
+
+    if (this.currentStatus !== 'online' || !this.dbMod || !this.db) {
+      onUpdate(loadLocal());
+      return () => {};
+    }
+
+    const karaokeRef = this.dbMod.ref(this.db, 'minigames/stadiumKaraoke');
+    return this.dbMod.onValue(
+      karaokeRef,
+      (snap) => {
+        const raw = snap.val() as Record<string, unknown> | null;
+        if (!raw || typeof raw !== 'object' || typeof raw.trackId !== 'string') {
+          onUpdate(null);
+          return;
+        }
+        onUpdate({
+          playlistId:
+            typeof raw.playlistId === 'string' && raw.playlistId
+              ? raw.playlistId
+              : '37i9dQZEVXbLdGSmz6xilI',
+          playlistTitle:
+            typeof raw.playlistTitle === 'string' && raw.playlistTitle
+              ? raw.playlistTitle.slice(0, 80)
+              : 'Top 50 Việt Nam',
+          trackId: raw.trackId.slice(0, 40),
+          uri:
+            typeof raw.uri === 'string'
+              ? raw.uri.slice(0, 80)
+              : `spotify:track:${raw.trackId}`,
+          title:
+            typeof raw.title === 'string' && raw.title.trim()
+              ? raw.title.trim().slice(0, 90)
+              : 'Spotify Track',
+          artist:
+            typeof raw.artist === 'string' && raw.artist.trim()
+              ? raw.artist.trim().slice(0, 90)
+              : 'Nhiều nghệ sĩ',
+          previewUrl:
+            typeof raw.previewUrl === 'string' && raw.previewUrl.startsWith('https://')
+              ? raw.previewUrl
+              : null,
+          spotifyUrl:
+            typeof raw.spotifyUrl === 'string' && raw.spotifyUrl.startsWith('https://')
+              ? raw.spotifyUrl
+              : `https://open.spotify.com/track/${raw.trackId}`,
+          coverUrl:
+            typeof raw.coverUrl === 'string' && raw.coverUrl.startsWith('https://')
+              ? raw.coverUrl
+              : undefined,
+          isPlaying: Boolean(raw.isPlaying),
+          startedAt: Number(raw.startedAt ?? Date.now()) || Date.now(),
+          djName:
+            typeof raw.djName === 'string' && raw.djName.trim()
+              ? raw.djName.trim().slice(0, 28)
+              : 'Sinh viên ĐHHP',
+          djId: typeof raw.djId === 'string' ? raw.djId : '',
+          updatedAt: Number(raw.updatedAt ?? Date.now()) || Date.now(),
+          playbackMode:
+            raw.playbackMode === 'spotify_embed' ? 'spotify_embed' : 'speaker',
+          embedUri:
+            typeof raw.embedUri === 'string' && raw.embedUri
+              ? raw.embedUri.slice(0, 80)
+              : `spotify:track:${raw.trackId}`,
+        });
+      },
+      () => {
+        onUpdate(loadLocal());
+      }
+    );
+  }
+
+  public publishStadiumKaraoke(state: StadiumKaraokeState): void {
+    try {
+      localStorage.setItem('dhhp-stadium-karaoke-v1', JSON.stringify(state));
+    } catch {
+      // Ignore storage quota errors
+    }
+
+    if (
+      this.disposed ||
+      this.currentStatus !== 'online' ||
+      !this.dbMod ||
+      !this.db
+    ) {
+      return;
+    }
+
+    const karaokeRef = this.dbMod.ref(this.db, 'minigames/stadiumKaraoke');
+    this.dbMod
+      .set(karaokeRef, {
+        playlistId: state.playlistId.slice(0, 40),
+        playlistTitle: state.playlistTitle.slice(0, 80),
+        trackId: state.trackId.slice(0, 40),
+        uri: state.uri.slice(0, 80),
+        title: state.title.slice(0, 90),
+        artist: state.artist.slice(0, 90),
+        previewUrl: state.previewUrl ?? '',
+        spotifyUrl: state.spotifyUrl.slice(0, 120),
+        coverUrl: state.coverUrl ?? '',
+        isPlaying: Boolean(state.isPlaying),
+        startedAt: state.startedAt,
+        djName: state.djName.slice(0, 28),
+        djId: state.djId.slice(0, 40),
+        updatedAt: state.updatedAt,
+        playbackMode: state.playbackMode,
+        embedUri: state.embedUri.slice(0, 80),
+      })
+      .catch(() => {});
   }
 
   public subscribeLeaderboard(

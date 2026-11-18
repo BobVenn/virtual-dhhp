@@ -30,7 +30,10 @@ import {
 import { OUTDOOR_FITNESS_INTERACTABLES } from './fitnessEquipment';
 import { BANH_DA_CUA_INTERACTABLES } from './banhDaCuaStall';
 import { TRACK_START_POS } from './campusShop';
-import { buildStadiumSeatInteractables } from './stadium';
+import {
+  buildStadiumKaraokeInteractable,
+  buildStadiumSeatInteractables,
+} from './stadium';
 
 export interface CanteenMenuItem {
   id: HeldItemType;
@@ -755,6 +758,7 @@ function buildCampusInteractables(): WorldInteractable[] {
   items.push(...OUTDOOR_FITNESS_INTERACTABLES);
   items.push(...BANH_DA_CUA_INTERACTABLES);
   items.push(...buildStadiumSeatInteractables());
+  items.push(buildStadiumKaraokeInteractable());
   items.push({
     id: 'svd-track-start',
     kind: 'track_start',

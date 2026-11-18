@@ -15,6 +15,7 @@ import {
 import { CommunityChat } from './components/ui/CommunityChat';
 import { GameHUD } from './components/ui/GameHUD';
 import { GuestbookModal } from './components/ui/GuestbookModal';
+import { KaraokeSpeakerModal } from './components/ui/KaraokeSpeakerModal';
 import { KnowledgeQuizModal } from './components/ui/KnowledgeQuizModal';
 import { LandmarkModal } from './components/ui/LandmarkModal';
 import { MobileTouchControls } from './components/ui/MobileTouchControls';
@@ -90,6 +91,11 @@ import {
 } from './data/studentProfile';
 import { multiplayerClient } from './services/multiplayerService';
 import {
+  buildSpotifyEmbedUrl,
+  DEFAULT_KARAOKE_STATE,
+  fetchSpotifyPlaylistTracks,
+} from './services/spotifyService';
+import {
   createFallbackWeatherSnapshot,
   fetchKienAnWeather,
   getKienAnLocalTime,
@@ -120,6 +126,7 @@ import {
   GenderType,
   HeldItemType,
   InteriorLocationState,
+  KaraokeTrackInfo,
   LandmarkData,
   LeaderboardEntry,
   MultiplayerStatus,
@@ -128,6 +135,7 @@ import {
   QuestStep,
   RemotePlayerState,
   SavedProgressData,
+  StadiumKaraokeState,
   StudentProfile,
   TouchInputState,
   VehicleType,
@@ -147,6 +155,10 @@ import {
   resumeAudioOnGesture,
   updateAmbientAudio,
 } from './utils/audio';
+import {
+  KaraokeAudioSnapshot,
+  karaokeAudioEngine,
+} from './utils/karaokeAudio';
 import { PILLION_DISMOUNT_SIDE_OFFSET } from './utils/bikeRideRuntime';
 import {
   isInAppWebView,
@@ -415,6 +427,21 @@ export default function App() {
   });
   const shootBallTriggerRef = useRef<(() => void) | null>(null);
   const resetMatchTriggerRef = useRef<(() => void) | null>(null);
+
+  const [karaokeModalOpen, setKaraokeModalOpen] = useState(false);
+  const [karaokeState, setKaraokeState] = useState<StadiumKaraokeState>(
+    DEFAULT_KARAOKE_STATE
+  );
+  const [karaokePlaylistTracks, setKaraokePlaylistTracks] = useState<
+    KaraokeTrackInfo[]
+  >([]);
+  const [karaokeAudioSnap, setKaraokeAudioSnap] =
+    useState<KaraokeAudioSnapshot>(() => karaokeAudioEngine.getSnapshot());
+  const [karaokeLocalMuted, setKaraokeLocalMuted] = useState(false);
+  const [karaokeLocalVolume, setKaraokeLocalVolume] = useState(0.72);
+  const karaokeTracksCacheRef = useRef<Map<string, KaraokeTrackInfo[]>>(new Map());
+  const karaokeStateRef = useRef<StadiumKaraokeState>(karaokeState);
+  karaokeStateRef.current = karaokeState;
 
   const playerPosRef = useRef(
     new THREE.Vector3(
@@ -872,6 +899,186 @@ export default function App() {
     },
     []
   );
+
+  // Subscribe & sync Stadium Karaoke Speaker across multiplayer + 3D spatial audio
+  useEffect(() => {
+    const unsubAudio = karaokeAudioEngine.subscribe(setKaraokeAudioSnap);
+    return () => {
+      unsubAudio();
+      karaokeAudioEngine.stopAndClear();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isInWorldSession) {
+      karaokeAudioEngine.stopAndClear();
+      return;
+    }
+    return multiplayerClient.subscribeStadiumKaraoke((incoming) => {
+      if (incoming) {
+        setKaraokeState(incoming);
+      }
+    });
+  }, [isInWorldSession, multiplayerStatus]);
+
+  useEffect(() => {
+    const shouldPlay =
+      isInWorldSession &&
+      karaokeState.isPlaying &&
+      karaokeState.playbackMode === 'speaker';
+    karaokeAudioEngine.syncPlayback({
+      previewUrl: karaokeState.previewUrl,
+      shouldPlay,
+    });
+  }, [
+    isInWorldSession,
+    karaokeState.isPlaying,
+    karaokeState.playbackMode,
+    karaokeState.previewUrl,
+  ]);
+
+  useEffect(() => {
+    if (!isInWorldSession) return;
+    const tick = () => {
+      const p = playerPosRef.current;
+      karaokeAudioEngine.updateSpatialPosition(
+        p.x,
+        p.y,
+        p.z,
+        settings.soundEnabled
+      );
+    };
+    tick();
+    const id = window.setInterval(tick, 140);
+    return () => window.clearInterval(id);
+  }, [isInWorldSession, settings.soundEnabled]);
+
+  const handleTracksLoaded = useCallback(
+    (playlistId: string, _title: string, tracks: KaraokeTrackInfo[]) => {
+      karaokeTracksCacheRef.current.set(playlistId, tracks);
+      setKaraokePlaylistTracks(tracks);
+    },
+    []
+  );
+
+  const publishKaraokeState = useCallback((next: StadiumKaraokeState) => {
+    karaokeStateRef.current = next;
+    setKaraokeState(next);
+    multiplayerClient.publishStadiumKaraoke(next);
+  }, []);
+
+  const handleSelectKaraokeTrack = useCallback(
+    (track: KaraokeTrackInfo, playlistId: string, playlistTitle: string) => {
+      const next: StadiumKaraokeState = {
+        playlistId,
+        playlistTitle,
+        trackId: track.trackId,
+        uri: track.uri,
+        title: track.title,
+        artist: track.artist,
+        previewUrl: track.previewUrl,
+        spotifyUrl: track.spotifyUrl,
+        coverUrl: track.coverUrl,
+        isPlaying: Boolean(track.previewUrl),
+        startedAt: Date.now(),
+        djName: profile.name,
+        djId: sessionIdRef.current,
+        updatedAt: Date.now(),
+        playbackMode: 'speaker',
+        embedUri: track.uri,
+      };
+      publishKaraokeState(next);
+      showNotice(`🎵 Đang phát trên Loa SVĐ: ${track.title} - ${track.artist}`, 'info');
+    },
+    [profile.name, publishKaraokeState, showNotice]
+  );
+
+  const stepKaraokeTrack = useCallback(
+    async (delta: 1 | -1) => {
+      const cur = karaokeStateRef.current;
+      let list = karaokeTracksCacheRef.current.get(cur.playlistId);
+      if (!list || list.length === 0) {
+        try {
+          const loaded = await fetchSpotifyPlaylistTracks(cur.playlistId);
+          list = loaded.tracks;
+          karaokeTracksCacheRef.current.set(cur.playlistId, list);
+          setKaraokePlaylistTracks(list);
+        } catch {
+          return;
+        }
+      }
+      const playable = list.filter((t) => Boolean(t.previewUrl));
+      if (playable.length === 0) return;
+      const idx = playable.findIndex((t) => t.trackId === cur.trackId);
+      const nextIdx =
+        idx < 0
+          ? 0
+          : (idx + delta + playable.length) % playable.length;
+      const picked = playable[nextIdx];
+      publishKaraokeState({
+        playlistId: cur.playlistId,
+        playlistTitle: cur.playlistTitle,
+        trackId: picked.trackId,
+        uri: picked.uri,
+        title: picked.title,
+        artist: picked.artist,
+        previewUrl: picked.previewUrl,
+        spotifyUrl: picked.spotifyUrl,
+        coverUrl: picked.coverUrl,
+        isPlaying: true,
+        startedAt: Date.now(),
+        djName: profile.name,
+        djId: sessionIdRef.current,
+        updatedAt: Date.now(),
+        playbackMode: 'speaker',
+        embedUri: picked.uri,
+      });
+    },
+    [profile.name, publishKaraokeState]
+  );
+
+  useEffect(() => {
+    karaokeAudioEngine.setOnEnded(() => {
+      const cur = karaokeStateRef.current;
+      if (!cur.isPlaying || cur.playbackMode !== 'speaker') return;
+      const djStillAround =
+        cur.djId === sessionIdRef.current ||
+        !cur.djId ||
+        !remotePlayers.some((p) => p.id === cur.djId);
+      if (djStillAround) {
+        void stepKaraokeTrack(1);
+      }
+    });
+    return () => {
+      karaokeAudioEngine.setOnEnded(null);
+    };
+  }, [remotePlayers, stepKaraokeTrack]);
+
+  const handleToggleKaraokePlay = useCallback(async () => {
+    const cur = karaokeStateRef.current;
+    if (!cur.previewUrl) {
+      try {
+        const loaded = await fetchSpotifyPlaylistTracks(cur.playlistId);
+        karaokeTracksCacheRef.current.set(cur.playlistId, loaded.tracks);
+        setKaraokePlaylistTracks(loaded.tracks);
+        const firstPlayable = loaded.tracks.find((t) => Boolean(t.previewUrl));
+        if (firstPlayable) {
+          handleSelectKaraokeTrack(firstPlayable, loaded.playlistId, loaded.title);
+          return;
+        }
+      } catch {
+        // Fallback below
+      }
+    }
+    publishKaraokeState({
+      ...cur,
+      isPlaying: !cur.isPlaying,
+      djName: profile.name,
+      djId: sessionIdRef.current,
+      updatedAt: Date.now(),
+      playbackMode: 'speaker',
+    });
+  }, [handleSelectKaraokeTrack, profile.name, publishKaraokeState]);
 
   useEffect(() => {
     return () => {
@@ -1853,7 +2060,16 @@ export default function App() {
   }, [settings.soundEnabled, showNotice]);
 
   const handleInteract = useCallback(() => {
-    if (settingsOpen || refMapOpen || profileOpen || rewardsModalTab || photoMode) return;
+    if (
+      settingsOpen ||
+      refMapOpen ||
+      profileOpen ||
+      rewardsModalTab ||
+      karaokeModalOpen ||
+      photoMode
+    ) {
+      return;
+    }
 
     if (gamePhase === 'guestbook') {
       playUiClick(settings.soundEnabled);
@@ -2124,6 +2340,11 @@ export default function App() {
           );
           return;
         }
+        if (nearbyInteractable.kind === 'karaoke_speaker') {
+          playUiClick(settings.soundEnabled);
+          setKaraokeModalOpen(true);
+          return;
+        }
         if (
           nearbyInteractable.kind === 'bookshelf' ||
           nearbyInteractable.kind === 'librarian' ||
@@ -2197,6 +2418,7 @@ export default function App() {
     nearbyNpcId,
     occupiedSeatIds,
     photoMode,
+    karaokeModalOpen,
     profileOpen,
     questStep,
     refMapOpen,
@@ -2675,6 +2897,10 @@ export default function App() {
           setPhotoMode(false);
           return;
         }
+        if (karaokeModalOpen) {
+          setKaraokeModalOpen(false);
+          return;
+        }
         if (rewardsModalTab) {
           setRewardsModalTab(null);
           return;
@@ -2733,7 +2959,16 @@ export default function App() {
           setGamePhase('playing');
         }
       } else if (e.code === 'KeyP' && !e.repeat) {
-        if (settingsOpen || refMapOpen || profileOpen || rewardsModalTab || photoMode) return;
+        if (
+          settingsOpen ||
+          refMapOpen ||
+          profileOpen ||
+          rewardsModalTab ||
+          karaokeModalOpen ||
+          photoMode
+        ) {
+          return;
+        }
         if (gamePhase === 'playing') {
           setToolboxOpen(false);
           setGamePhase('paused');
@@ -2743,7 +2978,8 @@ export default function App() {
         !settingsOpen &&
         !refMapOpen &&
         !profileOpen &&
-        !rewardsModalTab
+        !rewardsModalTab &&
+        !karaokeModalOpen
       ) {
         if (e.code === 'KeyH' && !e.repeat) {
           setToolboxOpen(false);
@@ -2777,6 +3013,7 @@ export default function App() {
     gamePhase,
     handleTogglePhotoMode,
     handleTriggerEmote,
+    karaokeModalOpen,
     photoMode,
     profileOpen,
     refMapOpen,
@@ -2793,7 +3030,8 @@ export default function App() {
       settingsOpen ||
       refMapOpen ||
       profileOpen ||
-      rewardsModalTab
+      rewardsModalTab ||
+      karaokeModalOpen
     ) {
       return;
     }
@@ -2806,14 +3044,22 @@ export default function App() {
     return () => {
       document.removeEventListener('touchmove', preventPageScroll);
     };
-  }, [gamePhase, profileOpen, refMapOpen, rewardsModalTab, settingsOpen]);
+  }, [
+    gamePhase,
+    karaokeModalOpen,
+    profileOpen,
+    refMapOpen,
+    rewardsModalTab,
+    settingsOpen,
+  ]);
 
   const isActiveGameplay =
     gamePhase === 'playing' &&
     !settingsOpen &&
     !refMapOpen &&
     !profileOpen &&
-    !rewardsModalTab;
+    !rewardsModalTab &&
+    !karaokeModalOpen;
   const dailyCompletedCount =
     (dailyQuests.eatDone ? 1 : 0) +
     (dailyQuests.studyDone ? 1 : 0) +
@@ -2947,6 +3193,7 @@ export default function App() {
         onNearbyCheckinSpotChange={setNearbyCheckinSpotId}
         weather={resolvedWeather}
         insideBuilding={interiorLocation.buildingId !== null}
+        karaokeState={karaokeState}
       />
 
       {gamePhase === 'start' && (
@@ -3146,6 +3393,24 @@ export default function App() {
               .finally(() => {
                 setWeatherRefreshing(false);
               });
+          }}
+          karaokeState={karaokeState}
+          karaokeAudioSnap={karaokeAudioSnap}
+          karaokeLocalMuted={karaokeLocalMuted}
+          onOpenKaraokeModal={() => {
+            playUiClick(settings.soundEnabled);
+            setKaraokeModalOpen(true);
+          }}
+          onToggleKaraokeMute={() => {
+            playUiClick(settings.soundEnabled);
+            setKaraokeLocalMuted((prev) => {
+              const next = !prev;
+              karaokeAudioEngine.setLocalMuted(next);
+              return next;
+            });
+          }}
+          onUnlockKaraokeAudio={() => {
+            void karaokeAudioEngine.unlockWithGesture();
           }}
         />
       )}
@@ -3406,6 +3671,92 @@ export default function App() {
           }}
         />
       )}
+
+      <KaraokeSpeakerModal
+        open={karaokeModalOpen && gamePhase === 'playing'}
+        karaokeState={karaokeState}
+        audioSnap={karaokeAudioSnap}
+        localMuted={karaokeLocalMuted}
+        localVolume={karaokeLocalVolume}
+        playlistTracks={karaokePlaylistTracks}
+        onTracksLoaded={handleTracksLoaded}
+        onSelectTrack={handleSelectKaraokeTrack}
+        onTogglePlay={() => {
+          void handleToggleKaraokePlay();
+        }}
+        onNextTrack={() => {
+          void stepKaraokeTrack(1);
+        }}
+        onPrevTrack={() => {
+          void stepKaraokeTrack(-1);
+        }}
+        onSetPlaybackMode={(mode, embedUri) => {
+          publishKaraokeState({
+            ...karaokeStateRef.current,
+            playbackMode: mode,
+            embedUri: embedUri ?? karaokeStateRef.current.embedUri,
+            isPlaying: mode === 'spotify_embed' ? true : karaokeStateRef.current.isPlaying,
+            djName: profile.name,
+            djId: sessionIdRef.current,
+            updatedAt: Date.now(),
+          });
+        }}
+        onVolumeChange={(vol) => {
+          setKaraokeLocalVolume(vol);
+          if (vol > 0 && karaokeLocalMuted) {
+            setKaraokeLocalMuted(false);
+            karaokeAudioEngine.setLocalMuted(false);
+          }
+          karaokeAudioEngine.setUserVolume(vol);
+        }}
+        onToggleLocalMute={() => {
+          setKaraokeLocalMuted((prev) => {
+            const next = !prev;
+            karaokeAudioEngine.setLocalMuted(next);
+            return next;
+          });
+        }}
+        onUnlockAudio={() => {
+          void karaokeAudioEngine.unlockWithGesture();
+        }}
+        onClose={() => {
+          playUiClick(settings.soundEnabled);
+          setKaraokeModalOpen(false);
+        }}
+      />
+
+      {karaokeState.playbackMode === 'spotify_embed' &&
+        !karaokeModalOpen &&
+        gamePhase === 'playing' &&
+        (footballHUD.inStadium ||
+          Boolean(seatedInteractable?.buildingId?.startsWith('svd-'))) && (
+          <div className="fixed bottom-3 right-3 z-30 w-[268px] sm:w-[300px] rounded-xl bg-[#0c1218] border border-emerald-400/50 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-2.5 py-1 bg-[#121c24] text-[10px] font-bold text-emerald-300">
+              <span>Spotify Player · Khán đài Nam</span>
+              <button
+                type="button"
+                onClick={() =>
+                  publishKaraokeState({
+                    ...karaokeStateRef.current,
+                    playbackMode: 'speaker',
+                    updatedAt: Date.now(),
+                  })
+                }
+                className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-rose-500/70 text-white cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+            <iframe
+              title="Spotify Mini Dock"
+              src={buildSpotifyEmbedUrl(karaokeState.embedUri)}
+              width="100%"
+              height="80"
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              className="border-0 block"
+            />
+          </div>
+        )}
     </main>
   );
 }

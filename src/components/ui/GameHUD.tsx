@@ -28,6 +28,7 @@ import {
   List,
   Map as MapIcon,
   MessageCircle,
+  Mic2,
   Pause,
   Printer,
   RotateCcw,
@@ -71,10 +72,12 @@ import {
   QuestStep,
   RemotePlayerState,
   ResolvedCampusWeather,
+  StadiumKaraokeState,
   StudentProfile,
   WeatherMode,
   WorldInteractable,
 } from '../../types/campus';
+import type { KaraokeAudioSnapshot } from '../../utils/karaokeAudio';
 import { CampusMinimap } from './CampusMinimap';
 import type { RewardsModalTab } from './CampusRewardsModal';
 import { QuestTracker } from './QuestTracker';
@@ -172,6 +175,12 @@ interface GameHUDProps {
   weatherRefreshing?: boolean;
   onChangeWeatherMode: (mode: WeatherMode) => void;
   onRefreshWeather: () => void;
+  karaokeState: StadiumKaraokeState;
+  karaokeAudioSnap: KaraokeAudioSnapshot;
+  karaokeLocalMuted: boolean;
+  onOpenKaraokeModal: () => void;
+  onToggleKaraokeMute: () => void;
+  onUnlockKaraokeAudio: () => void;
 }
 
 export function GameHUD({
@@ -261,6 +270,12 @@ export function GameHUD({
   weatherRefreshing = false,
   onChangeWeatherMode,
   onRefreshWeather,
+  karaokeState,
+  karaokeAudioSnap,
+  karaokeLocalMuted,
+  onOpenKaraokeModal,
+  onToggleKaraokeMute,
+  onUnlockKaraokeAudio,
 }: GameHUDProps) {
   const [statusCompact, setStatusCompact] = useState(
     () => typeof window !== 'undefined' && window.innerWidth < 768
@@ -510,6 +525,9 @@ export function GameHUD({
                   )}
                   {activeInteractablePrompt.kind === 'office_service' && (
                     <Printer className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                  )}
+                  {activeInteractablePrompt.kind === 'karaoke_speaker' && (
+                    <Mic2 className="w-3.5 h-3.5 text-[#1ed760] shrink-0" />
                   )}
                   <span className="truncate">
                     {showTouchControls
@@ -801,6 +819,52 @@ export function GameHUD({
             </button>
           </div>
         )}
+        {(footballHUD.inStadium ||
+          seatedInteractable?.buildingId?.startsWith('svd-')) &&
+          !trackRaceHUD.active && (
+            <div className="pointer-events-auto fixed bottom-[106px] sm:bottom-auto sm:top-12 left-1/2 -translate-x-1/2 z-20 max-w-[92vw] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0e1720]/94 text-white border border-emerald-400/45 shadow-xl text-[11px] sm:text-xs">
+              <Mic2 className="w-3.5 h-3.5 text-[#1ed760] shrink-0" />
+              <button
+                type="button"
+                onClick={onOpenKaraokeModal}
+                className="min-w-0 max-w-[165px] sm:max-w-[230px] text-left truncate font-semibold hover:text-[#1ed760] transition-colors cursor-pointer"
+                title="Mở bảng chọn nhạc Spotify Hot"
+              >
+                {karaokeState.isPlaying
+                  ? `${karaokeState.title} · ${karaokeState.artist}`
+                  : 'Loa Karaoke Khán đài Nam · Chọn bài'}
+              </button>
+              {karaokeAudioSnap.autoplayBlocked && karaokeState.isPlaying ? (
+                <button
+                  type="button"
+                  onClick={onUnlockKaraokeAudio}
+                  className="px-2 py-0.5 rounded-md bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[10px] cursor-pointer shrink-0"
+                >
+                  Bấm nghe
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onToggleKaraokeMute}
+                  title={karaokeLocalMuted ? 'Bật nghe loa' : 'Tắt tiếng loa riêng bạn'}
+                  className="p-1 rounded-md bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer shrink-0"
+                >
+                  {karaokeLocalMuted ? (
+                    <VolumeX className="w-3.5 h-3.5 text-rose-300" />
+                  ) : (
+                    <Volume2 className="w-3.5 h-3.5 text-[#1ed760]" />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenKaraokeModal}
+                className="px-2 py-0.5 rounded-md bg-[#1ed760] hover:bg-[#3be477] text-slate-950 font-extrabold text-[10px] cursor-pointer shrink-0"
+              >
+                Spotify
+              </button>
+            </div>
+          )}
         {/* Top-Left Column */}
         <div className="flex flex-col items-start min-w-0">
           {showStatusPanel && (
