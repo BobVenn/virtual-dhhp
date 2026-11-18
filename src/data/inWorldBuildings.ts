@@ -38,7 +38,10 @@ import {
   STAND_TIERS,
   STAND_TIER_DEPTH,
   STAND_TOTAL_DEPTH,
+  STAND_TUNNEL_CEILING_Y,
   STAND_TUNNEL_HALF_W,
+  TUNNEL_ROOF_HALF_W,
+  TUNNEL_ROOF_MAX_D,
 } from './stadium';
 
 export const WORLD_FLOOR_H = 4.2;
@@ -2192,7 +2195,9 @@ function getCampusFlySupportSurfaceAt(wx: number, wz: number, prevY: number): nu
     const ld = (wz - frontW) * stand.dirZ;
     if (Math.abs(lx) <= stand.halfW && ld >= 0 && ld <= STAND_TOTAL_DEPTH) {
       let sy = 0;
-      if (isInStairAisle(lx, 0.08)) {
+      if (Math.abs(lx) <= TUNNEL_ROOF_HALF_W && ld <= TUNNEL_ROOF_MAX_D) {
+        sy = STAND_TUNNEL_CEILING_Y;
+      } else if (isInStairAisle(lx, 0.08)) {
         sy = getStairRampY(ld);
       } else if (ld >= STAND_FRONT_APRON) {
         const tier = Math.max(

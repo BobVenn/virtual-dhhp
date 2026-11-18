@@ -13,6 +13,8 @@ export const STAND_TIER_STEP_Y = 0.65; // Top tier (tier 5) = 4.30m
 export const STAND_TOP_PARAPET_Y = 5.35;
 export const STAND_TUNNEL_HALF_W = 1.85; // 3.70m wide central tunnel
 export const STAND_TUNNEL_CEILING_Y = 2.9;
+export const TUNNEL_ROOF_HALF_W = STAND_TUNNEL_HALF_W + 0.22; // 2.07m (seamlessly meets stair inner edge ±2.00m)
+export const TUNNEL_ROOF_MAX_D = STAND_FRONT_APRON + 3 * STAND_TIER_DEPTH; // 2.97m (meets Tier 3 at y = 3.00m)
 export const STAND_STAIR_AISLES = [-11.0, -2.75, 2.75, 11.0] as const;
 export const STAND_STAIR_HALF_W = 0.75; // 1.50m wide walkable stairways
 
@@ -355,7 +357,7 @@ export function getStadiumWorldColliders(): CampusCollider[] {
         maxX: STADIUM_CENTER_X - STAND_TUNNEL_HALF_W + 0.1,
         ...fullDepthZ,
         minY: 0,
-        maxY: 2.85,
+        maxY: 2.38,
       },
       {
         id: `svd-w-${stand.id}-tun-r`,
@@ -364,7 +366,7 @@ export function getStadiumWorldColliders(): CampusCollider[] {
         maxX: STADIUM_CENTER_X + STAND_TUNNEL_HALF_W + 0.18,
         ...fullDepthZ,
         minY: 0,
-        maxY: 2.85,
+        maxY: 2.38,
       }
     );
 
@@ -501,9 +503,9 @@ export function resolveStadiumGrandstandMovement(
       }
     }
 
-    // Determine whether player is down in the ground-level central tunnel or up on tiered bleachers
+    // Determine whether player is down in the ground-level central tunnel or up on tiered bleachers/terrace
     const inTunnelPrev =
-      prevY < 2.25 &&
+      prevY < 2.05 &&
       Math.abs(prevLx) <= STAND_TUNNEL_HALF_W + 0.15 &&
       prevLd >= -0.3 &&
       prevLd <= STAND_TOTAL_DEPTH + 0.3;
@@ -561,7 +563,7 @@ export function resolveStadiumGrandstandMovement(
         minY: 2.85,
         maxY: STAND_TOP_PARAPET_Y,
       },
-      // 3. Central Tunnel Side Walls (ground & lower tiers 0..2)
+      // 3. Central Tunnel Side Walls (solid for ground tunnel & lower tiers, open above 2.24m for stepping/jumping onto terrace)
       {
         id: `${stand.id}-tun-l`,
         type: 'box',
@@ -570,7 +572,7 @@ export function resolveStadiumGrandstandMovement(
         minZ: 0,
         maxZ: STAND_TOTAL_DEPTH,
         minY: 0,
-        maxY: 2.85,
+        maxY: 2.38,
       },
       {
         id: `${stand.id}-tun-r`,
@@ -580,7 +582,7 @@ export function resolveStadiumGrandstandMovement(
         minZ: 0,
         maxZ: STAND_TOTAL_DEPTH,
         minY: 0,
-        maxY: 2.85,
+        maxY: 2.38,
       },
     ];
 
@@ -716,17 +718,30 @@ export function resolveStadiumGrandstandMovement(
 
     const inFootprint = Math.abs(lx) <= stand.halfW && ld >= 0 && ld <= STAND_TOTAL_DEPTH;
     const inTunnelNow =
-      prevY < 2.25 &&
+      prevY < 2.05 &&
       Math.abs(lx) <= STAND_TUNNEL_HALF_W &&
       ld >= -0.2 &&
       ld <= STAND_TOTAL_DEPTH + 0.2;
-    const onStairsNow = isInStairAisle(lx, 0.08) && ld >= -0.35 && ld <= STAND_TOTAL_DEPTH;
+    const onTunnelRoofNow =
+      !inTunnelNow &&
+      (prevY >= 2.22 || nextY >= STAND_TUNNEL_CEILING_Y - 0.2) &&
+      Math.abs(lx) <= TUNNEL_ROOF_HALF_W &&
+      ld >= -0.06 &&
+      ld <= TUNNEL_ROOF_MAX_D + 0.04;
+    const onStairsNow =
+      !onTunnelRoofNow &&
+      isInStairAisle(lx, 0.08) &&
+      ld >= -0.35 &&
+      ld <= STAND_TOTAL_DEPTH;
 
     let surfaceY = 0;
     let currentTierIdx = 0;
 
     if (inTunnelNow) {
       surfaceY = ld >= 0 && ld <= STAND_TOTAL_DEPTH ? 0.05 : 0.02;
+    } else if (onTunnelRoofNow) {
+      surfaceY = STAND_TUNNEL_CEILING_Y;
+      currentTierIdx = 2;
     } else if (onStairsNow && (prevY >= 0.0 || ld >= -0.35)) {
       surfaceY = getStairRampY(ld);
       currentTierIdx = Math.max(
@@ -762,10 +777,18 @@ export function resolveStadiumGrandstandMovement(
     const wz = frontW + stand.dirZ * ld;
     const insideTunnelChamber =
       inTunnelNow && ld >= 0.1 && ld <= STAND_TOTAL_DEPTH - 0.1;
+    if (insideTunnelChamber) {
+      const maxTunnelFeetY = STAND_TUNNEL_CEILING_Y - 1.74;
+      if (y > maxTunnelFeetY) {
+        y = maxTunnelFeetY;
+      }
+    }
 
     let roomName: string | null = null;
     if (insideTunnelChamber) {
       roomName = `Lối đi trung tâm · ${stand.label}`;
+    } else if (onTunnelRoofNow) {
+      roomName = `${stand.label} · Thềm mái trung tâm`;
     } else if (onStairsNow && inFootprint) {
       roomName = `Cầu thang ${stand.label} (Bậc ${currentTierIdx + 1})`;
     } else if (inFootprint && surfaceY >= STAND_FIRST_TIER_Y - 0.1) {
