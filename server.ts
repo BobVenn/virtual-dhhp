@@ -1,9 +1,15 @@
 import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import {
+  GoogleGenAI,
+  type LiveServerMessage,
+  Modality,
+  ThinkingLevel,
+} from '@google/genai';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { WebSocket, WebSocketServer } from 'ws';
 import {
   loadSpotifyPlaylistCached,
   resolveFullTrackYoutubeIds,
@@ -333,6 +339,22 @@ ${posText}
 ${CAMPUS_GUIDE_KNOWLEDGE}`;
 }
 
+const VALID_LIVE_VOICES = new Set([
+  'Zephyr',
+  'Kore',
+  'Puck',
+  'Charon',
+  'Fenrir',
+]);
+
+function buildVoiceSystemInstruction(body: NpcChatRequestBody): string {
+  return `${buildSystemInstruction(body)}
+
+Quy tắc khi giao tiếp bằng giọng nói trực tiếp:
+- Trả lời tự nhiên như đang nói chuyện trực tiếp ngoài đời, súc tích (1–3 câu ngắn mỗi lượt), không dùng markdown, không đọc ký hiệu gạch đầu dòng hay dấu sao.
+- Phản hồi nhanh, thân thiện, đúng ngữ cảnh vị trí hiện tại của người chơi trong trường Đại học Hải Phòng.`;
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
@@ -538,8 +560,418 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`ĐHHP Virtual Campus server running at http://0.0.0.0:${PORT}`);
+  });
+
+  const liveWss = new WebSocketServer({ noServer: true });
+  const voiceRoomWss = new WebSocketServer({ noServer: true });
+
+  httpServer.on('upgrade', (req, socket, head) => {
+    try {
+      const host = req.headers.host || 'localhost';
+      const url = new URL(req.url || '/', `http://${host}`);
+      if (url.pathname === '/api/live-voice') {
+        liveWss.handleUpgrade(req, socket, head, (ws) => {
+          liveWss.emit('connection', ws, req);
+        });
+        return;
+      }
+      if (url.pathname === '/api/voice-room') {
+        voiceRoomWss.handleUpgrade(req, socket, head, (ws) => {
+          voiceRoomWss.emit('connection', ws, req);
+        });
+        return;
+      }
+    } catch {
+      socket.destroy();
+    }
+  });
+
+  interface VoicePeerRecord {
+    ws: WebSocket;
+    sessionId: string;
+    name: string;
+    classGroup: string;
+    muted: boolean;
+    speaking: boolean;
+    joinedAt: number;
+  }
+
+  const voicePeers = new Map<string, VoicePeerRecord>();
+
+  const sendVoiceJson = (ws: WebSocket, payload: Record<string, unknown>) => {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    try {
+      ws.send(JSON.stringify(payload));
+    } catch {
+      // Ignore send errors on closing socket
+    }
+  };
+
+  const broadcastVoiceJson = (
+    payload: Record<string, unknown>,
+    excludeSessionId?: string
+  ) => {
+    const serialized = JSON.stringify(payload);
+    voicePeers.forEach((peer, id) => {
+      if (excludeSessionId && id === excludeSessionId) return;
+      if (peer.ws.readyState !== WebSocket.OPEN) return;
+      try {
+        peer.ws.send(serialized);
+      } catch {
+        // Ignore transient write errors
+      }
+    });
+  };
+
+  const toPublicVoicePeer = (peer: VoicePeerRecord) => ({
+    sessionId: peer.sessionId,
+    name: peer.name,
+    classGroup: peer.classGroup,
+    muted: peer.muted,
+    speaking: peer.speaking,
+  });
+
+  voiceRoomWss.on('connection', (clientWs: WebSocket) => {
+    let activeSessionId: string | null = null;
+
+    const cleanupPeer = () => {
+      if (!activeSessionId) return;
+      const sid = activeSessionId;
+      activeSessionId = null;
+      const existing = voicePeers.get(sid);
+      if (existing && existing.ws === clientWs) {
+        voicePeers.delete(sid);
+        broadcastVoiceJson({ type: 'peer-left', sessionId: sid }, sid);
+      }
+    };
+
+    clientWs.on('message', (rawData) => {
+      let msg: {
+        type?: string;
+        sessionId?: string;
+        name?: string;
+        classGroup?: string;
+        muted?: boolean;
+        speaking?: boolean;
+        targetId?: string;
+        signal?: unknown;
+      };
+      try {
+        msg = JSON.parse(rawData.toString());
+      } catch {
+        return;
+      }
+
+      if (msg.type === 'join') {
+        const sid =
+          typeof msg.sessionId === 'string'
+            ? msg.sessionId.trim().slice(0, 80)
+            : '';
+        if (!sid) return;
+
+        // Idempotent replacement if same sessionId reconnects
+        const previous = voicePeers.get(sid);
+        if (previous && previous.ws !== clientWs) {
+          voicePeers.delete(sid);
+          broadcastVoiceJson({ type: 'peer-left', sessionId: sid }, sid);
+          try {
+            previous.ws.close();
+          } catch {
+            // Ignore close errors
+          }
+        }
+
+        activeSessionId = sid;
+        const cleanName =
+          typeof msg.name === 'string' && msg.name.trim()
+            ? msg.name.trim().slice(0, 40)
+            : 'Sinh viên ĐHHP';
+        const cleanClass =
+          typeof msg.classGroup === 'string' ? msg.classGroup.trim().slice(0, 24) : '';
+        const record: VoicePeerRecord = {
+          ws: clientWs,
+          sessionId: sid,
+          name: cleanName,
+          classGroup: cleanClass,
+          muted: Boolean(msg.muted),
+          speaking: false,
+          joinedAt: Date.now(),
+        };
+        voicePeers.set(sid, record);
+
+        const peerSnapshot = Array.from(voicePeers.values())
+          .filter((p) => p.sessionId !== sid)
+          .map(toPublicVoicePeer);
+
+        sendVoiceJson(clientWs, {
+          type: 'peers',
+          peers: peerSnapshot,
+        });
+        broadcastVoiceJson(
+          {
+            type: 'peer-joined',
+            peer: toPublicVoicePeer(record),
+          },
+          sid
+        );
+        return;
+      }
+
+      if (!activeSessionId) return;
+
+      if (msg.type === 'signal') {
+        const targetId =
+          typeof msg.targetId === 'string' ? msg.targetId.trim() : '';
+        if (!targetId || !msg.signal || typeof msg.signal !== 'object') return;
+        const targetPeer = voicePeers.get(targetId);
+        if (!targetPeer) return;
+        sendVoiceJson(targetPeer.ws, {
+          type: 'signal',
+          fromId: activeSessionId,
+          signal: msg.signal,
+        });
+        return;
+      }
+
+      if (msg.type === 'state') {
+        const current = voicePeers.get(activeSessionId);
+        if (!current) return;
+        const nextMuted =
+          typeof msg.muted === 'boolean' ? msg.muted : current.muted;
+        const nextSpeaking =
+          typeof msg.speaking === 'boolean' ? msg.speaking : current.speaking;
+        current.muted = nextMuted;
+        current.speaking = nextMuted ? false : nextSpeaking;
+        broadcastVoiceJson(
+          {
+            type: 'peer-state',
+            sessionId: activeSessionId,
+            muted: current.muted,
+            speaking: current.speaking,
+          },
+          activeSessionId
+        );
+        return;
+      }
+
+      if (msg.type === 'leave') {
+        cleanupPeer();
+      }
+    });
+
+    clientWs.on('close', cleanupPeer);
+    clientWs.on('error', cleanupPeer);
+  });
+
+  liveWss.on('connection', (clientWs: WebSocket) => {
+    let liveSession: Awaited<ReturnType<GoogleGenAI['live']['connect']>> | null =
+      null;
+    let isStarting = false;
+    let clientClosed = false;
+
+    const sendToClient = (payload: Record<string, unknown>) => {
+      if (clientClosed || clientWs.readyState !== WebSocket.OPEN) return;
+      try {
+        clientWs.send(JSON.stringify(payload));
+      } catch {
+        // Ignore send errors on closing socket
+      }
+    };
+
+    const closeLiveSession = () => {
+      if (liveSession) {
+        try {
+          liveSession.close();
+        } catch {
+          // Ignore close errors
+        }
+        liveSession = null;
+      }
+    };
+
+    clientWs.on('message', async (rawData) => {
+      if (clientClosed) return;
+      let msg: {
+        type?: string;
+        data?: string;
+        text?: string;
+        voiceName?: string;
+        npcName?: string;
+        npcRole?: string;
+        npcMajorYear?: string;
+        npcLocationLabel?: string;
+        playerContext?: NpcChatRequestBody['playerContext'];
+      };
+
+      try {
+        msg = JSON.parse(rawData.toString());
+      } catch {
+        return;
+      }
+
+      if (msg.type === 'start') {
+        if (isStarting || liveSession) return;
+        isStarting = true;
+
+        const ai = getGeminiClient();
+        if (!ai) {
+          sendToClient({
+            type: 'error',
+            code: 'MISSING_API_KEY',
+            message:
+              'Chưa cấu hình GEMINI_API_KEY trong Settings > Secrets để bật hội thoại giọng nói.',
+          });
+          clientWs.close();
+          return;
+        }
+
+        const voiceName =
+          typeof msg.voiceName === 'string' && VALID_LIVE_VOICES.has(msg.voiceName)
+            ? msg.voiceName
+            : 'Zephyr';
+
+        try {
+          const session = await ai.live.connect({
+            model: 'gemini-3.8-live',
+            config: {
+              responseModalities: [Modality.AUDIO],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName },
+                },
+              },
+              inputAudioTranscription: {},
+              outputAudioTranscription: {},
+              systemInstruction: buildVoiceSystemInstruction({
+                npcName: msg.npcName,
+                npcRole: msg.npcRole,
+                npcMajorYear: msg.npcMajorYear,
+                npcLocationLabel: msg.npcLocationLabel,
+                playerContext: msg.playerContext,
+              }),
+            },
+            callbacks: {
+              onmessage: (message: LiveServerMessage) => {
+                if (clientClosed) return;
+                const content = message.serverContent;
+                if (content?.inputTranscription?.text) {
+                  sendToClient({
+                    type: 'inputTranscript',
+                    text: content.inputTranscription.text,
+                  });
+                }
+                if (content?.outputTranscription?.text) {
+                  sendToClient({
+                    type: 'outputTranscript',
+                    text: content.outputTranscription.text,
+                  });
+                }
+                for (const part of content?.modelTurn?.parts ?? []) {
+                  if (part.inlineData?.data) {
+                    sendToClient({
+                      type: 'audio',
+                      data: part.inlineData.data,
+                    });
+                  }
+                }
+                if (content?.interrupted) {
+                  sendToClient({ type: 'interrupted' });
+                }
+                if (content?.turnComplete) {
+                  sendToClient({ type: 'turnComplete' });
+                }
+              },
+              onerror: (err: unknown) => {
+                const detail =
+                  err instanceof Error
+                    ? err.message
+                    : 'Lỗi phiên hội thoại Gemini Live.';
+                sendToClient({
+                  type: 'error',
+                  message: detail,
+                });
+              },
+              onclose: () => {
+                liveSession = null;
+                sendToClient({ type: 'closed' });
+              },
+            },
+          });
+
+          if (clientClosed) {
+            try {
+              session.close();
+            } catch {
+              // Ignore
+            }
+            return;
+          }
+
+          liveSession = session;
+          sendToClient({ type: 'ready' });
+        } catch (err: unknown) {
+          const errObj = err as { status?: number; message?: string } | undefined;
+          const detail = errObj?.message ?? 'Không thể kết nối Gemini Live API.';
+          const isAuthErr =
+            errObj?.status === 401 ||
+            errObj?.status === 403 ||
+            /API_KEY_INVALID|PERMISSION_DENIED/i.test(detail);
+          const isRateErr =
+            errObj?.status === 429 || /RESOURCE_EXHAUSTED/i.test(detail);
+
+          sendToClient({
+            type: 'error',
+            message: isAuthErr
+              ? 'API key Gemini chưa hợp lệ hoặc thiếu quyền. Vui lòng kiểm tra trong Settings > Secrets.'
+              : isRateErr
+              ? 'Hệ thống đang quá tải lượt gọi trực tiếp, vui lòng đợi vài giây rồi thử lại.'
+              : `Không thể khởi tạo hội thoại trực tiếp: ${detail}`,
+          });
+          clientWs.close();
+        } finally {
+          isStarting = false;
+        }
+        return;
+      }
+
+      if (msg.type === 'audio' && typeof msg.data === 'string' && liveSession) {
+        try {
+          liveSession.sendRealtimeInput({
+            audio: {
+              data: msg.data,
+              mimeType: 'audio/pcm;rate=16000',
+            },
+          });
+        } catch {
+          // Ignore transient frame drop on closing
+        }
+        return;
+      }
+
+      if (msg.type === 'text' && typeof msg.text === 'string' && liveSession) {
+        const cleanText = msg.text.trim();
+        if (!cleanText) return;
+        try {
+          liveSession.sendRealtimeInput({
+            text: cleanText,
+          });
+        } catch {
+          // Ignore send errors on closing
+        }
+      }
+    });
+
+    clientWs.on('close', () => {
+      clientClosed = true;
+      closeLiveSession();
+    });
+
+    clientWs.on('error', () => {
+      clientClosed = true;
+      closeLiveSession();
+    });
   });
 }
 

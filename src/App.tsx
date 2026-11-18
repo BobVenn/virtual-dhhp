@@ -19,6 +19,7 @@ import { GuestbookModal } from './components/ui/GuestbookModal';
 import { KaraokeSpeakerModal } from './components/ui/KaraokeSpeakerModal';
 import { KnowledgeQuizModal } from './components/ui/KnowledgeQuizModal';
 import { LandmarkModal } from './components/ui/LandmarkModal';
+import { LiveVoiceModal } from './components/ui/LiveVoiceModal';
 import { MobileTouchControls } from './components/ui/MobileTouchControls';
 import { PauseModal } from './components/ui/PauseModal';
 import { QuestCompletionModal } from './components/ui/QuestCompletionModal';
@@ -120,6 +121,7 @@ import {
   WEATHER_REFRESH_INTERVAL_MS,
 } from './services/weatherService';
 import { maskBlockedWords, validateUserText } from './utils/moderation';
+import { usePlayerVoiceChat } from './hooks/usePlayerVoiceChat';
 import {
   AccessoryType,
   BackpackType,
@@ -281,6 +283,7 @@ export default function App() {
     });
   const [inspectingId, setInspectingId] = useState<string | null>(null);
   const [chattingNpcId, setChattingNpcId] = useState<string | null>(null);
+  const [voiceGuideNpcId, setVoiceGuideNpcId] = useState<string | null>(null);
   const [nearbyInteractableId, setNearbyInteractableId] = useState<string | null>(null);
   const [seatedInteractable, setSeatedInteractable] =
     useState<WorldInteractable | null>(null);
@@ -650,6 +653,14 @@ export default function App() {
   }, []);
 
   const isInWorldSession = gamePhase !== 'start' && !isCreatingCard;
+  const playerVoice = usePlayerVoiceChat({
+    enabled: isInWorldSession,
+    sessionId: sessionIdRef.current,
+    playerName: profile.name,
+    classGroup: profile.classGroup ?? '',
+    playerPosRef,
+    remotePlayers,
+  });
   const ambientZone: AmbientZone = footballHUD.inStadium
     ? 'stadium'
     : interiorLocation.buildingId !== null
@@ -3282,6 +3293,9 @@ export default function App() {
           setChattingNpcId(null);
           setJustReceivedCard(false);
           setGamePhase('playing');
+        } else if (e.code === 'Escape' && gamePhase === 'voice_chat') {
+          setVoiceGuideNpcId(null);
+          setGamePhase('playing');
         } else if (e.code === 'Escape' && gamePhase === 'guestbook') {
           setActiveGuestbookId(null);
           setGamePhase('playing');
@@ -3341,6 +3355,11 @@ export default function App() {
         if (gamePhase === 'chatting') {
           setChattingNpcId(null);
           setJustReceivedCard(false);
+          setGamePhase('playing');
+          return;
+        }
+        if (gamePhase === 'voice_chat') {
+          setVoiceGuideNpcId(null);
           setGamePhase('playing');
           return;
         }
@@ -3596,6 +3615,7 @@ export default function App() {
         weather={resolvedWeather}
         insideBuilding={interiorLocation.buildingId !== null}
         karaokeState={karaokeState}
+        speakingPeerIds={playerVoice.speakingPeerIds}
       />
 
       {gamePhase === 'start' && (
@@ -3784,6 +3804,16 @@ export default function App() {
             playUiClick(settings.soundEnabled);
             updateSettings({ ...settings, weatherMode: mode });
           }}
+          onOpenVoiceChat={() => {
+            playUiClick(settings.soundEnabled);
+            setToolboxOpen(false);
+            const fallbackVol =
+              CAMPUS_NPCS.find((n) => n.id === nearbyNpcId) ??
+              CAMPUS_NPCS.find((n) => n.isVolunteer && !n.isGuard) ??
+              null;
+            setVoiceGuideNpcId(fallbackVol?.id ?? null);
+            setGamePhase('voice_chat');
+          }}
           onRefreshWeather={() => {
             playUiClick(settings.soundEnabled);
             setWeatherRefreshing(true);
@@ -3813,6 +3843,39 @@ export default function App() {
           }}
           onUnlockKaraokeAudio={() => {
             void karaokeAudioEngine.unlockWithGesture();
+          }}
+          voiceStatus={playerVoice.status}
+          voiceMicEnabled={playerVoice.micEnabled}
+          voiceIsMuted={playerVoice.isMuted}
+          voiceIsDeafened={playerVoice.isDeafened}
+          voiceRangeMode={playerVoice.rangeMode}
+          voiceLocalSpeaking={playerVoice.localSpeaking}
+          voicePeers={playerVoice.peers}
+          voiceMutedPeerIds={playerVoice.mutedPeerIds}
+          voiceErrorMessage={playerVoice.errorMessage}
+          onJoinVoice={(withMic) => {
+            playUiClick(settings.soundEnabled);
+            void playerVoice.joinVoice({ withMic });
+          }}
+          onLeaveVoice={() => {
+            playUiClick(settings.soundEnabled);
+            playerVoice.leaveVoice();
+          }}
+          onToggleVoiceMic={() => {
+            playUiClick(settings.soundEnabled);
+            playerVoice.toggleMic();
+          }}
+          onToggleVoiceDeafen={() => {
+            playUiClick(settings.soundEnabled);
+            playerVoice.toggleDeafen();
+          }}
+          onSetVoiceRangeMode={(mode) => {
+            playUiClick(settings.soundEnabled);
+            playerVoice.setRangeMode(mode);
+          }}
+          onToggleMuteVoicePeer={(peerId) => {
+            playUiClick(settings.soundEnabled);
+            playerVoice.toggleMutePeer(peerId);
           }}
         />
       )}
@@ -3885,10 +3948,41 @@ export default function App() {
               setChattingNpcId(fallbackVol.id);
             }
           }}
+          onOpenVoiceChat={() => {
+            playUiClick(settings.soundEnabled);
+            setVoiceGuideNpcId(chattingNpc.id);
+            setChattingNpcId(null);
+            setJustReceivedCard(false);
+            setGamePhase('voice_chat');
+          }}
           onClose={() => {
             playUiClick(settings.soundEnabled);
             setChattingNpcId(null);
             setJustReceivedCard(false);
+            setGamePhase('playing');
+          }}
+        />
+      )}
+
+      {gamePhase === 'voice_chat' && (
+        <LiveVoiceModal
+          guideNpc={
+            voiceGuideNpcId
+              ? CAMPUS_NPCS.find((n) => n.id === voiceGuideNpcId) ?? null
+              : null
+          }
+          playerContext={{
+            x: playerPosRef.current.x,
+            z: playerPosRef.current.z,
+            nearbyLandmarkName: nearbyLandmark?.name ?? null,
+            interiorBuildingName: interiorLocation.buildingName,
+            interiorFloor: interiorLocation.buildingId
+              ? interiorLocation.floor
+              : null,
+          }}
+          onClose={() => {
+            playUiClick(settings.soundEnabled);
+            setVoiceGuideNpcId(null);
             setGamePhase('playing');
           }}
         />

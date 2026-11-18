@@ -19,6 +19,7 @@ import {
   createChatBubbleTexture,
   createEmoteBubbleTexture,
   createNameplateTexture,
+  createSpeakingBadgeTexture,
 } from '../../utils/canvasSprites';
 import { isMobileGpuDevice } from '../../utils/mobile';
 import { isCampusSphereVisible } from '../../utils/campusCulling';
@@ -37,6 +38,7 @@ interface RemotePlayersProps {
   localPlayerPosRef?: MutableRefObject<THREE.Vector3>;
   localPlayerYawRef?: MutableRefObject<number>;
   localSessionId?: string;
+  speakingPeerIds?: Set<string>;
 }
 
 interface OutfitMaterials {
@@ -167,6 +169,7 @@ interface RemotePlayerActorProps {
   localPlayerPosRef?: MutableRefObject<THREE.Vector3>;
   localPlayerYawRef?: MutableRefObject<number>;
   localSessionId?: string;
+  isSpeaking?: boolean;
 }
 
 const _camPos = new THREE.Vector3();
@@ -182,6 +185,7 @@ function RemotePlayerActor({
   localPlayerPosRef,
   localPlayerYawRef,
   localSessionId,
+  isSpeaking = false,
 }: RemotePlayerActorProps) {
   const rootRef = useRef<THREE.Group>(null);
   const vehicleGroupRef = useRef<THREE.Group>(null);
@@ -320,6 +324,11 @@ function RemotePlayerActor({
     if (!visibleEmote) return null;
     return createEmoteBubbleTexture(visibleEmote);
   }, [visibleEmote]);
+
+  const speakingTexture = useMemo(
+    () => (isSpeaking ? createSpeakingBadgeTexture() : null),
+    [isSpeaking]
+  );
 
   const outfitMats = shared.outfits[player.outfit] ?? shared.outfits.windbreaker;
 
@@ -764,9 +773,22 @@ function RemotePlayerActor({
         />
       </sprite>
 
+      {/* Live WebRTC Speaking Badge */}
+      {speakingTexture && (
+        <sprite position={[0, 2.58, 0]} scale={[1.28, 0.34, 1]}>
+          <spriteMaterial
+            map={speakingTexture}
+            transparent
+            depthWrite={false}
+            toneMapped={false}
+            sizeAttenuation
+          />
+        </sprite>
+      )}
+
       {/* 3.5-second Remote Emote Bubble */}
       {emoteTexture && (
-        <sprite position={[0, 2.68, 0]} scale={[0.72, 0.72, 1]}>
+        <sprite position={[0, isSpeaking ? 2.94 : 2.68, 0]} scale={[0.72, 0.72, 1]}>
           <spriteMaterial
             map={emoteTexture}
             transparent
@@ -781,7 +803,17 @@ function RemotePlayerActor({
       {chatTexture && (
         <sprite
           ref={chatSpriteRef}
-          position={[0, emoteTexture ? 3.22 : 2.9, 0]}
+          position={[
+            0,
+            emoteTexture
+              ? isSpeaking
+                ? 3.46
+                : 3.22
+              : isSpeaking
+              ? 3.12
+              : 2.9,
+            0,
+          ]}
           scale={[2.7, 0.96, 1]}
         >
           <spriteMaterial
@@ -1033,6 +1065,7 @@ export function RemotePlayers({
   localPlayerPosRef,
   localPlayerYawRef,
   localSessionId,
+  speakingPeerIds,
 }: RemotePlayersProps) {
   const shared = useMemo(() => createRemoteSharedResources(), []);
   const isMobile = useMemo(() => isMobileGpuDevice(), []);
@@ -1106,6 +1139,7 @@ export function RemotePlayers({
           localPlayerPosRef={localPlayerPosRef}
           localPlayerYawRef={localPlayerYawRef}
           localSessionId={localSessionId}
+          isSpeaking={Boolean(speakingPeerIds?.has(player.id))}
         />
       ))}
     </group>

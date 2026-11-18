@@ -4,6 +4,7 @@ import {
   CreditCard,
   MapPin,
   MessageCircle,
+  Mic,
   Send,
   ShieldCheck,
   UserCheck,
@@ -31,6 +32,7 @@ interface VolunteerChatModalProps {
     interiorFloor: number | null;
   };
   onSwitchToVolunteer: () => void;
+  onOpenVoiceChat?: () => void;
   onClose: () => void;
 }
 
@@ -48,6 +50,7 @@ export function VolunteerChatModal({
   justReceivedCard,
   playerContext,
   onSwitchToVolunteer,
+  onOpenVoiceChat,
   onClose,
 }: VolunteerChatModalProps) {
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
@@ -157,6 +160,16 @@ export function VolunteerChatModal({
             </p>
 
             <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              {onOpenVoiceChat && (
+                <button
+                  type="button"
+                  onClick={onOpenVoiceChat}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-500 transition-colors cursor-pointer"
+                >
+                  <Mic className="w-3.5 h-3.5" />
+                  <span>Gọi Voice AI</span>
+                </button>
+              )}
               <button
                 onClick={onSwitchToVolunteer}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 text-white text-xs font-semibold hover:bg-sky-500 transition-colors cursor-pointer"
@@ -212,14 +225,26 @@ export function VolunteerChatModal({
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Đóng khung chat"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-sky-100 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-          >
-            <span className="font-mono-key text-[11px] hidden sm:inline">Esc</span>
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onOpenVoiceChat && (
+              <button
+                type="button"
+                onClick={onOpenVoiceChat}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer shadow-sm"
+              >
+                <Mic className="w-3.5 h-3.5" />
+                <span>Nói chuyện Live</span>
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              aria-label="Đóng khung chat"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-sky-100 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <span className="font-mono-key text-[11px] hidden sm:inline">Esc</span>
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Quest 1 Student Card Issuance Banner */}

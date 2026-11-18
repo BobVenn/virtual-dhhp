@@ -4,6 +4,7 @@ export type GamePhase =
   | 'paused'
   | 'inspecting'
   | 'chatting'
+  | 'voice_chat'
   | 'canteen_menu'
   | 'quiz'
   | 'guestbook'

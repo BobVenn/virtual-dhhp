@@ -5,6 +5,7 @@ const SPRITE_FONT = '"Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif';
 let fontsReadyResolved = false;
 const pendingSpriteRedraws: Array<() => void> = [];
 const emoteTextureCache = new Map<'wave' | 'celebrate' | 'heart', THREE.CanvasTexture>();
+let speakingBadgeTextureCache: THREE.CanvasTexture | null = null;
 
 if (typeof document !== 'undefined' && document.fonts?.ready) {
   document.fonts.ready.then(() => {
@@ -282,3 +283,47 @@ export function createEmoteBubbleTexture(
   emoteTextureCache.set(emote, tex);
   return tex;
 }
+
+export function createSpeakingBadgeTexture(): THREE.CanvasTexture {
+  if (speakingBadgeTextureCache) return speakingBadgeTextureCache;
+
+  const width = 560;
+  const height = 148;
+  const [canvas, ctx, runScaled] = createCpuCanvas(width, height, 0.55);
+
+  const render = () => {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, width, height);
+
+    const padX = 16;
+    const padY = 18;
+    const pillW = width - padX * 2;
+    const pillH = height - padY * 2;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(16, 185, 129, 0.45)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 3;
+    drawRoundedRect(ctx, padX, padY, pillW, pillH, pillH / 2);
+    ctx.fillStyle = 'rgba(6, 78, 59, 0.94)';
+    ctx.fill();
+    ctx.restore();
+
+    drawRoundedRect(ctx, padX, padY, pillW, pillH, pillH / 2);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#34d399';
+    ctx.stroke();
+
+    ctx.font = `800 44px ${SPRITE_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ecfdf5';
+    ctx.fillText('🎙️ Đang nói', width / 2, height / 2 + 2);
+  };
+
+  render();
+  const tex = finalizeSpriteTexture(canvas, render);
+  speakingBadgeTextureCache = tex;
+  return tex;
+}
+

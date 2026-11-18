@@ -1,6 +1,6 @@
 {
   "name": "Virtual Campus",
   "description": "A low-poly 3D university campus exploration game featuring third-person movement, interactive landmarks, archival photographs, and campus memories.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

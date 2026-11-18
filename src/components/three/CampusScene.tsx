@@ -110,6 +110,7 @@ interface CampusSceneProps {
   weather: ResolvedCampusWeather;
   insideBuilding: boolean;
   karaokeState: StadiumKaraokeState;
+  speakingPeerIds?: Set<string>;
 }
 
 function isWebGLApiAvailable(): boolean {
@@ -464,6 +465,7 @@ export function CampusScene({
   weather,
   insideBuilding,
   karaokeState,
+  speakingPeerIds,
 }: CampusSceneProps) {
   const isSprintingRef = useMemo(() => ({ current: false }), []);
   const moveIntentRef = useRef({ moving: false, isBackwardOnly: false });
@@ -808,6 +810,7 @@ export function CampusScene({
             localPlayerPosRef={playerPosRef}
             localPlayerYawRef={playerYawRef}
             localSessionId={localSessionId}
+            speakingPeerIds={speakingPeerIds}
           />
           <ScreenshotHelper captureRef={captureScreenshotRef} />
         </Canvas>
