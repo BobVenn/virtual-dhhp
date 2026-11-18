@@ -3850,6 +3850,7 @@ export default function App() {
           voiceIsMuted={playerVoice.isMuted}
           voiceIsDeafened={playerVoice.isDeafened}
           voiceGainBoost={playerVoice.voiceGainBoost}
+          voiceClearVocalMode={playerVoice.clearVocalMode}
           voicePushToTalkMode={playerVoice.pushToTalkMode}
           voicePttHolding={playerVoice.pttHolding}
           voiceLocalSpeaking={playerVoice.localSpeaking}
@@ -3880,6 +3881,10 @@ export default function App() {
           onSetVoiceGainBoost={(boost) => {
             playUiClick(settings.soundEnabled);
             playerVoice.setVoiceGainBoost(boost);
+          }}
+          onSetVoiceClearVocalMode={(clear) => {
+            playUiClick(settings.soundEnabled);
+            playerVoice.setClearVocalMode(clear);
           }}
           onSetVoicePushToTalkMode={(ptt) => {
             playUiClick(settings.soundEnabled);

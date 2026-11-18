@@ -25,6 +25,10 @@ interface PeerPlaybackGraph {
   stream: MediaStream;
   source: MediaStreamAudioSourceNode;
   highpass: BiquadFilterNode;
+  deMudFilter: BiquadFilterNode;
+  presenceFilter: BiquadFilterNode;
+  airShelf: BiquadFilterNode;
+  hissCut: BiquadFilterNode;
   preGain: GainNode;
   compressor: DynamicsCompressorNode;
 }
@@ -102,6 +106,131 @@ function findPrimaryAudioTransceiver(
   );
 }
 
+const OPUS_STUDIO_PARAMS: Record<string, string> = {
+  maxaveragebitrate: '64000',
+  maxplaybackrate: '48000',
+  'sprop-maxcapturerate': '48000',
+  useinbandfec: '1',
+  dtx: '0',
+  cbr: '0',
+};
+
+function tuneVoiceOpusSdp(sdp: string): string {
+  if (!sdp) return sdp;
+  const lineBreak = sdp.includes('\r\n') ? '\r\n' : '\n';
+  const lines = sdp.split(/\r?\n/);
+
+  let opusPt: string | null = null;
+  for (const line of lines) {
+    const match = line.match(/^a=rtpmap:(\d+)\s+opus\/48000(?:\/2)?/i);
+    if (match) {
+      opusPt = match[1];
+      break;
+    }
+  }
+  if (!opusPt) return sdp;
+
+  const fmtpPrefix = `a=fmtp:${opusPt} `;
+  let foundFmtp = false;
+  let rtpmapIdx = -1;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.startsWith(`a=rtpmap:${opusPt} `)) {
+      rtpmapIdx = i;
+    }
+    if (line.startsWith(fmtpPrefix)) {
+      foundFmtp = true;
+      const rawParams = line.slice(fmtpPrefix.length).trim();
+      const paramMap = new Map<string, string>();
+      if (rawParams) {
+        for (const part of rawParams.split(';')) {
+          const trimmed = part.trim();
+          if (!trimmed) continue;
+          const eqIdx = trimmed.indexOf('=');
+          if (eqIdx === -1) {
+            paramMap.set(trimmed, '');
+          } else {
+            paramMap.set(trimmed.slice(0, eqIdx).trim(), trimmed.slice(eqIdx + 1).trim());
+          }
+        }
+      }
+      for (const [key, value] of Object.entries(OPUS_STUDIO_PARAMS)) {
+        paramMap.set(key, value);
+      }
+      const serialized = Array.from(paramMap.entries())
+        .map(([k, v]) => (v === '' ? k : `${k}=${v}`))
+        .join(';');
+      lines[i] = `${fmtpPrefix}${serialized}`;
+      break;
+    }
+  }
+
+  if (!foundFmtp && rtpmapIdx !== -1) {
+    const serialized = Object.entries(OPUS_STUDIO_PARAMS)
+      .map(([k, v]) => `${k}=${v}`)
+      .join(';');
+    lines.splice(rtpmapIdx + 1, 0, `${fmtpPrefix}${serialized}`);
+  }
+
+  return lines.join(lineBreak);
+}
+
+async function setLocalDescriptionWithOpusTuning(
+  pc: RTCPeerConnection,
+  desc: RTCSessionDescriptionInit
+): Promise<void> {
+  if (desc.sdp) {
+    const tunedSdp = tuneVoiceOpusSdp(desc.sdp);
+    if (tunedSdp !== desc.sdp) {
+      try {
+        await pc.setLocalDescription({ type: desc.type, sdp: tunedSdp });
+        return;
+      } catch {
+        // Fallback safely to unmodified SDP if browser rejects tuned fmtp
+      }
+    }
+  }
+  await pc.setLocalDescription(desc);
+}
+
+async function configureAudioSenderBitrate(pc: RTCPeerConnection): Promise<void> {
+  for (const sender of pc.getSenders()) {
+    if (sender.track?.kind !== 'audio') continue;
+    try {
+      const params = sender.getParameters();
+      if (!params.encodings || params.encodings.length === 0) {
+        params.encodings = [{}];
+      }
+      params.encodings[0].maxBitrate = 64000;
+      await sender.setParameters(params);
+    } catch {
+      // Some browsers restrict setParameters before negotiation or on certain tracks
+    }
+  }
+}
+
+function applyVocalEqToGraph(
+  graph: PeerPlaybackGraph,
+  ctx: AudioContext,
+  clearMode: boolean
+): void {
+  const t = ctx.currentTime;
+  if (clearMode) {
+    graph.highpass.frequency.setTargetAtTime(90, t, 0.03);
+    graph.deMudFilter.gain.setTargetAtTime(-3.5, t, 0.03);
+    graph.presenceFilter.gain.setTargetAtTime(3.5, t, 0.03);
+    graph.airShelf.gain.setTargetAtTime(2.5, t, 0.03);
+    graph.hissCut.frequency.setTargetAtTime(13500, t, 0.03);
+  } else {
+    graph.highpass.frequency.setTargetAtTime(85, t, 0.03);
+    graph.deMudFilter.gain.setTargetAtTime(0, t, 0.03);
+    graph.presenceFilter.gain.setTargetAtTime(0, t, 0.03);
+    graph.airShelf.gain.setTargetAtTime(0, t, 0.03);
+    graph.hissCut.frequency.setTargetAtTime(18000, t, 0.03);
+  }
+}
+
 export function usePlayerVoiceChat({
   enabled,
   multiplayerStatus,
@@ -116,6 +245,7 @@ export function usePlayerVoiceChat({
   const [isMuted, setIsMuted] = useState(false);
   const [isDeafened, setIsDeafened] = useState(false);
   const [voiceGainBoost, setVoiceGainBoostState] = useState<number>(2.4);
+  const [clearVocalMode, setClearVocalModeState] = useState<boolean>(true);
   const [pushToTalkMode, setPushToTalkModeState] = useState(false);
   const [pttHolding, setPttHolding] = useState(false);
   const [localSpeaking, setLocalSpeaking] = useState(false);
@@ -174,6 +304,8 @@ export function usePlayerVoiceChat({
   isDeafenedRef.current = isDeafened;
   const voiceGainBoostRef = useRef(voiceGainBoost);
   voiceGainBoostRef.current = voiceGainBoost;
+  const clearVocalModeRef = useRef(clearVocalMode);
+  clearVocalModeRef.current = clearVocalMode;
   const pushToTalkModeRef = useRef(pushToTalkMode);
   pushToTalkModeRef.current = pushToTalkMode;
   const pttHoldingRef = useRef(pttHolding);
@@ -210,6 +342,10 @@ export function usePlayerVoiceChat({
     try {
       graph.source.disconnect();
       graph.highpass.disconnect();
+      graph.deMudFilter.disconnect();
+      graph.presenceFilter.disconnect();
+      graph.airShelf.disconnect();
+      graph.hissCut.disconnect();
       graph.preGain.disconnect();
       graph.compressor.disconnect();
     } catch {
@@ -229,33 +365,66 @@ export function usePlayerVoiceChat({
       }
       try {
         const source = ctx.createMediaStreamSource(stream);
+
         const highpass = ctx.createBiquadFilter();
         highpass.type = 'highpass';
-        highpass.frequency.value = 105;
+        highpass.frequency.value = clearVocalModeRef.current ? 90 : 85;
+
+        const deMudFilter = ctx.createBiquadFilter();
+        deMudFilter.type = 'peaking';
+        deMudFilter.frequency.value = 260;
+        deMudFilter.Q.value = 1.1;
+        deMudFilter.gain.value = clearVocalModeRef.current ? -3.5 : 0;
+
+        const presenceFilter = ctx.createBiquadFilter();
+        presenceFilter.type = 'peaking';
+        presenceFilter.frequency.value = 3200;
+        presenceFilter.Q.value = 0.9;
+        presenceFilter.gain.value = clearVocalModeRef.current ? 3.5 : 0;
+
+        const airShelf = ctx.createBiquadFilter();
+        airShelf.type = 'highshelf';
+        airShelf.frequency.value = 7500;
+        airShelf.gain.value = clearVocalModeRef.current ? 2.5 : 0;
+
+        const hissCut = ctx.createBiquadFilter();
+        hissCut.type = 'lowpass';
+        hissCut.frequency.value = clearVocalModeRef.current ? 13500 : 18000;
+        hissCut.Q.value = 0.7;
 
         const preGain = ctx.createGain();
         preGain.gain.value = 0;
 
-        // Soft limiter/leveler so quiet phone mics boost cleanly without harsh clipping
+        // Smooth studio vocal limiter/leveler to keep voice full and pleasant without harsh clipping
         const compressor = ctx.createDynamicsCompressor();
-        compressor.threshold.value = -14;
-        compressor.knee.value = 12;
-        compressor.ratio.value = 8;
-        compressor.attack.value = 0.003;
-        compressor.release.value = 0.14;
+        compressor.threshold.value = -18;
+        compressor.knee.value = 16;
+        compressor.ratio.value = 4.5;
+        compressor.attack.value = 0.005;
+        compressor.release.value = 0.16;
 
         source.connect(highpass);
-        highpass.connect(preGain);
+        highpass.connect(deMudFilter);
+        deMudFilter.connect(presenceFilter);
+        presenceFilter.connect(airShelf);
+        airShelf.connect(hissCut);
+        hissCut.connect(preGain);
         preGain.connect(compressor);
         compressor.connect(ctx.destination);
 
-        peerPlaybackGraphRef.current.set(peerId, {
+        const graph: PeerPlaybackGraph = {
           stream,
           source,
           highpass,
+          deMudFilter,
+          presenceFilter,
+          airShelf,
+          hissCut,
           preGain,
           compressor,
-        });
+        };
+        applyVocalEqToGraph(graph, ctx, clearVocalModeRef.current);
+        peerPlaybackGraphRef.current.set(peerId, graph);
       } catch {
         // Fallback to raw <audio> element volume if WebAudio source fails
       }
@@ -764,7 +933,8 @@ export function usePlayerVoiceChat({
           }
 
           const offer = await pc.createOffer({ offerToReceiveAudio: true });
-          await pc.setLocalDescription(offer);
+          await setLocalDescriptionWithOpusTuning(pc, offer);
+          await configureAudioSenderBitrate(pc);
           if (pc.localDescription) {
             sendSignalPayload(peerId, 'sdp', pc.localDescription.toJSON());
           }
@@ -824,7 +994,8 @@ export function usePlayerVoiceChat({
             }
 
             const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
+            await setLocalDescriptionWithOpusTuning(pc, answer);
+            await configureAudioSenderBitrate(pc);
             if (pc.localDescription) {
               sendSignalPayload(fromId, 'sdp', pc.localDescription.toJSON());
             }
@@ -922,11 +1093,30 @@ export function usePlayerVoiceChat({
           noiseSuppression: true,
           autoGainControl: true,
           channelCount: 1,
+          sampleRate: 48000,
+          sampleSize: 16,
         },
         video: false,
       });
       return stream;
     } catch (err) {
+      const errName = (err as { name?: string } | undefined)?.name ?? '';
+      if (errName === 'OverconstrainedError') {
+        try {
+          return await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+              channelCount: 1,
+            },
+            video: false,
+          });
+        } catch (fallbackErr) {
+          setErrorMessage(mapMicErrorMessage(fallbackErr));
+          return null;
+        }
+      }
       setErrorMessage(mapMicErrorMessage(err));
       return null;
     }
@@ -969,7 +1159,8 @@ export function usePlayerVoiceChat({
                 });
               }
               const offer = await pc.createOffer({ offerToReceiveAudio: true });
-              await pc.setLocalDescription(offer);
+              await setLocalDescriptionWithOpusTuning(pc, offer);
+              await configureAudioSenderBitrate(pc);
               if (pc.localDescription) {
                 sendSignalPayload(peerId, 'sdp', pc.localDescription.toJSON());
               }
@@ -1246,6 +1437,16 @@ export function usePlayerVoiceChat({
     [syncAllPeerAudioVolumes]
   );
 
+  const setClearVocalMode = useCallback((nextClear: boolean) => {
+    clearVocalModeRef.current = nextClear;
+    setClearVocalModeState(nextClear);
+    const ctx = playbackCtxRef.current;
+    if (!ctx) return;
+    peerPlaybackGraphRef.current.forEach((graph) => {
+      applyVocalEqToGraph(graph, ctx, nextClear);
+    });
+  }, []);
+
   const toggleDeafen = useCallback(() => {
     setIsDeafened((prev) => {
       const next = !prev;
@@ -1401,6 +1602,7 @@ export function usePlayerVoiceChat({
     manualMuted: isMuted,
     isDeafened,
     voiceGainBoost,
+    clearVocalMode,
     pushToTalkMode,
     pttHolding,
     localSpeaking,
@@ -1416,6 +1618,7 @@ export function usePlayerVoiceChat({
     toggleDeafen,
     toggleMutePeer,
     setVoiceGainBoost,
+    setClearVocalMode,
     setPushToTalkMode,
     setPushToTalkPressed,
   };

@@ -200,6 +200,7 @@ interface GameHUDProps {
   voiceIsMuted: boolean;
   voiceIsDeafened: boolean;
   voiceGainBoost: number;
+  voiceClearVocalMode: boolean;
   voicePushToTalkMode: boolean;
   voicePttHolding: boolean;
   voiceLocalSpeaking: boolean;
@@ -213,6 +214,7 @@ interface GameHUDProps {
   onToggleVoiceMic: () => void;
   onToggleVoiceDeafen: () => void;
   onSetVoiceGainBoost: (boost: number) => void;
+  onSetVoiceClearVocalMode: (clear: boolean) => void;
   onSetVoicePushToTalkMode: (ptt: boolean) => void;
   onSetVoicePushToTalkPressed: (pressed: boolean) => void;
   onToggleMuteVoicePeer: (peerId: string) => void;
@@ -317,6 +319,7 @@ export function GameHUD({
   voiceIsMuted,
   voiceIsDeafened,
   voiceGainBoost,
+  voiceClearVocalMode,
   voicePushToTalkMode,
   voicePttHolding,
   voiceLocalSpeaking,
@@ -330,6 +333,7 @@ export function GameHUD({
   onToggleVoiceMic,
   onToggleVoiceDeafen,
   onSetVoiceGainBoost,
+  onSetVoiceClearVocalMode,
   onSetVoicePushToTalkMode,
   onSetVoicePushToTalkPressed,
   onToggleMuteVoicePeer,
@@ -1619,6 +1623,37 @@ export function GameHUD({
                       {opt.label}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* Vocal Clarity Studio EQ Mode */}
+              <div className="space-y-1">
+                <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                  Chất âm giọng nói
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onSetVoiceClearVocalMode(true)}
+                    className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
+                      voiceClearVocalMode
+                        ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                        : 'bg-white/8 text-slate-300 border-white/10 hover:bg-white/15'
+                    }`}
+                  >
+                    Trong trẻo (Studio)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSetVoiceClearVocalMode(false)}
+                    className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
+                      !voiceClearVocalMode
+                        ? 'bg-sky-500 text-slate-950 border-sky-300'
+                        : 'bg-white/8 text-slate-300 border-white/10 hover:bg-white/15'
+                    }`}
+                  >
+                    Tự nhiên (Gốc)
+                  </button>
                 </div>
               </div>
 
