@@ -4,7 +4,6 @@ import {
   ExternalLink,
   Link2,
   ListMusic,
-  Mic2,
   Music2,
   Pause,
   Play,
@@ -12,7 +11,6 @@ import {
   Search,
   SkipBack,
   SkipForward,
-  Tv,
   Users,
   Volume2,
   VolumeX,
@@ -38,7 +36,6 @@ interface KaraokeSpeakerModalProps {
   karaokeState: StadiumKaraokeState;
   audioSnap: KaraokeAudioSnapshot;
   resolvingFullTrack: boolean;
-  showMvScreen: boolean;
   localMuted: boolean;
   localVolume: number;
   regionalListenerCount: number;
@@ -49,8 +46,6 @@ interface KaraokeSpeakerModalProps {
     playlistId: string,
     playlistTitle: string
   ) => void;
-  onChangeAudioVariant: (variant: 'vocal' | 'karaoke') => void;
-  onToggleMvScreen: () => void;
   onSeek: (seconds: number) => void;
   onTogglePlay: () => void;
   onNextTrack: () => void;
@@ -67,15 +62,12 @@ export function KaraokeSpeakerModal({
   karaokeState,
   audioSnap,
   resolvingFullTrack,
-  showMvScreen,
   localMuted,
   localVolume,
   regionalListenerCount,
   playlistTracks,
   onTracksLoaded,
   onSelectTrack,
-  onChangeAudioVariant,
-  onToggleMvScreen,
   onSeek,
   onTogglePlay,
   onNextTrack,
@@ -222,11 +214,11 @@ export function KaraokeSpeakerModal({
         <div className="px-4 py-3 sm:px-5 sm:py-3.5 bg-[#111922] border-b border-white/10 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#1ed760] text-slate-950 flex items-center justify-center shrink-0 shadow">
-              <Mic2 className="w-5 h-5" />
+              <Music2 className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <h2 className="font-display text-sm sm:text-base font-bold text-white truncate">
-                Loa Karaoke Khán đài Nam · Phát Trọn Bài
+                Loa Phát Nhạc Khán đài Nam · BXH Spotify
               </h2>
               <p className="text-[11px] sm:text-xs text-slate-400 truncate">
                 Phát cả bài hát đồng bộ cho mọi người đang ngồi & đứng tại Sân vận động ĐHHP
@@ -236,7 +228,7 @@ export function KaraokeSpeakerModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng Loa Karaoke"
+            aria-label="Đóng Loa Phát Nhạc"
             className="p-2 rounded-xl bg-white/8 hover:bg-white/16 text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
@@ -265,9 +257,7 @@ export function KaraokeSpeakerModal({
                     {resolvingFullTrack || audioSnap.isBuffering
                       ? 'Đang nạp cả bài hát...'
                       : karaokeState.isPlaying
-                      ? karaokeState.audioVariant === 'karaoke'
-                        ? 'Đang phát Beat Karaoke (Full bài)'
-                        : 'Đang phát trọn bài trên Loa SVĐ'
+                      ? 'Đang phát trọn bài trên Loa SVĐ'
                       : 'Đang tạm dừng'}{' '}
                     · {karaokeState.playlistTitle}
                   </span>
@@ -381,7 +371,7 @@ export function KaraokeSpeakerModal({
                 max={100}
                 value={localMuted ? 0 : Math.round(localVolume * 100)}
                 onChange={(e) => onVolumeChange(Number(e.target.value) / 100)}
-                aria-label="Âm lượng Loa Karaoke"
+                aria-label="Âm lượng Loa Phát Nhạc"
                 className="w-20 sm:w-24 accent-[#1ed760] cursor-pointer"
               />
               <a
@@ -391,63 +381,14 @@ export function KaraokeSpeakerModal({
                 className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/8 hover:bg-white/15 text-[11px] font-semibold text-emerald-300 transition-colors"
               >
                 <ExternalLink className="w-3 h-3" />
-                <span className="hidden sm:inline">Gốc</span>
+                <span className="hidden sm:inline">Spotify</span>
               </a>
             </div>
           </div>
 
-          {/* Vocal vs Karaoke Beat + Lyrics Screen Toggle */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/8">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  onUnlockAudio();
-                  onChangeAudioVariant('vocal');
-                }}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
-                  karaokeState.audioVariant !== 'karaoke'
-                    ? 'bg-[#1ed760] text-slate-950'
-                    : 'bg-white/8 hover:bg-white/15 text-slate-300'
-                }`}
-              >
-                <Music2 className="w-3.5 h-3.5" />
-                <span>Bản gốc (Ca sĩ hát full)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onUnlockAudio();
-                  onChangeAudioVariant('karaoke');
-                }}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
-                  karaokeState.audioVariant === 'karaoke'
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'bg-white/8 hover:bg-white/15 text-slate-300'
-                }`}
-              >
-                <Mic2 className="w-3.5 h-3.5" />
-                <span>Beat Karaoke (Hát có chữ)</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={onToggleMvScreen}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors border ${
-                showMvScreen
-                  ? 'bg-sky-400/20 border-sky-400 text-sky-200'
-                  : 'bg-white/6 hover:bg-white/12 border-white/12 text-slate-300'
-              }`}
-            >
-              <Tv className="w-3.5 h-3.5" />
-              <span>{showMvScreen ? 'Đang bật màn hình chữ' : 'Bật màn hình chữ / MV'}</span>
-            </button>
-          </div>
-
           {audioSnap.autoplayBlocked && karaokeState.isPlaying && (
             <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-xs text-amber-200">
-              <span>Trình duyệt đang chờ bạn chạm 1 lần để mở âm thanh Loa Karaoke.</span>
+              <span>Trình duyệt đang chờ bạn chạm 1 lần để mở âm thanh Loa Nhạc SVĐ.</span>
               <button
                 type="button"
                 onClick={onUnlockAudio}

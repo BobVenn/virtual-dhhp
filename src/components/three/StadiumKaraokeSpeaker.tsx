@@ -44,12 +44,6 @@ const WOOFER_CONE_MAT = new THREE.MeshStandardMaterial({
   metalness: 0.32,
 });
 
-const MIC_GRILLE_MAT = new THREE.MeshStandardMaterial({
-  color: '#e2e8f0',
-  roughness: 0.24,
-  metalness: 0.9,
-});
-
 const EQ_BAR_COLORS = [
   '#1ed760',
   '#22d3ee',
@@ -85,7 +79,7 @@ function createKaraokeScreenCanvasTexture(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(
-      karaokeState.isPlaying ? 'ĐANG PHÁT' : 'LOA KARAOKE',
+      karaokeState.isPlaying ? 'ĐANG PHÁT' : 'LOA NHẠC SVĐ',
       115,
       35
     );
@@ -119,7 +113,7 @@ function createKaraokeScreenCanvasTexture(
     ctx.fillText(
       karaokeState.isPlaying
         ? `DJ: ${karaokeState.djName} · Lại gần bấm [E] đổi bài`
-        : 'Lại gần bấm [E] để bắt loa phát nhạc!',
+        : 'Lại gần bấm [E] để bật loa phát nhạc!',
       32,
       186
     );
@@ -387,33 +381,7 @@ export function StadiumKaraokeSpeaker({
         </mesh>
       </group>
 
-      {/* 7. Side Microphone Stand & Wireless Mic */}
-      <group position={[-0.54, 0, 0.04]}>
-        <mesh
-          position={[0, 0.025, 0]}
-          material={RUBBER_MAT}
-          castShadow={castShad}
-        >
-          <cylinderGeometry args={[0.14, 0.16, 0.05, 16]} />
-        </mesh>
-        <mesh
-          position={[0, 0.62, 0]}
-          material={ALUMINUM_MAT}
-          castShadow={castShad}
-        >
-          <cylinderGeometry args={[0.018, 0.022, 1.18, 10]} />
-        </mesh>
-        <group position={[0, 1.22, 0.04]} rotation={[0.45, 0, 0]}>
-          <mesh material={CABINET_PANEL_MAT}>
-            <cylinderGeometry args={[0.02, 0.016, 0.18, 10]} />
-          </mesh>
-          <mesh position={[0, 0.11, 0]} material={MIC_GRILLE_MAT}>
-            <sphereGeometry args={[0.032, 12, 12]} />
-          </mesh>
-        </group>
-      </group>
-
-      {/* 8. Small interactable indicator gem above speaker */}
+      {/* 7. Small interactable indicator gem above speaker */}
       <group ref={beaconGroupRef} position={[0, 1.65, 0]}>
         <mesh userData={{ noShadow: true }}>
           <octahedronGeometry args={[0.08, 0]} />

@@ -28,7 +28,7 @@ import {
   List,
   Map as MapIcon,
   MessageCircle,
-  Mic2,
+  Music2,
   Pause,
   Printer,
   RotateCcw,
@@ -528,7 +528,7 @@ export function GameHUD({
                     <Printer className="w-3.5 h-3.5 text-sky-300 shrink-0" />
                   )}
                   {activeInteractablePrompt.kind === 'karaoke_speaker' && (
-                    <Mic2 className="w-3.5 h-3.5 text-[#1ed760] shrink-0" />
+                    <Music2 className="w-3.5 h-3.5 text-[#1ed760] shrink-0" />
                   )}
                   <span className="truncate">
                     {showTouchControls
@@ -824,16 +824,16 @@ export function GameHUD({
           !seatedInteractable &&
           !trackRaceHUD.active && (
             <div className="pointer-events-auto fixed bottom-[106px] sm:bottom-auto sm:top-12 left-1/2 -translate-x-1/2 z-20 max-w-[92vw] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0e1720]/94 text-white border border-emerald-400/45 shadow-xl text-[11px] sm:text-xs">
-              <Mic2 className="w-3.5 h-3.5 text-[#1ed760] shrink-0" />
+              <Music2 className="w-3.5 h-3.5 text-[#1ed760] shrink-0" />
               <button
                 type="button"
                 onClick={onOpenKaraokeModal}
                 className="min-w-0 max-w-[165px] sm:max-w-[230px] text-left truncate font-semibold hover:text-[#1ed760] transition-colors cursor-pointer"
-                title="Bắt loa Karaoke · Chọn & chuyển bài đồng bộ"
+                title="Bật loa phát nhạc · Chọn & chuyển bài đồng bộ"
               >
                 {karaokeState.isPlaying
                   ? `${karaokeState.title} · ${karaokeState.artist}`
-                  : 'Loa Karaoke Khán đài Nam · Bấm chọn bài'}
+                  : 'Loa Nhạc Khán đài Nam · Bấm chọn bài'}
               </button>
               {karaokeAudioSnap.autoplayBlocked && karaokeState.isPlaying ? (
                 <button
@@ -862,7 +862,7 @@ export function GameHUD({
                 onClick={onOpenKaraokeModal}
                 className="px-2 py-0.5 rounded-md bg-[#1ed760] hover:bg-[#3be477] text-slate-950 font-extrabold text-[10px] cursor-pointer shrink-0"
               >
-                Bắt loa
+                Chọn bài
               </button>
             </div>
           )}

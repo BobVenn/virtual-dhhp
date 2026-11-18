@@ -952,14 +952,16 @@ export class CampusMultiplayerClient {
       if (!raw || typeof raw !== 'object' || typeof raw.trackId !== 'string') {
         return null;
       }
-      const youtubeIds = Array.isArray(raw.youtubeIds)
-        ? raw.youtubeIds
-            .filter(
-              (id): id is string =>
-                typeof id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(id)
-            )
-            .slice(0, 6)
-        : [];
+      const wasLegacyKaraoke = raw.audioVariant === 'karaoke';
+      const youtubeIds =
+        !wasLegacyKaraoke && Array.isArray(raw.youtubeIds)
+          ? raw.youtubeIds
+              .filter(
+                (id): id is string =>
+                  typeof id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(id)
+              )
+              .slice(0, 6)
+          : [];
       const rawDur = Number(raw.durationMs ?? 200_000);
       const durationMs =
         Number.isFinite(rawDur) && rawDur > 35_000 ? rawDur : 200_000;
@@ -1000,7 +1002,7 @@ export class CampusMultiplayerClient {
             : 'Nhiều nghệ sĩ',
         durationMs,
         youtubeIds,
-        audioVariant: raw.audioVariant === 'karaoke' ? 'karaoke' : 'vocal',
+        audioVariant: 'vocal',
         previewUrl:
           typeof raw.previewUrl === 'string' && raw.previewUrl.startsWith('https://')
             ? raw.previewUrl
@@ -1139,7 +1141,7 @@ export class CampusMultiplayerClient {
       youtubeIds: (state.youtubeIds ?? [])
         .filter((id) => /^[A-Za-z0-9_-]{11}$/.test(id))
         .slice(0, 6),
-      audioVariant: state.audioVariant === 'karaoke' ? 'karaoke' : 'vocal',
+      audioVariant: 'vocal',
       previewUrl: state.previewUrl ?? '',
       spotifyUrl: state.spotifyUrl.slice(0, 120),
       coverUrl: state.coverUrl ?? '',

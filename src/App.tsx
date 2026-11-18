@@ -448,7 +448,6 @@ export default function App() {
   const [karaokeLocalMuted, setKaraokeLocalMuted] = useState(false);
   const [karaokeLocalVolume, setKaraokeLocalVolume] = useState(0.78);
   const [karaokeResolvingFull, setKaraokeResolvingFull] = useState(false);
-  const [showKaraokeMv, setShowKaraokeMv] = useState(false);
   const karaokeResolveSeqRef = useRef(0);
   const karaokeTracksCacheRef = useRef<Map<string, KaraokeTrackInfo[]>>(new Map());
   const karaokeStateRef = useRef<StadiumKaraokeState>(karaokeState);
@@ -971,15 +970,6 @@ export default function App() {
             `🎧 ${incoming.djName} vừa đổi bài Loa SVĐ: ${incoming.title} - ${incoming.artist}`,
             'info'
           );
-        } else if (incoming.audioVariant !== prev.audioVariant) {
-          showNotice(
-            `🎤 ${incoming.djName} chuyển sang ${
-              incoming.audioVariant === 'karaoke'
-                ? 'Beat Karaoke có chữ'
-                : 'Bản gốc ca sĩ hát'
-            }`,
-            'info'
-          );
         } else if (incoming.isPlaying !== prev.isPlaying) {
           showNotice(
             incoming.isPlaying
@@ -1054,7 +1044,7 @@ export default function App() {
       title: karaokeState.title,
       artist: karaokeState.artist,
       durationMs: karaokeState.durationMs || 200_000,
-      variant: karaokeState.audioVariant ?? 'vocal',
+      variant: 'vocal',
     })
       .then((res) => {
         if (cancelled || res.youtubeIds.length === 0) return;
@@ -1255,40 +1245,12 @@ export default function App() {
 
   const handleSelectKaraokeTrack = useCallback(
     (track: KaraokeTrackInfo, playlistId: string, playlistTitle: string) => {
-      const variant = karaokeStateRef.current.audioVariant ?? 'vocal';
       void activateFullKaraokeTrack(
         track,
         playlistId,
         playlistTitle,
-        variant,
+        'vocal',
         true
-      );
-    },
-    [activateFullKaraokeTrack]
-  );
-
-  const handleChangeKaraokeVariant = useCallback(
-    (variant: 'vocal' | 'karaoke') => {
-      const cur = karaokeStateRef.current;
-      if (cur.audioVariant === variant && cur.youtubeIds.length > 0) return;
-      if (variant === 'karaoke') {
-        setShowKaraokeMv(true);
-      }
-      void activateFullKaraokeTrack(
-        {
-          trackId: cur.trackId,
-          uri: cur.uri,
-          title: cur.title,
-          artist: cur.artist,
-          durationMs: cur.durationMs,
-          previewUrl: cur.previewUrl,
-          spotifyUrl: cur.spotifyUrl,
-          coverUrl: cur.coverUrl,
-        },
-        cur.playlistId,
-        cur.playlistTitle,
-        variant,
-        false
       );
     },
     [activateFullKaraokeTrack]
@@ -1322,7 +1284,7 @@ export default function App() {
         picked,
         cur.playlistId,
         cur.playlistTitle,
-        cur.audioVariant ?? 'vocal',
+        'vocal',
         false
       );
       if (
@@ -1433,7 +1395,7 @@ export default function App() {
         },
         cur.playlistId,
         cur.playlistTitle,
-        cur.audioVariant ?? 'vocal',
+        'vocal',
         false
       );
       return;
@@ -4064,15 +4026,12 @@ export default function App() {
         karaokeState={karaokeState}
         audioSnap={karaokeAudioSnap}
         resolvingFullTrack={karaokeResolvingFull}
-        showMvScreen={showKaraokeMv}
         localMuted={karaokeLocalMuted}
         localVolume={karaokeLocalVolume}
         regionalListenerCount={regionalKaraokeListenerCount}
         playlistTracks={karaokePlaylistTracks}
         onTracksLoaded={handleTracksLoaded}
         onSelectTrack={handleSelectKaraokeTrack}
-        onChangeAudioVariant={handleChangeKaraokeVariant}
-        onToggleMvScreen={() => setShowKaraokeMv((v) => !v)}
         onSeek={(sec) => {
           const clampedSec = Math.max(0, sec);
           karaokeAudioEngine.seekTo(clampedSec);
@@ -4138,42 +4097,8 @@ export default function App() {
         }}
       />
 
-      {/* Persistent Full-Song YouTube Stage (never display:none so audio plays uninterrupted; toggles into Lyrics/MV monitor) */}
-      <div
-        className={
-          showKaraokeMv &&
-          karaokeState.playbackMode === 'speaker' &&
-          gamePhase === 'playing' &&
-          footballHUD.inStadium
-            ? 'fixed bottom-3 right-3 z-40 w-[236px] sm:w-[296px] rounded-xl bg-[#0c1218] border border-emerald-400/55 shadow-2xl overflow-hidden'
-            : 'fixed bottom-0 right-0 w-[2px] h-[2px] opacity-[0.01] pointer-events-none overflow-hidden -z-10'
-        }
-      >
-        {showKaraokeMv && (
-          <div className="flex items-center justify-between gap-2 px-2.5 py-1 bg-[#121c24] text-[10px] font-bold text-emerald-300 border-b border-white/10">
-            <span className="truncate">
-              Màn hình Chữ / MV · {karaokeState.title}
-            </span>
-            <div className="flex items-center gap-1 shrink-0">
-              {nearbyInteractableId === KARAOKE_SPEAKER_ID && (
-                <button
-                  type="button"
-                  onClick={() => setKaraokeModalOpen(true)}
-                  className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-                >
-                  Chọn bài
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setShowKaraokeMv(false)}
-                className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-rose-500/70 text-white cursor-pointer"
-              >
-                Thu ẩn
-              </button>
-            </div>
-          </div>
-        )}
+      {/* Persistent hidden full-song audio mount (kept 2x2 off-sight so YouTube IFrame API streams uninterrupted) */}
+      <div className="fixed bottom-0 right-0 w-[2px] h-[2px] opacity-[0.01] pointer-events-none overflow-hidden -z-10">
         <div
           id="dhhp-karaoke-yt-stage"
           ref={(el) => karaokeAudioEngine.attachStageElement(el)}

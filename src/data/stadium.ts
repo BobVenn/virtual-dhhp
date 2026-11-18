@@ -201,8 +201,8 @@ export function buildStadiumKaraokeInteractable(): WorldInteractable {
   return {
     id: KARAOKE_SPEAKER_ID,
     kind: 'karaoke_speaker',
-    title: 'Loa Karaoke ĐHHP · Khán đài Nam',
-    promptLabel: 'Bắt loa Karaoke · Chọn bài',
+    title: 'Loa Phát Nhạc · Khán đài Nam',
+    promptLabel: 'Bật loa · Chọn bài hát',
     buildingId: 'svd-south',
     floorIdx: 3,
     x: KARAOKE_SPEAKER_POS[0],
@@ -445,8 +445,8 @@ export function getStadiumWorldColliders(): CampusCollider[] {
       cols.push({
         id: 'svd-w-south-karaoke-speaker',
         type: 'box',
-        minX: STADIUM_CENTER_X - 0.52,
-        maxX: STADIUM_CENTER_X + 0.52,
+        minX: STADIUM_CENTER_X - 0.46,
+        maxX: STADIUM_CENTER_X + 0.46,
         ...spkZ,
         minY: STAND_TUNNEL_CEILING_Y - 0.02,
         maxY: STAND_TUNNEL_CEILING_Y + 1.65,
@@ -659,8 +659,8 @@ export function resolveStadiumGrandstandMovement(
       colliders.push({
         id: 'south-karaoke-speaker',
         type: 'box',
-        minX: -0.52,
-        maxX: 0.52,
+        minX: -0.46,
+        maxX: 0.46,
         minZ: KARAOKE_SPEAKER_LOCAL_D - 0.32,
         maxZ: KARAOKE_SPEAKER_LOCAL_D + 0.32,
         minY: STAND_TUNNEL_CEILING_Y - 0.02,
