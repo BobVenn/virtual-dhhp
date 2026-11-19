@@ -13,7 +13,6 @@ import {
   triggerBlobDownload,
 } from './components/ui/CapturedPhotoModal';
 import { CommunityChat } from './components/ui/CommunityChat';
-import { Event2011InviteModal } from './components/ui/Event2011InviteModal';
 import { GameHUD } from './components/ui/GameHUD';
 import { GuestbookModal } from './components/ui/GuestbookModal';
 import { KaraokeSpeakerModal } from './components/ui/KaraokeSpeakerModal';
@@ -83,13 +82,6 @@ import { FITNESS_STATION_BY_ID } from './data/fitnessEquipment';
 import { getAdminOfficeServiceToast } from './data/adminOfficeLayout';
 import { CAMPUS_NPCS, GATE_ONBOARDING_NPC_IDS } from './data/npcs';
 import {
-  EVENT_2011_ID,
-  EVENT_2011_REWARD_COINS,
-  EVENT_2011_REWARD_REP,
-  EVENT_2011_REWARD_SECRET_ID,
-  STARTER_EVENT_2011_ATTENDEES,
-} from './data/event2011';
-import {
   isPositionInStadiumKaraokeRegion,
   KARAOKE_SPEAKER_ID,
   KARAOKE_SPEAKER_POS,
@@ -137,7 +129,6 @@ import {
   DailyTreasureSpot,
   DiningOrderState,
   EmoteType,
-  EventRsvpEntry,
   FacultyId,
   FootballHUDState,
   GamePhase,
@@ -429,9 +420,6 @@ export default function App() {
   // Guestbook, Emotes & Real-time Multiplayer Chat State
   const [nearbyGuestbookId, setNearbyGuestbookId] = useState<string | null>(null);
   const [activeGuestbookId, setActiveGuestbookId] = useState<string | null>(null);
-  const [event2011Attendees, setEvent2011Attendees] = useState<EventRsvpEntry[]>(
-    STARTER_EVENT_2011_ATTENDEES
-  );
   const [localEmote, setLocalEmote] = useState<EmoteType | null>(null);
   const [chatFocusTrigger, setChatFocusTrigger] = useState(0);
 
@@ -843,15 +831,6 @@ export default function App() {
   useEffect(() => {
     if (!isInWorldSession) return;
     return multiplayerClient.subscribeLeaderboard(setLeaderboardEntries);
-  }, [isInWorldSession, multiplayerStatus]);
-
-  // Subscribe to 20/11 Event Billboard RSVP attendees
-  useEffect(() => {
-    if (!isInWorldSession) return;
-    return multiplayerClient.subscribeEventRsvp(
-      EVENT_2011_ID,
-      setEvent2011Attendees
-    );
   }, [isInWorldSession, multiplayerStatus]);
 
   useEffect(() => {
@@ -2460,12 +2439,6 @@ export default function App() {
       return;
     }
 
-    if (gamePhase === 'event_invite') {
-      playUiClick(settings.soundEnabled);
-      setGamePhase('playing');
-      return;
-    }
-
     if (gamePhase === 'canteen_menu') {
       playUiClick(settings.soundEnabled);
       setActiveCanteenInteractable(null);
@@ -2731,11 +2704,6 @@ export default function App() {
         if (nearbyInteractable.kind === 'karaoke_speaker') {
           playUiClick(settings.soundEnabled);
           setKaraokeModalOpen(true);
-          return;
-        }
-        if (nearbyInteractable.kind === 'event_billboard') {
-          playInspectChime(settings.soundEnabled, true);
-          setGamePhase('event_invite');
           return;
         }
         if (
@@ -3336,10 +3304,6 @@ export default function App() {
         }
         if (gamePhase === 'guestbook') {
           setActiveGuestbookId(null);
-          setGamePhase('playing');
-          return;
-        }
-        if (gamePhase === 'event_invite') {
           setGamePhase('playing');
           return;
         }
@@ -4052,83 +4016,6 @@ export default function App() {
           onClose={() => {
             playUiClick(settings.soundEnabled);
             setActiveGuestbookId(null);
-            setGamePhase('playing');
-          }}
-        />
-      )}
-
-      {gamePhase === 'event_invite' && (
-        <Event2011InviteModal
-          attendees={event2011Attendees}
-          localSessionId={sessionIdRef.current}
-          multiplayerStatus={multiplayerStatus}
-          rewardClaimed={discoveredSecrets.includes(EVENT_2011_REWARD_SECRET_ID)}
-          onToggleJoin={async (joining) => {
-            const ok = await multiplayerClient.setEventRsvp(
-              EVENT_2011_ID,
-              joining,
-              {
-                name: profile.name,
-                facultyId: profile.facultyId,
-                classGroup: profile.classGroup,
-              }
-            );
-            // Optimistically sync local UI list when offline or immediately before RTDB roundtrip
-            setEvent2011Attendees((prev) => {
-              const filtered = prev.filter(
-                (entry) => entry.sessionId !== sessionIdRef.current
-              );
-              if (!joining) return filtered;
-              return [
-                {
-                  id: sessionIdRef.current,
-                  sessionId: sessionIdRef.current,
-                  name: profile.name,
-                  facultyId: profile.facultyId,
-                  classGroup: profile.classGroup,
-                  joinedAt: Date.now(),
-                },
-                ...filtered,
-              ];
-            });
-            if (joining) {
-              if (!discoveredSecretsRef.current.includes(EVENT_2011_REWARD_SECRET_ID)) {
-                const nextSecrets = [
-                  ...discoveredSecretsRef.current,
-                  EVENT_2011_REWARD_SECRET_ID,
-                ];
-                discoveredSecretsRef.current = nextSecrets;
-                setDiscoveredSecrets(nextSecrets);
-                playQuestCompleteDing(settings.soundEnabled);
-                grantReward({
-                  coins: EVENT_2011_REWARD_COINS,
-                  rep: EVENT_2011_REWARD_REP,
-                  notice: `Đã xác nhận tham gia Sự kiện 20/11 · +${EVENT_2011_REWARD_COINS} Xu, +${EVENT_2011_REWARD_REP} ĐRL!`,
-                });
-              } else {
-                playInspectChime(settings.soundEnabled, true);
-                showNotice(
-                  ok
-                    ? 'Đã xác nhận tham gia Lễ Kỷ niệm 20/11!'
-                    : 'Đã lưu xác nhận tham gia trên thiết bị của bạn.',
-                  'energy'
-                );
-              }
-            } else {
-              playUiClick(settings.soundEnabled);
-              showNotice('Đã hủy đăng ký tham gia Sự kiện 20/11.', 'info');
-            }
-          }}
-          onGoToAuditorium={() => {
-            const a1Landmark = LANDMARKS.find((l) => l.id === 'a1');
-            if (a1Landmark) {
-              handleTeleportToLandmark(a1Landmark);
-            } else {
-              setGamePhase('playing');
-            }
-          }}
-          onClose={() => {
-            playUiClick(settings.soundEnabled);
             setGamePhase('playing');
           }}
         />

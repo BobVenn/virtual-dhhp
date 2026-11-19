@@ -8,7 +8,6 @@ export type GamePhase =
   | 'canteen_menu'
   | 'quiz'
   | 'guestbook'
-  | 'event_invite'
   | 'quest_complete';
 
 export type QuestStep = 1 | 2 | 3 | 4 | 5;
@@ -23,8 +22,7 @@ export type InteractableKind =
   | 'fitness_equipment'
   | 'track_start'
   | 'office_service'
-  | 'karaoke_speaker'
-  | 'event_billboard';
+  | 'karaoke_speaker';
 
 export type ExerciseEquipmentType =
   | 'air_walker'
@@ -570,14 +568,5 @@ export interface StadiumKaraokeState {
   updatedAt: number;
   playbackMode: 'speaker' | 'spotify_embed';
   embedUri: string;
-}
-
-export interface EventRsvpEntry {
-  id: string;
-  sessionId: string;
-  name: string;
-  facultyId: FacultyId;
-  classGroup?: string;
-  joinedAt: number;
 }
 

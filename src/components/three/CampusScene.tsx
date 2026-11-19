@@ -34,7 +34,6 @@ import { CampusNpcs } from './CampusNpcs';
 import { CampusTerrain } from './CampusTerrain';
 import { CampusWeatherSystem } from './CampusWeatherSystem';
 import { BanhDaCuaStall } from './BanhDaCuaStall';
-import { EventBillboard2011 } from './EventBillboard2011';
 import { HoHanhPhucComingSoon } from './HoHanhPhucComingSoon';
 import { DailyRetentionProps } from './DailyRetentionProps';
 import { GuestbookHotspots } from './GuestbookHotspots';
@@ -745,11 +744,6 @@ export function CampusScene({
             nearbyInteractableId={nearbyInteractableId}
           />
           <HoHanhPhucComingSoon quality={effectiveQuality} />
-          <EventBillboard2011
-            quality={effectiveQuality}
-            weather={weather}
-            nearbyInteractableId={nearbyInteractableId ?? null}
-          />
           <CampusFoliage quality={effectiveQuality} />
           <TvStateContext.Provider value={tvChannels}>
             <CampusBuildings

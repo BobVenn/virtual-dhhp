@@ -34,7 +34,6 @@ import {
   buildStadiumKaraokeInteractable,
   buildStadiumSeatInteractables,
 } from './stadium';
-import { EVENT_2011_INTERACTABLE } from './event2011';
 
 export interface CanteenMenuItem {
   id: HeldItemType;
@@ -760,7 +759,6 @@ function buildCampusInteractables(): WorldInteractable[] {
   items.push(...BANH_DA_CUA_INTERACTABLES);
   items.push(...buildStadiumSeatInteractables());
   items.push(buildStadiumKaraokeInteractable());
-  items.push(EVENT_2011_INTERACTABLE);
   items.push({
     id: 'svd-track-start',
     kind: 'track_start',

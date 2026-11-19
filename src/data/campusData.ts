@@ -8,7 +8,6 @@ import { OUTDOOR_FITNESS_COLLIDERS } from './fitnessEquipment';
 import { BANH_DA_CUA_COLLIDERS } from './banhDaCuaStall';
 import { getSkybridgeStaticColliders } from './cZoneLayout';
 import { HO_HANH_PHUC_COLLIDERS } from '../components/three/HoHanhPhucComingSoon';
-import { EVENT_2011_COLLIDERS } from './event2011';
 
 export const REFERENCE_MAP_URL = '/assets/aistudio/image_c6631ba9.png';
 export const AERIAL_MAP_URL = '/assets/aistudio/image_cd28afe9.png';
@@ -934,7 +933,6 @@ export const CAMPUS_COLLIDERS: CampusCollider[] = [
   // Quán Bánh Đa Cua vỉa hè đối diện Cổng B & Vườn hoa Hồ Hạnh Phúc (Coming Soon)
   ...BANH_DA_CUA_COLLIDERS,
   ...HO_HANH_PHUC_COLLIDERS,
-  ...EVENT_2011_COLLIDERS,
 
   // Tree trunk colliders (height-bounded so you can fly cleanly above treetops)
   ...TREE_PLACEMENTS.map((t) => ({

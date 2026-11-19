@@ -27,7 +27,6 @@ export const firebaseConfig = {
   measurementId: 'G-358TSD2L9E',
 };
 
-import { STARTER_EVENT_2011_ATTENDEES } from '../data/event2011';
 import { STARTER_GUESTBOOK_ENTRIES } from '../data/guestbook';
 import { FACULTIES, UNIFORM_OUTFITS } from '../data/studentProfile';
 import { maskBlockedWords, validateUserText } from '../utils/moderation';
@@ -36,7 +35,6 @@ import {
   BackpackType,
   ChatMessage,
   EmoteType,
-  EventRsvpEntry,
   FacultyId,
   FootballGoalEvent,
   FootballSyncState,
@@ -54,7 +52,6 @@ import {
 
 const LOCAL_GUESTBOOK_STORAGE_KEY = 'dhhp-guestbook-local-v1';
 const LOCAL_LEADERBOARD_STORAGE_KEY = 'dhhp-leaderboard-local-v1';
-const LOCAL_EVENT_RSVP_STORAGE_KEY = 'dhhp-event-rsvp-local-v1';
 
 const FIREBASE_CDN_VERSION = '11.4.0';
 const FIREBASE_APP_CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_CDN_VERSION}/firebase-app.js`;
@@ -1565,138 +1562,6 @@ export class CampusMultiplayerClient {
     }
   }
 
-  public subscribeEventRsvp(
-    eventId: string,
-    onEntries: (entries: EventRsvpEntry[]) => void
-  ): () => void {
-    const validFaculties = new Set<FacultyId>(FACULTIES.map((f) => f.id));
-    const loadLocal = (): EventRsvpEntry[] => {
-      try {
-        const raw = localStorage.getItem(LOCAL_EVENT_RSVP_STORAGE_KEY);
-        const parsed = raw ? (JSON.parse(raw) as Record<string, EventRsvpEntry[]>) : {};
-        const userList = Array.isArray(parsed?.[eventId]) ? parsed[eventId] : [];
-        return [...userList, ...STARTER_EVENT_2011_ATTENDEES].sort(
-          (a, b) => b.joinedAt - a.joinedAt
-        );
-      } catch {
-        return [...STARTER_EVENT_2011_ATTENDEES];
-      }
-    };
-
-    if (this.currentStatus !== 'online' || !this.dbMod || !this.db) {
-      onEntries(loadLocal());
-      return () => {};
-    }
-
-    const rsvpQuery = this.dbMod.query(
-      this.dbMod.ref(this.db, `events/${eventId}/attendees`),
-      this.dbMod.limitToLast(60)
-    );
-    return this.dbMod.onValue(
-      rsvpQuery,
-      (snap) => {
-        const val = snap.val() as Record<string, Record<string, unknown>> | null;
-        const remoteList: EventRsvpEntry[] = [];
-        if (val && typeof val === 'object') {
-          for (const [id, raw] of Object.entries(val)) {
-            if (!raw || typeof raw !== 'object') continue;
-            const name =
-              typeof raw.name === 'string' && raw.name.trim()
-                ? maskBlockedWords(raw.name, 28)
-                : '';
-            if (!name) continue;
-            const rawFaculty = String(raw.facultyId ?? 'cntt') as FacultyId;
-            remoteList.push({
-              id,
-              sessionId:
-                typeof raw.sessionId === 'string' && raw.sessionId.trim()
-                  ? raw.sessionId
-                  : id,
-              name,
-              facultyId: validFaculties.has(rawFaculty) ? rawFaculty : 'cntt',
-              classGroup:
-                typeof raw.classGroup === 'string' && raw.classGroup.trim()
-                  ? maskBlockedWords(raw.classGroup, 24) || undefined
-                  : undefined,
-              joinedAt: Number(raw.joinedAt ?? Date.now()) || Date.now(),
-            });
-          }
-        }
-        const merged = [...remoteList, ...STARTER_EVENT_2011_ATTENDEES].sort(
-          (a, b) => b.joinedAt - a.joinedAt
-        );
-        onEntries(merged);
-      },
-      () => {
-        onEntries(loadLocal());
-      }
-    );
-  }
-
-  public async setEventRsvp(
-    eventId: string,
-    joining: boolean,
-    params: { name: string; facultyId: FacultyId; classGroup?: string }
-  ): Promise<boolean> {
-    const cleanName = maskBlockedWords(params.name, 28) || 'Sinh viên ĐHHP';
-    const cleanClass = params.classGroup
-      ? maskBlockedWords(params.classGroup, 24)
-      : '';
-    const now = this.getServerNow();
-
-    // Persist locally too so offline/reload keeps local RSVP state cleanly
-    try {
-      const raw = localStorage.getItem(LOCAL_EVENT_RSVP_STORAGE_KEY);
-      const parsed = raw ? (JSON.parse(raw) as Record<string, EventRsvpEntry[]>) : {};
-      const prev = Array.isArray(parsed?.[eventId]) ? parsed[eventId] : [];
-      const filtered = prev.filter((e) => e.sessionId !== this.sessionId);
-      const nextList = joining
-        ? [
-            {
-              id: this.sessionId,
-              sessionId: this.sessionId,
-              name: cleanName,
-              facultyId: params.facultyId,
-              classGroup: cleanClass || undefined,
-              joinedAt: now,
-            },
-            ...filtered,
-          ].slice(0, 60)
-        : filtered;
-      localStorage.setItem(
-        LOCAL_EVENT_RSVP_STORAGE_KEY,
-        JSON.stringify({ ...parsed, [eventId]: nextList })
-      );
-    } catch {
-      // Ignore storage errors
-    }
-
-    if (this.currentStatus === 'online' && this.dbMod && this.db) {
-      try {
-        const attendeeRef = this.dbMod.ref(
-          this.db,
-          `events/${eventId}/attendees/${this.sessionId}`
-        );
-        if (joining) {
-          await this.dbMod.set(attendeeRef, {
-            uid: this.authUid,
-            sessionId: this.sessionId,
-            name: cleanName,
-            facultyId: params.facultyId,
-            classGroup: cleanClass,
-            joinedAt: now,
-          });
-        } else {
-          await this.dbMod.remove(attendeeRef);
-        }
-        return true;
-      } catch {
-        return false;
-      }
-    }
-
-    return true;
-  }
 
   private cleanupListenersOnly() {
     if (this.connectTimeoutId !== null) {
