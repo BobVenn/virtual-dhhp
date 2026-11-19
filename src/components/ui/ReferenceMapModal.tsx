@@ -6,7 +6,6 @@ import {
   LANDMARKS,
   REFERENCE_MAP_URL,
 } from '../../data/campusData';
-import { HO_HANH_PHUC_LANDMARK_PREVIEW } from '../three/HoHanhPhucComingSoon';
 import { CHECKIN_SPOTS } from '../../data/dailyRetention';
 import { FACULTIES } from '../../data/studentProfile';
 import {
@@ -32,7 +31,7 @@ function toSvgX(wx: number): number {
 }
 
 function toSvgY(wz: number): number {
-  return Math.max(4, Math.min(311, wz + 132));
+  return Math.max(4, Math.min(271, wz + 132));
 }
 
 export function ReferenceMapModal({
@@ -161,54 +160,17 @@ export function ReferenceMapModal({
               )}
 
               <svg
-                viewBox="0 0 198 314"
+                viewBox="0 0 198 274"
                 className="w-full max-w-[420px] h-auto block rounded-xl bg-[#3c6333] border border-white/15 shadow-2xl"
                 aria-label="Bản đồ trực tiếp Đại học Hải Phòng"
               >
                 {/* Perimeter Streets */}
-                <rect x={1} y={0} width={6.8} height={310.4} fill="#334155" />
+                <rect x={1} y={0} width={6.8} height={257} fill="#334155" />
                 <rect x={185.6} y={42} width={6.8} height={210} fill="#334155" />
                 <rect x={0} y={247} width={198} height={10} fill="#334155" />
-                {/* Vườn hoa Hồ Hạnh Phúc Surrounding Loop Roads */}
-                <rect x={49.8} y={256.8} width={5.6} height={53.6} fill="#334155" />
-                <rect x={1} y={304.8} width={54.4} height={5.6} fill="#334155" />
-
-                {/* Vườn hoa Hồ Hạnh Phúc Promenade & Covered Coming Soon Plot */}
-                <g
-                  className="cursor-pointer"
-                  onClick={() => {
-                    if (onFastTravelLandmark) {
-                      onFastTravelLandmark(HO_HANH_PHUC_LANDMARK_PREVIEW);
-                      onClose();
-                    }
-                  }}
-                  onMouseEnter={() =>
-                    setHoveredName('Vườn hoa Hồ Hạnh Phúc (Coming Soon) · Click để tới dạo quanh')
-                  }
-                  onMouseLeave={() => setHoveredName(null)}
-                >
-                  <rect x={7.8} y={257.2} width={42.0} height={47.6} rx={1.5} fill="#cbd5e1" opacity={0.82} />
-                  <rect
-                    x={13.0}
-                    y={264.2}
-                    width={31.6}
-                    height={35.6}
-                    rx={1.8}
-                    fill="#0f766e"
-                    stroke="#fbbf24"
-                    strokeWidth={0.9}
-                    strokeDasharray="2.2 1.2"
-                  />
-                  <text x={28.8} y={279.5} textAnchor="middle" fontSize="4.6" fontWeight="800" fill="#ffffff">
-                    HỒ HẠNH PHÚC
-                  </text>
-                  <text x={28.8} y={286.2} textAnchor="middle" fontSize="4.1" fontWeight="800" fill="#fde047">
-                    COMING SOON
-                  </text>
-                </g>
 
                 {/* South Sidewalk & Quán Bánh Đa Cua */}
-                <rect x={55.4} y={257} width={142.6} height={13} fill="#94a3b8" opacity={0.55} />
+                <rect x={0} y={257} width={198} height={13} fill="#94a3b8" opacity={0.55} />
                 <rect x={56} y={258} width={22} height={11} rx={1.5} fill="#c2410c" stroke="#fef08a" strokeWidth={0.7} />
                 <text x={67} y={265.2} textAnchor="middle" fontSize="4.6" fontWeight="700" fill="#ffffff">
                   Bánh Đa Cua

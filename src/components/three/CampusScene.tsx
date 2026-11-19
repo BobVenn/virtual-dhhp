@@ -34,7 +34,6 @@ import { CampusNpcs } from './CampusNpcs';
 import { CampusTerrain } from './CampusTerrain';
 import { CampusWeatherSystem } from './CampusWeatherSystem';
 import { BanhDaCuaStall } from './BanhDaCuaStall';
-import { HoHanhPhucComingSoon } from './HoHanhPhucComingSoon';
 import { DailyRetentionProps } from './DailyRetentionProps';
 import { GuestbookHotspots } from './GuestbookHotspots';
 import { RemotePlayers } from './RemotePlayers';
@@ -743,7 +742,6 @@ export function CampusScene({
             diningOrder={diningOrder}
             nearbyInteractableId={nearbyInteractableId}
           />
-          <HoHanhPhucComingSoon quality={effectiveQuality} />
           <CampusFoliage quality={effectiveQuality} />
           <TvStateContext.Provider value={tvChannels}>
             <CampusBuildings
